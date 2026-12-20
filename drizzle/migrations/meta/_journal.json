@@ -1,0 +1,27 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1797773690056,
+      "tag": "0000_create_mad_group_erp_foundation",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797773760671,
+      "tag": "0001_secure_project_file_storage",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797773785173,
+      "tag": "0002_add_dashboard_financial_aggregates",
+      "breakpoints": true
+    }
+  ]
+}

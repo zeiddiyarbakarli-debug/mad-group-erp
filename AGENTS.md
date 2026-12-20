@@ -28,3 +28,10 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Architecture
+
+- Keep ERP domain access in `src/lib`, route-level screens in `src/routes`, and reusable shell/domain UI in `src/components`; all persistent business data goes through Lovable Cloud with RLS, never browser storage.
+- Model USD and SYP as separate amounts with an explicit currency on every financial row; never derive or overwrite one currency from the other without a manually entered FX rate.
+- Use the seven-role `user_roles` table for authorization decisions and keep sensitive internal costs separate from client-readable operational rows.
+

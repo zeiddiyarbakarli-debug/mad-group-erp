@@ -1,0 +1,9 @@
+CREATE POLICY erp_files_select ON storage.objects FOR SELECT TO authenticated USING (bucket_id IN ('project-files','site-photos') AND public.can_access_unit((select auth.uid()), ((storage.foldername(name))[1])::uuid));
+CREATE POLICY erp_files_insert ON storage.objects FOR INSERT TO authenticated WITH CHECK (bucket_id IN ('project-files','site-photos') AND NOT public.has_role((select auth.uid()), 'client') AND public.can_access_unit((select auth.uid()), ((storage.foldername(name))[1])::uuid));
+CREATE POLICY erp_files_update ON storage.objects FOR UPDATE TO authenticated USING (bucket_id IN ('project-files','site-photos') AND NOT public.has_role((select auth.uid()), 'client') AND public.can_access_unit((select auth.uid()), ((storage.foldername(name))[1])::uuid)) WITH CHECK (bucket_id IN ('project-files','site-photos') AND NOT public.has_role((select auth.uid()), 'client') AND public.can_access_unit((select auth.uid()), ((storage.foldername(name))[1])::uuid));
+CREATE POLICY erp_files_delete ON storage.objects FOR DELETE TO authenticated USING (bucket_id IN ('project-files','site-photos') AND (public.has_role((select auth.uid()), 'super_admin') OR public.has_role((select auth.uid()), 'engineering_supervisor')) AND public.can_access_unit((select auth.uid()), ((storage.foldername(name))[1])::uuid));
+CREATE INDEX idx_blueprint_comments_blueprint ON public.blueprint_comments(blueprint_id);
+CREATE INDEX idx_blueprint_comments_author ON public.blueprint_comments(author_id);
+CREATE INDEX idx_blueprints_uploaded_by ON public.blueprints(uploaded_by);
+CREATE INDEX idx_boq_options_category ON public.boq_options(category_id);
+CREATE INDEX idx_audit_actor ON public.audit_logs(actor_id);
