@@ -97,7 +97,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     document.documentElement.lang = language;
     document.documentElement.dir = language === "ar" ? "rtl" : "ltr";
-    document.body.dataset.language = language;
+    document.body.dataset["language"] = language;
   }, [language]);
 
   const value = useMemo<LanguageContextValue>(() => ({

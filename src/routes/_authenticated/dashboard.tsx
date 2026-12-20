@@ -34,7 +34,7 @@ function DashboardPage() {
   const months = [...new Set(data.cashFlow.map((row) => row.month))].sort();
   const chartData = months.map((month) => {
     const rows = data.cashFlow.filter((row) => row.month === month && row.currency === currency);
-    return { month: new Intl.DateTimeFormat(language === "ar" ? "ar-SY" : "en-US", { month: "short" }).format(new Date(month)), cashIn: rows.find((row) => row.direction === "in")?.total ?? 0, cashOut: rows.find((row) => row.direction === "out")?.total ?? 0 };
+    return { month: new Intl.DateTimeFormat(language === "ar" ? "ar-SY" : "en-US", { month: "short" }).format(new Date(month ?? "")), cashIn: rows.find((row) => row.direction === "in")?.total ?? 0, cashOut: rows.find((row) => row.direction === "out")?.total ?? 0 };
   });
   const alerts = [
     { icon: Clock3, label: t("overdue"), value: data.overdueCount, show: true },

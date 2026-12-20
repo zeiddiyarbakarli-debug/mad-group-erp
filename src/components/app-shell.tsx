@@ -19,7 +19,7 @@ export const navItems: NavItem[] = [
 ];
 
 function Navigation({ onNavigate }: { onNavigate?: () => void }) {
-  const { t, role: languageRole, language } = { ...useLanguage(), role: undefined };
+  const { t, language } = useLanguage();
   const { role, profile } = useAuth();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const visible = navItems.filter((item) => role && item.roles.includes(role));
