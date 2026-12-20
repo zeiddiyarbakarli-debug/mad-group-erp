@@ -50,6 +50,13 @@
       "when": 1797803947173,
       "tag": "0006_bind_storage_reads_to_caller",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797806343140,
+      "tag": "0007_phase2_ledger_change_orders_quotations_payouts",
+      "breakpoints": true
     }
   ]
 }

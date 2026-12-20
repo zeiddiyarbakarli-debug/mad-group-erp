@@ -1,11 +1,18 @@
-# MAD Group — Phase 1.5
+# MAD Group — Phase 2 and Phase 3
 
-- [x] P1 Security: access rules, field-level guards, payments, activation, storage, audit foundation
-- [x] P2 Completion: portal photos + comments, file preview, photo upload, issue reporting, dashboards, payment status
-- [x] P3 Content Management: projects, units, stages & tasks, snags, blueprints, payments, client links, users, photos, settings, audit log
-- [x] P4 Live updates, notifications, global search
-- [x] P5 Design polish: brass accent, status badges with icons, skeletons, print sheet
-- [x] P6 Rule tests (routing, payments, progress, imports, file checks) and admin screen checks
-- [ ] Signed-in checks as each non-admin role (accountant, supervisor, site engineer, contractor, craftsman, client) — waits on one real account per role, created by the Super Admin
-- [ ] Phase 2: quotation builder + PDF, change orders, dual-currency ledger, contractor payout screens
-- [ ] Phase 3: CRM, suppliers, inventory, labor/petty cash, legal vault, permission overrides, config snapshots
+Phase 1 and 1.5 are complete (see git history).
+
+- [ ] Signed-in checks as each non-admin role — waits on one real account per role, created by the Super Admin
+- [ ] P2 database: ledger rules, change-order workflow, BOQ catalog + quotations, contractor payouts, attachments
+- [ ] P3 database: CRM, supplier bills, stock, labor, petty cash, legal vault, permission overrides, config snapshots, sample data
+- [ ] 2.1 Ledger page + dashboard wiring
+- [ ] 2.2 Change orders page + client portal decisions
+- [ ] 2.3 BOQ catalog, quotation builder, B&W quotation document + PDF
+- [ ] 2.4 Contractor payouts + "My payouts"
+- [ ] 3.1 CRM pipeline
+- [ ] 3.2 Suppliers, materials and stock
+- [ ] 3.3 Daily labor and petty cash
+- [ ] 3.4 Legal vault
+- [ ] 3.5 Admin tools: permission overrides, config snapshots/import, audit export, settings additions
+- [ ] 3.6 Navigation, search, dashboard alerts, notifications, sample data
+- [ ] Final pass: polish, lint, typecheck, tests, build, docs/COMPLETION.md
