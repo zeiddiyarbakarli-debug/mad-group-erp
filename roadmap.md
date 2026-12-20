@@ -1,9 +1,8 @@
-# MAD Group — Phase 1
+# MAD Group — Phase 1.5
 
-- [ ] Create the full ERP data foundation, seed Marota City records, and enforce role-based access.
-- [ ] Build the bilingual authentication flow, first Super Admin setup, and admin user management.
-- [ ] Build the responsive ERP shell and Executive Dashboard.
-- [ ] Build Real Estate Development with units, stages, and persistent task updates.
-- [ ] Build Finishing Workflows, Snag List, Blueprints Vault, and field updates.
-- [ ] Build the isolated Client Portal with progress, photos, payments, and approvals.
-- [ ] Verify security rules, core workflows, responsive layouts, and production checks.
+- [ ] P1 Security: access rules, field-level guards, payments, activation, storage, audit foundation
+- [ ] P2 Completion: portal photos + comments, file preview, photo upload, issue reporting, dashboards, payment status
+- [ ] P3 Content Management: projects, units, stages & tasks, snags, blueprints, payments, client links, users, photos, settings, audit log
+- [ ] P4 Live updates, notifications, global search
+- [ ] P5 Design polish: brass accent, status badges with icons, skeletons, print sheet
+- [ ] P6 Tests and final checks (role tests need one test account per role)
