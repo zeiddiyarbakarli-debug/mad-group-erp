@@ -1210,6 +1210,7 @@ const dictionary = {
     errPeriod: "The period is not valid.",
     errInsufficientStock: "Not enough stock for this quantity.",
     errConfigInvalid: "The configuration file is not valid.",
+    contractor: "Contractor",
   },
 } as const;
 
