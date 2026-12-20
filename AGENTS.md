@@ -35,3 +35,6 @@ use the editor.
 - Model USD and SYP as separate amounts with an explicit currency on every financial row; never derive or overwrite one currency from the other without a manually entered FX rate.
 - Use the seven-role `user_roles` table for authorization decisions and keep sensitive internal costs separate from client-readable operational rows.
 
+- Build Super Admin content screens under `src/routes/_authenticated/admin/` from the shared `src/components/admin` pieces (`AdminCrud`, `DataTable`, `EntityDrawer`, `ConfirmDrawer`); why: one list/form/confirm behaviour everywhere and no browser dialogs.
+- Change paid money, task status, client links and stage templates only through their database functions (`record_payment`, `reverse_payment`, `update_task_status`, `link_client_to_unit`, `apply_stage_template`); why: the rules and audit trail live in the database, not the screen.
+- Every interface string goes through `t()` with an Arabic and English entry in `src/lib/i18n.tsx`; why: labels are overridable from Settings and the app is bilingual.

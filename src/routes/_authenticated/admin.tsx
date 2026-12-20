@@ -85,11 +85,11 @@ function AdminLayout() {
       <div className="no-print">
         <PageHeader title={t("contentManagement")} description={t("contentDesc")} />
       </div>
-      <div className="no-print mb-5 overflow-x-auto">
+      <div className="no-print mb-5">
         <div
           role="tablist"
           aria-label={t("contentManagement")}
-          className="flex min-w-max gap-1 border-b"
+          className="flex flex-wrap gap-x-1 border-b"
         >
           {tabs.map((tab) => {
             const Icon = tab.icon;

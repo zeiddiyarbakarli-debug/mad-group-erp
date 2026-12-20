@@ -427,6 +427,7 @@ function DashboardPage() {
                     />
                     <Bar
                       dataKey="cashIn"
+                      isAnimationActive={false}
                       name={t("cashIn")}
                       fill="var(--success)"
                       radius={[3, 3, 0, 0]}
@@ -434,6 +435,7 @@ function DashboardPage() {
                     />
                     <Bar
                       dataKey="cashOut"
+                      isAnimationActive={false}
                       name={t("cashOut")}
                       fill="var(--primary)"
                       radius={[3, 3, 0, 0]}
