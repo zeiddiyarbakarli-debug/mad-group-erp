@@ -37,6 +37,8 @@
   --color-info-foreground: var(--info-foreground);
   --color-anthracite: var(--anthracite);
   --color-anthracite-foreground: var(--anthracite-foreground);
+  --color-brass: var(--brass);
+  --color-brass-deep: var(--brass-deep);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-accent: var(--sidebar-accent);
@@ -59,14 +61,16 @@
   --secondary: oklch(0.94 0.004 240);
   --secondary-foreground: var(--foreground);
   --muted: oklch(0.945 0.004 240);
-  --muted-foreground: oklch(0.52 0.014 250);
+  --muted-foreground: oklch(0.46 0.014 250);
   --accent: oklch(0.925 0.008 240);
   --accent-foreground: var(--foreground);
   --destructive: oklch(0.55 0.19 28);
   --destructive-foreground: oklch(0.985 0.002 240);
   --border: oklch(0.89 0.005 240);
   --input: var(--border);
-  --ring: oklch(0.58 0.025 250);
+  --ring: #7a5f32;
+  --brass: #a8864f;
+  --brass-deep: #7a5f32;
   --success: oklch(0.52 0.085 155);
   --success-foreground: oklch(0.98 0.008 155);
   --warning: oklch(0.7 0.12 75);
@@ -113,9 +117,27 @@ body[data-language="en"] { --font-app: "Inter", sans-serif; }
   box-shadow: 0 1px 2px oklch(0.2 0.02 250 / 3%);
 }
 
+@utility print-only {
+  display: none;
+}
+
+/* A4, black-and-white friendly sheet for statements. Wrap printable content in .print-sheet. */
+@page { size: A4; margin: 16mm 14mm 18mm; }
 @media print {
-  body { background: white !important; color: black !important; }
-  aside, header, button, .no-print { display: none !important; }
-  main { margin: 0 !important; padding: 0 !important; }
+  html, body { background: #fff !important; color: #000 !important; }
+  aside, header, nav, button, .no-print, [data-sonner-toaster] { display: none !important; }
+  main { margin: 0 !important; padding: 0 !important; max-width: none !important; }
+  div[class*="lg:ms-"] { margin: 0 !important; }
   .card-surface { box-shadow: none !important; border-color: #000 !important; }
+  body:has(.print-sheet) main > *:not(.print-sheet) { display: none !important; }
+  .print-sheet { display: block !important; font-size: 11pt; color: #000; counter-reset: page; }
+  .print-sheet .print-only { display: block !important; }
+  .print-sheet * { color: #000 !important; background: transparent !important; border-color: #000 !important; }
+  .print-sheet .print-header { border-bottom: 1.5pt solid #000; padding-bottom: 6pt; margin-bottom: 12pt; }
+  .print-sheet .print-brand { font-family: "Inter", sans-serif; font-size: 16pt; font-weight: 700; letter-spacing: 0.12em; }
+  .print-sheet table { width: 100%; border-collapse: collapse; }
+  .print-sheet th, .print-sheet td { border: 0.5pt solid #000; padding: 4pt 6pt; text-align: start; }
+  .print-sheet tr { break-inside: avoid; }
+  .print-sheet .print-footer { position: fixed; bottom: 0; inset-inline: 0; border-top: 0.5pt solid #000; padding-top: 4pt; font-size: 8pt; display: flex !important; justify-content: space-between; }
+  .print-sheet .print-footer .page-number::after { counter-increment: page; content: counter(page); }
 }

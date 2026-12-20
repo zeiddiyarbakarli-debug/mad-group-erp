@@ -121,14 +121,18 @@ type LanguageContextValue = {
   setLanguage: (language: Language) => void;
   toggleLanguage: () => void;
   t: (key: TranslationKey) => string;
+  setOverrides: (overrides: LabelOverrides) => void;
   localize: (ar: string | null | undefined, en: string | null | undefined) => string;
 };
+
+export type LabelOverrides = { ar?: Record<string, string>; en?: Record<string, string> };
 
 const LanguageContext = createContext<LanguageContextValue | null>(null);
 
 export function LanguageProvider({ children }: { children: ReactNode }) {
   const [language, setLanguageState] = useState<Language>("ar");
   const [hydrated, setHydrated] = useState(false);
+  const [overrides, setOverrides] = useState<LabelOverrides>({});
 
   useEffect(() => {
     const saved = window.localStorage.getItem("mad-language");
@@ -154,9 +158,10 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
       setLanguageState(next);
       window.localStorage.setItem("mad-language", next);
     },
-    t: (key) => dictionary[language][key],
+    t: (key) => { const custom = overrides[language]?.[key]; return typeof custom === "string" && custom.trim() ? custom : dictionary[language][key]; },
+    setOverrides,
     localize: (ar, en) => (language === "ar" ? ar || en || "" : en || ar || ""),
-  }), [language]);
+  }), [language, overrides]);
 
   return <LanguageContext.Provider value={value}><div className={hydrated ? "min-h-screen" : "min-h-screen opacity-0"}>{children}</div></LanguageContext.Provider>;
 }
@@ -166,6 +171,9 @@ export function useLanguage() {
   if (!context) throw new Error("useLanguage must be used within LanguageProvider");
   return context;
 }
+
+export const translationKeys = Object.keys(dictionary.en) as TranslationKey[];
+export const defaultLabel = (language: Language, key: TranslationKey): string => dictionary[language][key];
 
 export const roleLabels: Record<string, { ar: string; en: string }> = {
   super_admin: { ar: "مدير النظام", en: "Super Admin" },

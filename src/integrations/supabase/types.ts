@@ -2010,6 +2010,15 @@ export type Database = {
         Args: { _excluding: string }
         Returns: undefined
       }
+      assignable_users: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          full_name: string
+          full_name_ar: string
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+        }[]
+      }
       can_access_project: {
         Args: { _project_id: string; _user_id: string }
         Returns: boolean

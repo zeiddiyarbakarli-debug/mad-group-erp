@@ -36,6 +36,13 @@
       "when": 1797801968865,
       "tag": "0004_phase15_audit_notifications_templates_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797802573978,
+      "tag": "0005_assignable_users",
+      "breakpoints": true
     }
   ]
 }

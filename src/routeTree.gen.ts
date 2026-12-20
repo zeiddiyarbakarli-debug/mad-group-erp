@@ -16,6 +16,7 @@ import { Route as AuthenticatedDashboardRouteImport } from './routes/_authentica
 import { Route as AuthenticatedDevelopmentRouteImport } from './routes/_authenticated/development'
 import { Route as AuthenticatedFieldRouteImport } from './routes/_authenticated/field'
 import { Route as AuthenticatedFinishingRouteImport } from './routes/_authenticated/finishing'
+import { Route as AuthenticatedNotificationsRouteImport } from './routes/_authenticated/notifications'
 import { Route as AuthenticatedPortalRouteImport } from './routes/_authenticated/portal'
 import { Route as AuthenticatedUsersRouteImport } from './routes/_authenticated/users'
 
@@ -54,6 +55,12 @@ const AuthenticatedFinishingRoute = AuthenticatedFinishingRouteImport.update({
   path: '/finishing',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
+const AuthenticatedNotificationsRoute =
+  AuthenticatedNotificationsRouteImport.update({
+    id: '/notifications',
+    path: '/notifications',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const AuthenticatedPortalRoute = AuthenticatedPortalRouteImport.update({
   id: '/portal',
   path: '/portal',
@@ -72,6 +79,7 @@ export interface FileRoutesByFullPath {
   '/development': typeof AuthenticatedDevelopmentRoute
   '/field': typeof AuthenticatedFieldRoute
   '/finishing': typeof AuthenticatedFinishingRoute
+  '/notifications': typeof AuthenticatedNotificationsRoute
   '/portal': typeof AuthenticatedPortalRoute
   '/users': typeof AuthenticatedUsersRoute
 }
@@ -82,6 +90,7 @@ export interface FileRoutesByTo {
   '/development': typeof AuthenticatedDevelopmentRoute
   '/field': typeof AuthenticatedFieldRoute
   '/finishing': typeof AuthenticatedFinishingRoute
+  '/notifications': typeof AuthenticatedNotificationsRoute
   '/portal': typeof AuthenticatedPortalRoute
   '/users': typeof AuthenticatedUsersRoute
 }
@@ -94,6 +103,7 @@ export interface FileRoutesById {
   '/_authenticated/development': typeof AuthenticatedDevelopmentRoute
   '/_authenticated/field': typeof AuthenticatedFieldRoute
   '/_authenticated/finishing': typeof AuthenticatedFinishingRoute
+  '/_authenticated/notifications': typeof AuthenticatedNotificationsRoute
   '/_authenticated/portal': typeof AuthenticatedPortalRoute
   '/_authenticated/users': typeof AuthenticatedUsersRoute
 }
@@ -106,6 +116,7 @@ export interface FileRouteTypes {
     | '/development'
     | '/field'
     | '/finishing'
+    | '/notifications'
     | '/portal'
     | '/users'
   fileRoutesByTo: FileRoutesByTo
@@ -116,6 +127,7 @@ export interface FileRouteTypes {
     | '/development'
     | '/field'
     | '/finishing'
+    | '/notifications'
     | '/portal'
     | '/users'
   id:
@@ -127,6 +139,7 @@ export interface FileRouteTypes {
     | '/_authenticated/development'
     | '/_authenticated/field'
     | '/_authenticated/finishing'
+    | '/_authenticated/notifications'
     | '/_authenticated/portal'
     | '/_authenticated/users'
   fileRoutesById: FileRoutesById
@@ -188,6 +201,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedFinishingRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/notifications': {
+      id: '/_authenticated/notifications'
+      path: '/notifications'
+      fullPath: '/notifications'
+      preLoaderRoute: typeof AuthenticatedNotificationsRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/portal': {
       id: '/_authenticated/portal'
       path: '/portal'
@@ -210,6 +230,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedDevelopmentRoute: typeof AuthenticatedDevelopmentRoute
   AuthenticatedFieldRoute: typeof AuthenticatedFieldRoute
   AuthenticatedFinishingRoute: typeof AuthenticatedFinishingRoute
+  AuthenticatedNotificationsRoute: typeof AuthenticatedNotificationsRoute
   AuthenticatedPortalRoute: typeof AuthenticatedPortalRoute
   AuthenticatedUsersRoute: typeof AuthenticatedUsersRoute
 }
@@ -219,6 +240,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedDevelopmentRoute: AuthenticatedDevelopmentRoute,
   AuthenticatedFieldRoute: AuthenticatedFieldRoute,
   AuthenticatedFinishingRoute: AuthenticatedFinishingRoute,
+  AuthenticatedNotificationsRoute: AuthenticatedNotificationsRoute,
   AuthenticatedPortalRoute: AuthenticatedPortalRoute,
   AuthenticatedUsersRoute: AuthenticatedUsersRoute,
 }

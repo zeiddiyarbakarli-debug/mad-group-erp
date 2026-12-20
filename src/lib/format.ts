@@ -2,12 +2,18 @@ import type { Language } from "./i18n";
 
 export type DigitFormat = "western" | "arabic-indic";
 
-const storedFormat = (): DigitFormat => {
+let systemDigits: DigitFormat = "western";
+/** System-wide default from Settings; a person's own choice on this device wins over it. */
+export const setSystemDigits = (format: DigitFormat) => { systemDigits = format; };
+export const setOwnDigits = (format: DigitFormat) => { try { window.localStorage.setItem("mad-digits", format); } catch { /* preference only */ } };
+
+export const storedFormat = (): DigitFormat => {
   try {
     const saved = window.localStorage.getItem("mad-digits");
-    return saved === "arabic-indic" ? "arabic-indic" : "western";
+    if (saved === "arabic-indic" || saved === "western") return saved;
+    return systemDigits;
   } catch {
-    return "western";
+    return systemDigits;
   }
 };
 
@@ -33,3 +39,11 @@ export function formatDate(value: string | null | undefined, language: Language,
   const digitSetting = digits ?? storedFormat();
   return new Intl.DateTimeFormat(localeFor(language, digitSetting), { day: "2-digit", month: "short", year: "numeric" }).format(new Date(value));
 }
+
+export function formatDateTime(value: string | null | undefined, language: Language, digits?: DigitFormat) {
+  if (!value) return "—";
+  const digitSetting = digits ?? storedFormat();
+  return new Intl.DateTimeFormat(localeFor(language, digitSetting), { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(value));
+}
+
+export const todayIso = () => new Date().toISOString().slice(0, 10);
