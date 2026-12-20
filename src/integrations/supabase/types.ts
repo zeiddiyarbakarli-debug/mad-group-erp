@@ -14,12 +14,38 @@ export type Database = {
   }
   public: {
     Tables: {
+      app_settings: {
+        Row: {
+          is_public: boolean
+          key: string
+          updated_at: string
+          updated_by: string | null
+          value: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          is_public?: boolean
+          key: string
+          updated_at?: string
+          updated_by?: string | null
+          value?: NonNullable<Json>
+        }
+        Update: {
+          is_public?: boolean
+          key?: string
+          updated_at?: string
+          updated_by?: string | null
+          value?: NonNullable<Json>
+        }
+        Relationships: []
+      }
       audit_logs: {
         Row: {
           action: string
           actor_id: string | null
           created_at: string
           entity_id: string | null
+          entity_key: string | null
           entity_type: string
           id: string
           new_values: Json | null
@@ -31,6 +57,7 @@ export type Database = {
           actor_id?: string | null
           created_at?: string
           entity_id?: string | null
+          entity_key?: string | null
           entity_type: string
           id?: string
           new_values?: Json | null
@@ -41,6 +68,7 @@ export type Database = {
           actor_id?: string | null
           created_at?: string
           entity_id?: string | null
+          entity_key?: string | null
           entity_type?: string
           id?: string
           new_values?: Json | null
@@ -89,12 +117,15 @@ export type Database = {
           approved_at: string | null
           client_comment: string | null
           created_at: string
+          decided_by: string | null
           discipline: string
           file_name: string | null
           file_path: string | null
           id: string
+          is_current: boolean
           mime_type: string | null
           status: Database["public"]["Enums"]["approval_status"]
+          supersedes_id: string | null
           title_ar: string
           title_en: string
           unit_id: string
@@ -107,12 +138,15 @@ export type Database = {
           approved_at?: string | null
           client_comment?: string | null
           created_at?: string
+          decided_by?: string | null
           discipline: string
           file_name?: string | null
           file_path?: string | null
           id?: string
+          is_current?: boolean
           mime_type?: string | null
           status?: Database["public"]["Enums"]["approval_status"]
+          supersedes_id?: string | null
           title_ar: string
           title_en: string
           unit_id: string
@@ -124,12 +158,15 @@ export type Database = {
           approved_at?: string | null
           client_comment?: string | null
           created_at?: string
+          decided_by?: string | null
           discipline?: string
           file_name?: string | null
           file_path?: string | null
           id?: string
+          is_current?: boolean
           mime_type?: string | null
           status?: Database["public"]["Enums"]["approval_status"]
+          supersedes_id?: string | null
           title_ar?: string
           title_en?: string
           unit_id?: string
@@ -138,6 +175,13 @@ export type Database = {
           version?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "blueprints_supersedes_id_fkey"
+            columns: ["supersedes_id"]
+            isOneToOne: false
+            referencedRelation: "blueprints"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "blueprints_unit_id_fkey"
             columns: ["unit_id"]
@@ -421,6 +465,28 @@ export type Database = {
           },
         ]
       }
+      file_cleanup_queue: {
+        Row: {
+          bucket: string
+          created_at: string
+          id: string
+          path: string
+        }
+        ComputedFields: never
+        Insert: {
+          bucket: string
+          created_at?: string
+          id?: string
+          path: string
+        }
+        Update: {
+          bucket?: string
+          created_at?: string
+          id?: string
+          path?: string
+        }
+        Relationships: []
+      }
       labor_logs: {
         Row: {
           amount: number
@@ -693,9 +759,69 @@ export type Database = {
           },
         ]
       }
+      notifications: {
+        Row: {
+          body_ar: string | null
+          body_en: string | null
+          created_at: string
+          dedupe_key: string
+          entity_id: string | null
+          entity_type: string | null
+          id: string
+          kind: string
+          link: string | null
+          read_at: string | null
+          recipient_id: string
+          title_ar: string
+          title_en: string
+        }
+        ComputedFields: never
+        Insert: {
+          body_ar?: string | null
+          body_en?: string | null
+          created_at?: string
+          dedupe_key: string
+          entity_id?: string | null
+          entity_type?: string | null
+          id?: string
+          kind: string
+          link?: string | null
+          read_at?: string | null
+          recipient_id: string
+          title_ar: string
+          title_en: string
+        }
+        Update: {
+          body_ar?: string | null
+          body_en?: string | null
+          created_at?: string
+          dedupe_key?: string
+          entity_id?: string | null
+          entity_type?: string | null
+          id?: string
+          kind?: string
+          link?: string | null
+          read_at?: string | null
+          recipient_id?: string
+          title_ar?: string
+          title_en?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notifications_recipient_id_fkey"
+            columns: ["recipient_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       payments: {
         Row: {
           amount: number
+          cancel_reason: string | null
+          cancelled_at: string | null
+          cancelled_by: string | null
           client_id: string | null
           created_at: string
           currency: Database["public"]["Enums"]["currency_code"]
@@ -706,7 +832,10 @@ export type Database = {
           manual_fx_rate: number | null
           notes: string | null
           paid_at: string | null
+          paid_by: string | null
+          paid_fx_rate: number | null
           recorded_by: string | null
+          replaces_payment_id: string | null
           status: string
           unit_id: string
           updated_at: string
@@ -714,6 +843,9 @@ export type Database = {
         ComputedFields: never
         Insert: {
           amount: number
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          cancelled_by?: string | null
           client_id?: string | null
           created_at?: string
           currency: Database["public"]["Enums"]["currency_code"]
@@ -724,13 +856,19 @@ export type Database = {
           manual_fx_rate?: number | null
           notes?: string | null
           paid_at?: string | null
+          paid_by?: string | null
+          paid_fx_rate?: number | null
           recorded_by?: string | null
+          replaces_payment_id?: string | null
           status?: string
           unit_id: string
           updated_at?: string
         }
         Update: {
           amount?: number
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          cancelled_by?: string | null
           client_id?: string | null
           created_at?: string
           currency?: Database["public"]["Enums"]["currency_code"]
@@ -741,12 +879,29 @@ export type Database = {
           manual_fx_rate?: number | null
           notes?: string | null
           paid_at?: string | null
+          paid_by?: string | null
+          paid_fx_rate?: number | null
           recorded_by?: string | null
+          replaces_payment_id?: string | null
           status?: string
           unit_id?: string
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "payments_replaces_payment_id_fkey"
+            columns: ["replaces_payment_id"]
+            isOneToOne: false
+            referencedRelation: "payments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payments_replaces_payment_id_fkey"
+            columns: ["replaces_payment_id"]
+            isOneToOne: false
+            referencedRelation: "payments_status"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "payments_unit_id_fkey"
             columns: ["unit_id"]
@@ -842,6 +997,7 @@ export type Database = {
         Row: {
           active: boolean
           created_at: string
+          deleted_at: string | null
           full_name: string
           full_name_ar: string | null
           id: string
@@ -853,6 +1009,7 @@ export type Database = {
         Insert: {
           active?: boolean
           created_at?: string
+          deleted_at?: string | null
           full_name: string
           full_name_ar?: string | null
           id: string
@@ -863,6 +1020,7 @@ export type Database = {
         Update: {
           active?: boolean
           created_at?: string
+          deleted_at?: string | null
           full_name?: string
           full_name_ar?: string | null
           id?: string
@@ -874,6 +1032,7 @@ export type Database = {
       }
       projects: {
         Row: {
+          archived_at: string | null
           code: string
           completion_percentage: number
           created_at: string
@@ -892,6 +1051,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          archived_at?: string | null
           code: string
           completion_percentage?: number
           created_at?: string
@@ -909,6 +1069,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          archived_at?: string | null
           code?: string
           completion_percentage?: number
           created_at?: string
@@ -1125,6 +1286,7 @@ export type Database = {
       }
       snag_items: {
         Row: {
+          archived_at: string | null
           assignee_id: string | null
           completed_at: string | null
           created_at: string
@@ -1141,6 +1303,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          archived_at?: string | null
           assignee_id?: string | null
           completed_at?: string | null
           created_at?: string
@@ -1156,6 +1319,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          archived_at?: string | null
           assignee_id?: string | null
           completed_at?: string | null
           created_at?: string
@@ -1186,6 +1350,115 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      stage_template_stages: {
+        Row: {
+          default_duration_days: number | null
+          id: string
+          name_ar: string
+          name_en: string
+          sort_order: number
+          template_id: string
+          weight: number
+        }
+        ComputedFields: never
+        Insert: {
+          default_duration_days?: number | null
+          id?: string
+          name_ar: string
+          name_en: string
+          sort_order?: number
+          template_id: string
+          weight?: number
+        }
+        Update: {
+          default_duration_days?: number | null
+          id?: string
+          name_ar?: string
+          name_en?: string
+          sort_order?: number
+          template_id?: string
+          weight?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stage_template_stages_template_id_fkey"
+            columns: ["template_id"]
+            isOneToOne: false
+            referencedRelation: "stage_templates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      stage_template_tasks: {
+        Row: {
+          completion_weight: number
+          id: string
+          sort_order: number
+          template_stage_id: string
+          title_ar: string
+          title_en: string
+        }
+        ComputedFields: never
+        Insert: {
+          completion_weight?: number
+          id?: string
+          sort_order?: number
+          template_stage_id: string
+          title_ar: string
+          title_en: string
+        }
+        Update: {
+          completion_weight?: number
+          id?: string
+          sort_order?: number
+          template_stage_id?: string
+          title_ar?: string
+          title_en?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stage_template_tasks_template_stage_id_fkey"
+            columns: ["template_stage_id"]
+            isOneToOne: false
+            referencedRelation: "stage_template_stages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      stage_templates: {
+        Row: {
+          active: boolean
+          created_at: string
+          description: string | null
+          id: string
+          kind: Database["public"]["Enums"]["stage_kind"]
+          name_ar: string
+          name_en: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          created_at?: string
+          description?: string | null
+          id?: string
+          kind?: Database["public"]["Enums"]["stage_kind"]
+          name_ar: string
+          name_en: string
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          description?: string | null
+          id?: string
+          kind?: Database["public"]["Enums"]["stage_kind"]
+          name_ar?: string
+          name_en?: string
+          updated_at?: string
+        }
+        Relationships: []
       }
       stages: {
         Row: {
@@ -1340,6 +1613,45 @@ export type Database = {
         }
         Relationships: []
       }
+      task_activity: {
+        Row: {
+          author_id: string | null
+          created_at: string
+          id: string
+          new_status: Database["public"]["Enums"]["task_status"]
+          note: string | null
+          previous_status: Database["public"]["Enums"]["task_status"] | null
+          task_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          author_id?: string | null
+          created_at?: string
+          id?: string
+          new_status: Database["public"]["Enums"]["task_status"]
+          note?: string | null
+          previous_status?: Database["public"]["Enums"]["task_status"] | null
+          task_id: string
+        }
+        Update: {
+          author_id?: string | null
+          created_at?: string
+          id?: string
+          new_status?: Database["public"]["Enums"]["task_status"]
+          note?: string | null
+          previous_status?: Database["public"]["Enums"]["task_status"] | null
+          task_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "task_activity_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       task_costs: {
         Row: {
           contractor_rate_syp: number | null
@@ -1471,6 +1783,7 @@ export type Database = {
       }
       units: {
         Row: {
+          archived_at: string | null
           area_sqm: number
           completion_percentage: number
           created_at: string
@@ -1487,6 +1800,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          archived_at?: string | null
           area_sqm: number
           completion_percentage?: number
           created_at?: string
@@ -1502,6 +1816,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          archived_at?: string | null
           area_sqm?: number
           completion_percentage?: number
           created_at?: string
@@ -1550,6 +1865,33 @@ export type Database = {
       }
     }
     Views: {
+      contractor_payable: {
+        Row: {
+          contractor_id: string | null
+          payable_syp: number | null
+          payable_usd: number | null
+          project_id: string | null
+          task_count: number | null
+          unit_id: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "stages_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stages_unit_id_fkey"
+            columns: ["unit_id"]
+            isOneToOne: false
+            referencedRelation: "units"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       dashboard_cash_flow: {
         Row: {
           currency: Database["public"]["Enums"]["currency_code"] | null
@@ -1560,8 +1902,114 @@ export type Database = {
         ComputedFields: never
         Relationships: []
       }
+      payments_status: {
+        Row: {
+          amount: number | null
+          cancel_reason: string | null
+          cancelled_at: string | null
+          cancelled_by: string | null
+          client_id: string | null
+          computed_status: string | null
+          created_at: string | null
+          currency: Database["public"]["Enums"]["currency_code"] | null
+          due_date: string | null
+          id: string | null
+          label_ar: string | null
+          label_en: string | null
+          manual_fx_rate: number | null
+          notes: string | null
+          paid_at: string | null
+          paid_by: string | null
+          paid_fx_rate: number | null
+          recorded_by: string | null
+          replaces_payment_id: string | null
+          status: string | null
+          unit_id: string | null
+          updated_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          amount?: number | null
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          cancelled_by?: string | null
+          client_id?: string | null
+          computed_status?: never
+          created_at?: string | null
+          currency?: Database["public"]["Enums"]["currency_code"] | null
+          due_date?: string | null
+          id?: string | null
+          label_ar?: string | null
+          label_en?: string | null
+          manual_fx_rate?: number | null
+          notes?: string | null
+          paid_at?: string | null
+          paid_by?: string | null
+          paid_fx_rate?: number | null
+          recorded_by?: string | null
+          replaces_payment_id?: string | null
+          status?: string | null
+          unit_id?: string | null
+          updated_at?: string | null
+        }
+        Update: {
+          amount?: number | null
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          cancelled_by?: string | null
+          client_id?: string | null
+          computed_status?: never
+          created_at?: string | null
+          currency?: Database["public"]["Enums"]["currency_code"] | null
+          due_date?: string | null
+          id?: string | null
+          label_ar?: string | null
+          label_en?: string | null
+          manual_fx_rate?: number | null
+          notes?: string | null
+          paid_at?: string | null
+          paid_by?: string | null
+          paid_fx_rate?: number | null
+          recorded_by?: string | null
+          replaces_payment_id?: string | null
+          status?: string | null
+          unit_id?: string | null
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payments_replaces_payment_id_fkey"
+            columns: ["replaces_payment_id"]
+            isOneToOne: false
+            referencedRelation: "payments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payments_replaces_payment_id_fkey"
+            columns: ["replaces_payment_id"]
+            isOneToOne: false
+            referencedRelation: "payments_status"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payments_unit_id_fkey"
+            columns: ["unit_id"]
+            isOneToOne: false
+            referencedRelation: "units"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Functions: {
+      apply_stage_template: {
+        Args: { _project_id: string; _template_id: string; _unit_id?: string }
+        Returns: number
+      }
+      assert_other_super_admin: {
+        Args: { _excluding: string }
+        Returns: undefined
+      }
       can_access_project: {
         Args: { _project_id: string; _user_id: string }
         Returns: boolean
@@ -1570,6 +2018,14 @@ export type Database = {
         Args: { _unit_id: string; _user_id: string }
         Returns: boolean
       }
+      display_names: {
+        Args: { _ids: string[] }
+        Returns: {
+          full_name: string
+          full_name_ar: string
+          id: string
+        }[]
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -1577,8 +2033,70 @@ export type Database = {
         }
         Returns: boolean
       }
+      is_active_user: { Args: { _user_id: string }; Returns: boolean }
+      is_field_role: { Args: { _user_id: string }; Returns: boolean }
+      is_finance: { Args: { _user_id: string }; Returns: boolean }
+      is_manager: { Args: { _user_id: string }; Returns: boolean }
       is_office_staff: { Args: { _user_id: string }; Returns: boolean }
+      is_unit_client: {
+        Args: { _unit_id: string; _user_id: string }
+        Returns: boolean
+      }
+      link_client_to_unit: {
+        Args: { _client_id: string; _replace?: boolean; _unit_id: string }
+        Returns: string
+      }
+      notify_users: {
+        Args: {
+          _body_ar: string
+          _body_en: string
+          _dedupe: string
+          _entity_id: string
+          _entity_type: string
+          _include_actor?: boolean
+          _kind: string
+          _link: string
+          _recipients: string[]
+          _title_ar: string
+          _title_en: string
+        }
+        Returns: undefined
+      }
+      recalculate_parent: {
+        Args: { _project_id: string; _unit_id: string }
+        Returns: undefined
+      }
       recalculate_stage: { Args: { _stage_id: string }; Returns: undefined }
+      record_payment: {
+        Args: {
+          _fx_rate?: number
+          _notes?: string
+          _paid_at: string
+          _payment_id: string
+        }
+        Returns: undefined
+      }
+      refresh_due_notifications: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      reverse_payment: {
+        Args: { _payment_id: string; _reason: string }
+        Returns: string
+      }
+      role_user_ids: {
+        Args: { _roles: Database["public"]["Enums"]["app_role"][] }
+        Returns: string[]
+      }
+      unit_client_ids: { Args: { _unit_id: string }; Returns: string[] }
+      update_task_status: {
+        Args: {
+          _note?: string
+          _status: Database["public"]["Enums"]["task_status"]
+          _task_id: string
+        }
+        Returns: undefined
+      }
     }
     Enums: {
       app_role:
