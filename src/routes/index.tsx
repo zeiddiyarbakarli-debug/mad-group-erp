@@ -5,6 +5,7 @@ import { ArrowLeft, ArrowRight, LockKeyhole, Mail } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
+import { homeFor } from "@/lib/navigation";
 import { useLanguage } from "@/lib/i18n";
 import { getBootstrapStatus } from "@/lib/users.functions";
 import { AuthLayout } from "@/components/auth-layout";
@@ -33,10 +34,7 @@ function SignInPage() {
   const bootstrap = useQuery({ queryKey: ["bootstrap-status"], queryFn: getBootstrapStatus, retry: 1 });
 
   useEffect(() => {
-    if (!loading && session) {
-      const destination = role === "client" ? "/portal" : role === "contractor" || role === "craftsman" ? "/field" : "/dashboard";
-      void navigate({ to: destination });
-    }
+    if (!loading && session) void navigate({ to: homeFor(role) });
   }, [loading, session, role, navigate]);
 
   const submit = async (event: FormEvent) => {

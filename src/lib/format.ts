@@ -1,16 +1,35 @@
 import type { Language } from "./i18n";
 
-export function formatNumber(value: number | string | null | undefined, language: Language, maximumFractionDigits = 0) {
-  return new Intl.NumberFormat(language === "ar" ? "ar-SY" : "en-US", { maximumFractionDigits }).format(Number(value ?? 0));
+export type DigitFormat = "western" | "arabic-indic";
+
+const storedFormat = (): DigitFormat => {
+  try {
+    const saved = window.localStorage.getItem("mad-digits");
+    return saved === "arabic-indic" ? "arabic-indic" : "western";
+  } catch {
+    return "western";
+  }
+};
+
+const localeFor = (language: Language, digits: DigitFormat) => {
+  const useArabicIndic = digits === "arabic-indic";
+  if (language === "ar") return useArabicIndic ? "ar-SY" : "ar-SY-u-nu-latn";
+  return "en-US";
+};
+
+export function formatNumber(value: number | string | null | undefined, language: Language, maximumFractionDigits = 0, digits?: DigitFormat) {
+  const digitSetting = digits ?? storedFormat();
+  return new Intl.NumberFormat(localeFor(language, digitSetting), { maximumFractionDigits }).format(Number(value ?? 0));
 }
 
-export function formatMoney(value: number | string | null | undefined, currency: "USD" | "SYP", language: Language) {
-  const formatted = formatNumber(value, language);
+export function formatMoney(value: number | string | null | undefined, currency: "USD" | "SYP", language: Language, digits?: DigitFormat) {
+  const formatted = formatNumber(value, language, 0, digits);
   if (currency === "USD") return language === "ar" ? `${formatted} $` : `$${formatted}`;
   return language === "ar" ? `${formatted} ل.س` : `${formatted} SYP`;
 }
 
-export function formatDate(value: string | null | undefined, language: Language) {
+export function formatDate(value: string | null | undefined, language: Language, digits?: DigitFormat) {
   if (!value) return "—";
-  return new Intl.DateTimeFormat(language === "ar" ? "ar-SY" : "en-GB", { day: "2-digit", month: "short", year: "numeric" }).format(new Date(value));
+  const digitSetting = digits ?? storedFormat();
+  return new Intl.DateTimeFormat(localeFor(language, digitSetting), { day: "2-digit", month: "short", year: "numeric" }).format(new Date(value));
 }
