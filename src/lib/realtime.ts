@@ -23,8 +23,21 @@ export const queryKeysFor = (table: string): readonly string[] => keysByTable[ta
 
 /** Each role listens only to the tables its screens show. */
 export function tablesFor(role: AppRole): string[] {
-  if (role === "client") return ["units", "stages", "tasks", "payments", "blueprints", "blueprint_comments", "change_orders", "site_photos", "unit_clients", "notifications"];
-  if (role === "contractor" || role === "craftsman") return ["tasks", "stages", "task_activity", "snag_items", "site_photos", "notifications"];
+  if (role === "client")
+    return [
+      "units",
+      "stages",
+      "tasks",
+      "payments",
+      "blueprints",
+      "blueprint_comments",
+      "change_orders",
+      "site_photos",
+      "unit_clients",
+      "notifications",
+    ];
+  if (role === "contractor" || role === "craftsman")
+    return ["tasks", "stages", "task_activity", "snag_items", "site_photos", "notifications"];
   return Object.keys(keysByTable);
 }
 
@@ -52,7 +65,12 @@ export function useRealtimeSync(userId: string | undefined, role: AppRole | null
     for (const table of tables) {
       channel.on(
         "postgres_changes",
-        { event: "*", schema: "public", table, ...(table === "notifications" ? { filter: `recipient_id=eq.${userId}` } : {}) },
+        {
+          event: "*",
+          schema: "public",
+          table,
+          ...(table === "notifications" ? { filter: `recipient_id=eq.${userId}` } : {}),
+        },
         () => ring(table),
       );
     }

@@ -59,15 +59,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const value = useMemo<AuthContextValue>(() => ({
-    session,
-    user: session?.user ?? null,
-    profile,
-    role,
-    loading,
-    signOut: async () => { await supabase.auth.signOut(); },
-    refreshProfile: async () => { if (session?.user) await loadProfile(session.user.id); },
-  }), [session, profile, role, loading]);
+  const value = useMemo<AuthContextValue>(
+    () => ({
+      session,
+      user: session?.user ?? null,
+      profile,
+      role,
+      loading,
+      signOut: async () => {
+        await supabase.auth.signOut();
+      },
+      refreshProfile: async () => {
+        if (session?.user) await loadProfile(session.user.id);
+      },
+    }),
+    [session, profile, role, loading],
+  );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

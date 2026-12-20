@@ -1,29 +1,97 @@
 import type { ReactNode } from "react";
-import { AlertCircle, Archive, Ban, CheckCircle2, CircleDashed, CircleDot, Clock3, Inbox, Loader, LoaderCircle, PauseCircle, ShieldAlert, TriangleAlert, WifiOff, XCircle, type LucideIcon } from "lucide-react";
+import {
+  AlertCircle,
+  Archive,
+  Ban,
+  CheckCircle2,
+  CircleDashed,
+  CircleDot,
+  Clock3,
+  Inbox,
+  Loader,
+  LoaderCircle,
+  PauseCircle,
+  ShieldAlert,
+  TriangleAlert,
+  WifiOff,
+  XCircle,
+  type LucideIcon,
+} from "lucide-react";
 import { useLanguage, type TranslationKey } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
-export function PageHeader({ eyebrow, title, description, actions }: { eyebrow?: string; title: string; description?: string; actions?: ReactNode }) {
-  return <div className="mb-7 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"><div className="min-w-0">{eyebrow && <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-brass-deep">{eyebrow}</p>}<h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-[28px]">{title}</h1>{description && <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">{description}</p>}</div>{actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}</div>;
+export function PageHeader({
+  eyebrow,
+  title,
+  description,
+  actions,
+}: {
+  eyebrow?: string;
+  title: string;
+  description?: string;
+  actions?: ReactNode;
+}) {
+  return (
+    <div className="mb-7 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div className="min-w-0">
+        {eyebrow && (
+          <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-brass-deep">
+            {eyebrow}
+          </p>
+        )}
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-[28px]">
+          {title}
+        </h1>
+        {description && (
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">{description}</p>
+        )}
+      </div>
+      {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
+    </div>
+  );
 }
 
 export function LoadingState() {
   const { t } = useLanguage();
-  return <div className="flex min-h-64 flex-col items-center justify-center gap-3 text-muted-foreground" role="status"><LoaderCircle className="size-6 animate-spin" /><p className="text-sm">{t("loading")}</p></div>;
+  return (
+    <div
+      className="flex min-h-64 flex-col items-center justify-center gap-3 text-muted-foreground"
+      role="status"
+    >
+      <LoaderCircle className="size-6 animate-spin" />
+      <p className="text-sm">{t("loading")}</p>
+    </div>
+  );
 }
 
 /** Skeleton for data-heavy pages: a row of figures and a content block. */
 export function PageSkeleton({ cards = 4 }: { cards?: number }) {
   const { t } = useLanguage();
-  return <div role="status" aria-label={t("loading")} className="space-y-5"><Skeleton className="h-9 w-64" /><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{Array.from({ length: cards }, (_, index) => <Skeleton key={index} className="h-28 rounded-lg" />)}</div><Skeleton className="h-72 rounded-lg" /></div>;
+  return (
+    <div role="status" aria-label={t("loading")} className="space-y-5">
+      <Skeleton className="h-9 w-64" />
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {Array.from({ length: cards }, (_, index) => (
+          <Skeleton key={index} className="h-28 rounded-lg" />
+        ))}
+      </div>
+      <Skeleton className="h-72 rounded-lg" />
+    </div>
+  );
 }
 
 export function ListSkeleton({ rows = 6 }: { rows?: number }) {
   const { t } = useLanguage();
-  return <div role="status" aria-label={t("loading")} className="space-y-2 p-4">{Array.from({ length: rows }, (_, index) => <Skeleton key={index} className="h-11 rounded-md" />)}</div>;
+  return (
+    <div role="status" aria-label={t("loading")} className="space-y-2 p-4">
+      {Array.from({ length: rows }, (_, index) => (
+        <Skeleton key={index} className="h-11 rounded-md" />
+      ))}
+    </div>
+  );
 }
 
 export function ErrorState({ retry, error }: { retry?: () => void; error?: unknown }) {
@@ -31,11 +99,43 @@ export function ErrorState({ retry, error }: { retry?: () => void; error?: unkno
   const offline = typeof navigator !== "undefined" && !navigator.onLine;
   const denied = (error as { code?: string } | undefined)?.code === "42501";
   const Icon = offline ? WifiOff : denied ? ShieldAlert : AlertCircle;
-  return <div className="card-surface flex min-h-56 flex-col items-center justify-center p-8 text-center" role="alert"><Icon className="size-6 text-destructive" /><p className="mt-3 text-sm text-muted-foreground">{t(offline ? "errNetwork" : denied ? "accessDenied" : "error")}</p>{retry && <Button variant="outline" size="sm" onClick={retry} className="mt-4">{t("retry")}</Button>}</div>;
+  return (
+    <div
+      className="card-surface flex min-h-56 flex-col items-center justify-center p-8 text-center"
+      role="alert"
+    >
+      <Icon className="size-6 text-destructive" />
+      <p className="mt-3 text-sm text-muted-foreground">
+        {t(offline ? "errNetwork" : denied ? "accessDenied" : "error")}
+      </p>
+      {retry && (
+        <Button variant="outline" size="sm" onClick={retry} className="mt-4">
+          {t("retry")}
+        </Button>
+      )}
+    </div>
+  );
 }
 
-export function EmptyState({ title, description, action }: { title: string; description?: string; action?: ReactNode }) {
-  return <div className="flex min-h-48 flex-col items-center justify-center p-8 text-center"><Inbox className="size-7 text-muted-foreground" strokeWidth={1.5} /><p className="mt-3 text-sm font-medium">{title}</p>{description && <p className="mt-2 max-w-sm text-xs leading-6 text-muted-foreground">{description}</p>}{action && <div className="mt-4">{action}</div>}</div>;
+export function EmptyState({
+  title,
+  description,
+  action,
+}: {
+  title: string;
+  description?: string;
+  action?: ReactNode;
+}) {
+  return (
+    <div className="flex min-h-48 flex-col items-center justify-center p-8 text-center">
+      <Inbox className="size-7 text-muted-foreground" strokeWidth={1.5} />
+      <p className="mt-3 text-sm font-medium">{title}</p>
+      {description && (
+        <p className="mt-2 max-w-sm text-xs leading-6 text-muted-foreground">{description}</p>
+      )}
+      {action && <div className="mt-4">{action}</div>}
+    </div>
+  );
 }
 
 type Tone = "success" | "warning" | "danger" | "info" | "neutral";
@@ -72,17 +172,61 @@ export function StatusBadge({ status }: { status: string }) {
   const { t } = useLanguage();
   const meta = statusMeta[status];
   const Icon = meta?.icon ?? CircleDashed;
-  return <span className={cn("inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-semibold", tones[meta?.tone ?? "neutral"])}><Icon className="size-3 shrink-0" strokeWidth={2} aria-hidden />{meta ? t(meta.label) : status}</span>;
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-semibold",
+        tones[meta?.tone ?? "neutral"],
+      )}
+    >
+      <Icon className="size-3 shrink-0" strokeWidth={2} aria-hidden />
+      {meta ? t(meta.label) : status}
+    </span>
+  );
 }
 
 export function ProgressBar({ value, dark = false }: { value: number; dark?: boolean }) {
-  return <div className="flex items-center gap-3"><Progress value={Math.min(100, Math.max(0, value))} className={cn("h-1.5 flex-1", dark && "bg-white/10")} /><span className="numeric w-11 text-end text-xs font-semibold">{Math.round(value)}%</span></div>;
+  return (
+    <div className="flex items-center gap-3">
+      <Progress
+        value={Math.min(100, Math.max(0, value))}
+        className={cn("h-1.5 flex-1", dark && "bg-white/10")}
+      />
+      <span className="numeric w-11 text-end text-xs font-semibold">{Math.round(value)}%</span>
+    </div>
+  );
 }
 
-export function StatCard({ label, children, icon: Icon, to }: { label: string; children: ReactNode; icon: LucideIcon; to?: ReactNode }) {
-  return <article className="card-surface relative overflow-hidden p-5"><div className="flex items-start justify-between gap-3"><p className="text-xs font-medium text-muted-foreground">{label}</p><div className="flex size-9 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground"><Icon className="size-4" strokeWidth={1.7} /></div></div><div className="mt-4">{children}</div>{to}</article>;
+export function StatCard({
+  label,
+  children,
+  icon: Icon,
+  to,
+}: {
+  label: string;
+  children: ReactNode;
+  icon: LucideIcon;
+  to?: ReactNode;
+}) {
+  return (
+    <article className="card-surface relative overflow-hidden p-5">
+      <div className="flex items-start justify-between gap-3">
+        <p className="text-xs font-medium text-muted-foreground">{label}</p>
+        <div className="flex size-9 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
+          <Icon className="size-4" strokeWidth={1.7} />
+        </div>
+      </div>
+      <div className="mt-4">{children}</div>
+      {to}
+    </article>
+  );
 }
 
 export function FieldRow({ label, value }: { label: string; value: ReactNode }) {
-  return <div className="flex items-center justify-between gap-4 border-b py-3 text-sm last:border-0"><span className="text-xs text-muted-foreground">{label}</span><span className="text-end font-medium">{value}</span></div>;
+  return (
+    <div className="flex items-center justify-between gap-4 border-b py-3 text-sm last:border-0">
+      <span className="text-xs text-muted-foreground">{label}</span>
+      <span className="text-end font-medium">{value}</span>
+    </div>
+  );
 }

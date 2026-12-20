@@ -37,7 +37,8 @@ export function errorKey(error: unknown): TranslationKey {
   for (const [code, key] of Object.entries(known)) if (message.includes(code)) return key;
   if (e.code === "23503") return "errHasDependencies";
   if (e.code === "23505") return "errDuplicate";
-  if (e.code === "42501" || /only update|may only|permission denied/i.test(message)) return "errNotAllowed";
+  if (e.code === "42501" || /only update|may only|permission denied/i.test(message))
+    return "errNotAllowed";
   if (typeof navigator !== "undefined" && !navigator.onLine) return "errNetwork";
   if (/failed to fetch|network|load failed/i.test(message)) return "errNetwork";
   return "errSave";
