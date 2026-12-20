@@ -621,6 +621,10 @@ export type Database = {
           notes: string | null
           project_id: string
           recorded_by: string | null
+          unit_id: string | null
+          void_reason: string | null
+          voided_at: string | null
+          voided_by: string | null
           work_date: string
           worker_name: string
         }
@@ -635,6 +639,10 @@ export type Database = {
           notes?: string | null
           project_id: string
           recorded_by?: string | null
+          unit_id?: string | null
+          void_reason?: string | null
+          voided_at?: string | null
+          voided_by?: string | null
           work_date: string
           worker_name: string
         }
@@ -648,6 +656,10 @@ export type Database = {
           notes?: string | null
           project_id?: string
           recorded_by?: string | null
+          unit_id?: string | null
+          void_reason?: string | null
+          voided_at?: string | null
+          voided_by?: string | null
           work_date?: string
           worker_name?: string
         }
@@ -659,16 +671,62 @@ export type Database = {
             referencedRelation: "projects"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "labor_logs_unit_id_fkey"
+            columns: ["unit_id"]
+            isOneToOne: false
+            referencedRelation: "units"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      lead_activities: {
+        Row: {
+          author_id: string | null
+          body: string
+          created_at: string
+          id: string
+          kind: string
+          lead_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          author_id?: string | null
+          body: string
+          created_at?: string
+          id?: string
+          kind?: string
+          lead_id: string
+        }
+        Update: {
+          author_id?: string | null
+          body?: string
+          created_at?: string
+          id?: string
+          kind?: string
+          lead_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lead_activities_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
         ]
       }
       leads: {
         Row: {
+          archived_at: string | null
           assigned_to: string | null
+          converted_client_id: string | null
           created_at: string
           email: string | null
           full_name: string
           id: string
           interested_unit_id: string | null
+          next_follow_up: string | null
           notes: string | null
           phone: string | null
           source: string | null
@@ -677,12 +735,15 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          archived_at?: string | null
           assigned_to?: string | null
+          converted_client_id?: string | null
           created_at?: string
           email?: string | null
           full_name: string
           id?: string
           interested_unit_id?: string | null
+          next_follow_up?: string | null
           notes?: string | null
           phone?: string | null
           source?: string | null
@@ -690,12 +751,15 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          archived_at?: string | null
           assigned_to?: string | null
+          converted_client_id?: string | null
           created_at?: string
           email?: string | null
           full_name?: string
           id?: string
           interested_unit_id?: string | null
+          next_follow_up?: string | null
           notes?: string | null
           phone?: string | null
           source?: string | null
@@ -808,9 +872,16 @@ export type Database = {
         Row: {
           created_at: string
           document_type: string
+          expiry_date: string | null
+          file_name: string | null
           file_path: string
           id: string
+          is_current: boolean
+          mime_type: string | null
+          notes: string | null
           project_id: string | null
+          shared_with_client: boolean
+          supersedes_id: string | null
           title: string
           unit_id: string | null
           uploaded_by: string | null
@@ -820,9 +891,16 @@ export type Database = {
         Insert: {
           created_at?: string
           document_type: string
+          expiry_date?: string | null
+          file_name?: string | null
           file_path: string
           id?: string
+          is_current?: boolean
+          mime_type?: string | null
+          notes?: string | null
           project_id?: string | null
+          shared_with_client?: boolean
+          supersedes_id?: string | null
           title: string
           unit_id?: string | null
           uploaded_by?: string | null
@@ -831,9 +909,16 @@ export type Database = {
         Update: {
           created_at?: string
           document_type?: string
+          expiry_date?: string | null
+          file_name?: string | null
           file_path?: string
           id?: string
+          is_current?: boolean
+          mime_type?: string | null
+          notes?: string | null
           project_id?: string | null
+          shared_with_client?: boolean
+          supersedes_id?: string | null
           title?: string
           unit_id?: string | null
           uploaded_by?: string | null
@@ -848,7 +933,88 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "legal_documents_supersedes_id_fkey"
+            columns: ["supersedes_id"]
+            isOneToOne: false
+            referencedRelation: "legal_documents"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "legal_documents_unit_id_fkey"
+            columns: ["unit_id"]
+            isOneToOne: false
+            referencedRelation: "units"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      material_requests: {
+        Row: {
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          decision_note: string | null
+          id: string
+          material_id: string
+          needed_by: string | null
+          notes: string | null
+          project_id: string | null
+          quantity: number
+          requested_by: string | null
+          status: string
+          unit_id: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_note?: string | null
+          id?: string
+          material_id: string
+          needed_by?: string | null
+          notes?: string | null
+          project_id?: string | null
+          quantity: number
+          requested_by?: string | null
+          status?: string
+          unit_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_note?: string | null
+          id?: string
+          material_id?: string
+          needed_by?: string | null
+          notes?: string | null
+          project_id?: string | null
+          quantity?: number
+          requested_by?: string | null
+          status?: string
+          unit_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "material_requests_material_id_fkey"
+            columns: ["material_id"]
+            isOneToOne: false
+            referencedRelation: "materials"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "material_requests_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "material_requests_unit_id_fkey"
             columns: ["unit_id"]
             isOneToOne: false
             referencedRelation: "units"
@@ -1133,47 +1299,85 @@ export type Database = {
       petty_cash_logs: {
         Row: {
           amount: number
+          approved_at: string | null
+          approved_by: string | null
           created_at: string
           currency: Database["public"]["Enums"]["currency_code"]
           description: string
           entry_date: string
           entry_type: string
+          holder_id: string | null
           id: string
           manual_fx_rate: number | null
           project_id: string | null
           recorded_by: string | null
+          status: string
+          unit_id: string | null
+          void_reason: string | null
+          voided_at: string | null
+          voided_by: string | null
         }
         ComputedFields: never
         Insert: {
           amount: number
+          approved_at?: string | null
+          approved_by?: string | null
           created_at?: string
           currency: Database["public"]["Enums"]["currency_code"]
           description: string
           entry_date: string
           entry_type: string
+          holder_id?: string | null
           id?: string
           manual_fx_rate?: number | null
           project_id?: string | null
           recorded_by?: string | null
+          status?: string
+          unit_id?: string | null
+          void_reason?: string | null
+          voided_at?: string | null
+          voided_by?: string | null
         }
         Update: {
           amount?: number
+          approved_at?: string | null
+          approved_by?: string | null
           created_at?: string
           currency?: Database["public"]["Enums"]["currency_code"]
           description?: string
           entry_date?: string
           entry_type?: string
+          holder_id?: string | null
           id?: string
           manual_fx_rate?: number | null
           project_id?: string | null
           recorded_by?: string | null
+          status?: string
+          unit_id?: string | null
+          void_reason?: string | null
+          voided_at?: string | null
+          voided_by?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "petty_cash_logs_holder_id_fkey"
+            columns: ["holder_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "petty_cash_logs_project_id_fkey"
             columns: ["project_id"]
             isOneToOne: false
             referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "petty_cash_logs_unit_id_fkey"
+            columns: ["unit_id"]
+            isOneToOne: false
+            referencedRelation: "units"
             referencedColumns: ["id"]
           },
         ]
@@ -1531,6 +1735,25 @@ export type Database = {
           },
         ]
       }
+      sample_records: {
+        Row: {
+          created_at: string
+          entity_id: string
+          entity_type: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          entity_id: string
+          entity_type: string
+        }
+        Update: {
+          created_at?: string
+          entity_id?: string
+          entity_type?: string
+        }
+        Relationships: []
+      }
       site_photos: {
         Row: {
           caption_ar: string | null
@@ -1818,6 +2041,7 @@ export type Database = {
       }
       stock_movements: {
         Row: {
+          confirms_movement_id: string | null
           created_at: string
           id: string
           material_id: string
@@ -1826,9 +2050,14 @@ export type Database = {
           project_id: string | null
           quantity: number
           recorded_by: string | null
+          request_id: string | null
+          supplier_id: string | null
+          task_id: string | null
+          unit_id: string | null
         }
         ComputedFields: never
         Insert: {
+          confirms_movement_id?: string | null
           created_at?: string
           id?: string
           material_id: string
@@ -1837,8 +2066,13 @@ export type Database = {
           project_id?: string | null
           quantity: number
           recorded_by?: string | null
+          request_id?: string | null
+          supplier_id?: string | null
+          task_id?: string | null
+          unit_id?: string | null
         }
         Update: {
+          confirms_movement_id?: string | null
           created_at?: string
           id?: string
           material_id?: string
@@ -1847,8 +2081,19 @@ export type Database = {
           project_id?: string | null
           quantity?: number
           recorded_by?: string | null
+          request_id?: string | null
+          supplier_id?: string | null
+          task_id?: string | null
+          unit_id?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "stock_movements_confirms_movement_id_fkey"
+            columns: ["confirms_movement_id"]
+            isOneToOne: false
+            referencedRelation: "stock_movements"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "stock_movements_material_id_fkey"
             columns: ["material_id"]
@@ -1861,6 +2106,109 @@ export type Database = {
             columns: ["project_id"]
             isOneToOne: false
             referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_movements_supplier_id_fkey"
+            columns: ["supplier_id"]
+            isOneToOne: false
+            referencedRelation: "suppliers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_movements_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_movements_unit_id_fkey"
+            columns: ["unit_id"]
+            isOneToOne: false
+            referencedRelation: "units"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      supplier_bills: {
+        Row: {
+          amount: number
+          bill_date: string
+          bill_number: string | null
+          cancel_reason: string | null
+          cancelled_at: string | null
+          created_at: string
+          currency: Database["public"]["Enums"]["currency_code"]
+          description: string
+          due_date: string | null
+          id: string
+          manual_fx_rate: number | null
+          paid_at: string | null
+          paid_by: string | null
+          paid_fx_rate: number | null
+          project_id: string | null
+          recorded_by: string | null
+          status: string
+          supplier_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          bill_date?: string
+          bill_number?: string | null
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          created_at?: string
+          currency: Database["public"]["Enums"]["currency_code"]
+          description: string
+          due_date?: string | null
+          id?: string
+          manual_fx_rate?: number | null
+          paid_at?: string | null
+          paid_by?: string | null
+          paid_fx_rate?: number | null
+          project_id?: string | null
+          recorded_by?: string | null
+          status?: string
+          supplier_id: string
+          updated_at?: string
+        }
+        Update: {
+          amount?: number
+          bill_date?: string
+          bill_number?: string | null
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          created_at?: string
+          currency?: Database["public"]["Enums"]["currency_code"]
+          description?: string
+          due_date?: string | null
+          id?: string
+          manual_fx_rate?: number | null
+          paid_at?: string | null
+          paid_by?: string | null
+          paid_fx_rate?: number | null
+          project_id?: string | null
+          recorded_by?: string | null
+          status?: string
+          supplier_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "supplier_bills_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "supplier_bills_supplier_id_fkey"
+            columns: ["supplier_id"]
+            isOneToOne: false
+            referencedRelation: "suppliers"
             referencedColumns: ["id"]
           },
         ]
@@ -2338,6 +2686,7 @@ export type Database = {
       }
     }
     Functions: {
+      apply_config: { Args: { _cfg: Json }; Returns: undefined }
       apply_stage_template: {
         Args: { _project_id: string; _template_id: string; _unit_id?: string }
         Returns: number
@@ -2369,6 +2718,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      build_config_snapshot: { Args: Record<PropertyKey, never>; Returns: Json }
       can_access_project: {
         Args: { _project_id: string; _user_id: string }
         Returns: boolean
@@ -2381,10 +2731,15 @@ export type Database = {
         Args: { _id: string; _reason: string }
         Returns: undefined
       }
+      cancel_supplier_bill: {
+        Args: { _id: string; _reason: string }
+        Returns: undefined
+      }
       copy_quotation: {
         Args: { _id: string; _revise: boolean }
         Returns: string
       }
+      create_config_snapshot: { Args: { _name: string }; Returns: string }
       create_schedule_from_quotation: {
         Args: { _id: string; _start: string }
         Returns: number
@@ -2396,6 +2751,10 @@ export type Database = {
           _id: string
           _override_reason?: string
         }
+        Returns: undefined
+      }
+      decide_petty_cash: {
+        Args: { _approve: boolean; _id: string }
         Returns: undefined
       }
       delete_contractor_extract: { Args: { _id: string }; Returns: undefined }
@@ -2471,6 +2830,19 @@ export type Database = {
           paid: number
         }[]
       }
+      my_task_materials: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          confirmed: boolean
+          material_ar: string
+          material_en: string
+          quantity: number
+          task_id: string
+          task_title_ar: string
+          task_title_en: string
+          unit: string
+        }[]
+      }
       notify_users: {
         Args: {
           _body_ar: string
@@ -2489,6 +2861,10 @@ export type Database = {
       }
       pay_contractor_extract: {
         Args: { _fx_rate: number; _id: string; _paid_at: string }
+        Returns: undefined
+      }
+      pay_supplier_bill: {
+        Args: { _fx_rate?: number; _id: string; _paid_at: string }
         Returns: undefined
       }
       post_ledger: {
@@ -2529,6 +2905,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: undefined
       }
+      remove_sample_data: { Args: Record<PropertyKey, never>; Returns: Json }
       reverse_ledger_entry: {
         Args: { _entry_id: string; _reason: string }
         Returns: string
@@ -2550,6 +2927,10 @@ export type Database = {
         Returns: string
       }
       send_change_order: { Args: { _id: string }; Returns: undefined }
+      set_material_request_status: {
+        Args: { _id: string; _note?: string; _status: string }
+        Returns: undefined
+      }
       set_quotation_pdf: {
         Args: { _id: string; _path: string }
         Returns: undefined
@@ -2565,6 +2946,14 @@ export type Database = {
           _status: Database["public"]["Enums"]["task_status"]
           _task_id: string
         }
+        Returns: undefined
+      }
+      void_labor_log: {
+        Args: { _id: string; _reason: string }
+        Returns: undefined
+      }
+      void_petty_cash: {
+        Args: { _id: string; _reason: string }
         Returns: undefined
       }
     }

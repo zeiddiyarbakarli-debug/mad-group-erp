@@ -2,8 +2,17 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import {
+    BookOpenText,
+  Boxes,
   Building2,
   ChevronsLeft,
+  Coins,
+  FilePenLine,
+  HandCoins,
+  Scale,
+  Truck,
+  UserSearch,
+  Users,
   ClipboardCheck,
   FolderCog,
   HardHat,
@@ -20,6 +29,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth, type AppRole } from "@/lib/auth";
 import { setSystemDigits } from "@/lib/format";
 import { roleLabels, useLanguage, type LabelOverrides, type TranslationKey } from "@/lib/i18n";
+import { useOverrides } from "@/lib/modules";
 import { useRealtimeSync } from "@/lib/realtime";
 import { cn } from "@/lib/utils";
 import { CommandPalette } from "@/components/command-palette";
@@ -41,6 +51,7 @@ type NavItem = {
   icon: LucideIcon;
   roles: AppRole[];
   section: TranslationKey;
+  resource?: string;
 };
 export const navItems: NavItem[] = [
   {
@@ -72,6 +83,15 @@ export const navItems: NavItem[] = [
     section: "navOperations",
   },
   { to: "/portal", label: "portal", icon: Home, roles: ["client"], section: "overview" },
+  { to: "/ledger", label: "ledger", icon: BookOpenText, roles: ["super_admin", "accountant", "engineering_supervisor"], section: "navFinance", resource: "ledger" },
+  { to: "/change-orders", label: "changeOrders", icon: FilePenLine, roles: ["super_admin", "engineering_supervisor", "accountant"], section: "navFinance", resource: "change_orders" },
+  { to: "/payouts", label: "payouts", icon: HandCoins, roles: ["super_admin", "accountant", "contractor", "craftsman"], section: "navFinance", resource: "payouts" },
+  { to: "/labor", label: "labor", icon: Users, roles: ["super_admin", "accountant", "engineering_supervisor"], section: "navFinance", resource: "labor" },
+  { to: "/petty-cash", label: "pettyCash", icon: Coins, roles: ["super_admin", "accountant", "engineering_supervisor", "site_engineer"], section: "navFinance", resource: "petty_cash" },
+  { to: "/crm", label: "crm", icon: UserSearch, roles: ["super_admin", "accountant", "engineering_supervisor"], section: "navSupply", resource: "crm" },
+  { to: "/suppliers", label: "suppliers", icon: Truck, roles: ["super_admin", "accountant", "engineering_supervisor"], section: "navSupply", resource: "suppliers" },
+  { to: "/materials", label: "materials", icon: Boxes, roles: ["super_admin", "engineering_supervisor", "accountant", "site_engineer", "contractor", "craftsman"], section: "navSupply", resource: "materials" },
+  { to: "/legal", label: "legalVault", icon: Scale, roles: ["super_admin", "accountant"], section: "navSupply", resource: "legal" },
   {
     to: "/admin",
     label: "contentManagement",
@@ -111,7 +131,8 @@ function Navigation({
   const { t, language } = useLanguage();
   const { role, profile } = useAuth();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const visible = navItems.filter((item) => role && item.roles.includes(role));
+  const { hidden } = useOverrides();
+  const visible = navItems.filter((item) => role && item.roles.includes(role) && !hidden(item.resource));
   const sections = [...new Set(visible.map((item) => item.section))];
   return (
     <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">

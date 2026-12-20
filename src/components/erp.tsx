@@ -165,6 +165,11 @@ const statusMeta: Record<string, { label: TranslationKey; tone: Tone; icon: Luci
   active: { label: "active", tone: "success", icon: CheckCircle2 },
   inactive: { label: "inactive", tone: "neutral", icon: Ban },
   on_hold: { label: "onHold", tone: "warning", icon: PauseCircle },
+  draft: { label: "draft", tone: "neutral", icon: CircleDashed },
+  sent: { label: "sent", tone: "info", icon: Clock3 },
+  unpaid: { label: "unpaid", tone: "warning", icon: Clock3 },
+  purchased: { label: "purchased", tone: "success", icon: CheckCircle2 },
+  voided: { label: "voided", tone: "neutral", icon: Ban },
 };
 
 /** Status is always shown with an icon and a translated label, never by colour alone. */

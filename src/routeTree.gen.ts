@@ -13,12 +13,21 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as SetupRouteImport } from './routes/setup'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
+import { Route as AuthenticatedChangeOrdersRouteImport } from './routes/_authenticated/change-orders'
+import { Route as AuthenticatedCrmRouteImport } from './routes/_authenticated/crm'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedDevelopmentRouteImport } from './routes/_authenticated/development'
 import { Route as AuthenticatedFieldRouteImport } from './routes/_authenticated/field'
 import { Route as AuthenticatedFinishingRouteImport } from './routes/_authenticated/finishing'
+import { Route as AuthenticatedLaborRouteImport } from './routes/_authenticated/labor'
+import { Route as AuthenticatedLedgerRouteImport } from './routes/_authenticated/ledger'
+import { Route as AuthenticatedLegalRouteImport } from './routes/_authenticated/legal'
+import { Route as AuthenticatedMaterialsRouteImport } from './routes/_authenticated/materials'
 import { Route as AuthenticatedNotificationsRouteImport } from './routes/_authenticated/notifications'
+import { Route as AuthenticatedPayoutsRouteImport } from './routes/_authenticated/payouts'
+import { Route as AuthenticatedPettyCashRouteImport } from './routes/_authenticated/petty-cash'
 import { Route as AuthenticatedPortalRouteImport } from './routes/_authenticated/portal'
+import { Route as AuthenticatedSuppliersRouteImport } from './routes/_authenticated/suppliers'
 import { Route as AuthenticatedUsersRouteImport } from './routes/_authenticated/users'
 import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated/admin/index'
 import { Route as AuthenticatedAdminAuditRouteImport } from './routes/_authenticated/admin/audit'
@@ -52,6 +61,17 @@ const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
   path: '/admin',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
+const AuthenticatedChangeOrdersRoute =
+  AuthenticatedChangeOrdersRouteImport.update({
+    id: '/change-orders',
+    path: '/change-orders',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedCrmRoute = AuthenticatedCrmRouteImport.update({
+  id: '/crm',
+  path: '/crm',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
 const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
@@ -73,15 +93,50 @@ const AuthenticatedFinishingRoute = AuthenticatedFinishingRouteImport.update({
   path: '/finishing',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
+const AuthenticatedLaborRoute = AuthenticatedLaborRouteImport.update({
+  id: '/labor',
+  path: '/labor',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedLedgerRoute = AuthenticatedLedgerRouteImport.update({
+  id: '/ledger',
+  path: '/ledger',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedLegalRoute = AuthenticatedLegalRouteImport.update({
+  id: '/legal',
+  path: '/legal',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedMaterialsRoute = AuthenticatedMaterialsRouteImport.update({
+  id: '/materials',
+  path: '/materials',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
 const AuthenticatedNotificationsRoute =
   AuthenticatedNotificationsRouteImport.update({
     id: '/notifications',
     path: '/notifications',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedPayoutsRoute = AuthenticatedPayoutsRouteImport.update({
+  id: '/payouts',
+  path: '/payouts',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedPettyCashRoute = AuthenticatedPettyCashRouteImport.update({
+  id: '/petty-cash',
+  path: '/petty-cash',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
 const AuthenticatedPortalRoute = AuthenticatedPortalRouteImport.update({
   id: '/portal',
   path: '/portal',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedSuppliersRoute = AuthenticatedSuppliersRouteImport.update({
+  id: '/suppliers',
+  path: '/suppliers',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
 const AuthenticatedUsersRoute = AuthenticatedUsersRouteImport.update({
@@ -160,12 +215,21 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/setup': typeof SetupRoute
   '/admin': typeof AuthenticatedAdminRouteWithChildren
+  '/change-orders': typeof AuthenticatedChangeOrdersRoute
+  '/crm': typeof AuthenticatedCrmRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/development': typeof AuthenticatedDevelopmentRoute
   '/field': typeof AuthenticatedFieldRoute
   '/finishing': typeof AuthenticatedFinishingRoute
+  '/labor': typeof AuthenticatedLaborRoute
+  '/ledger': typeof AuthenticatedLedgerRoute
+  '/legal': typeof AuthenticatedLegalRoute
+  '/materials': typeof AuthenticatedMaterialsRoute
   '/notifications': typeof AuthenticatedNotificationsRoute
+  '/payouts': typeof AuthenticatedPayoutsRoute
+  '/petty-cash': typeof AuthenticatedPettyCashRoute
   '/portal': typeof AuthenticatedPortalRoute
+  '/suppliers': typeof AuthenticatedSuppliersRoute
   '/users': typeof AuthenticatedUsersRoute
   '/admin/audit': typeof AuthenticatedAdminAuditRoute
   '/admin/blueprints': typeof AuthenticatedAdminBlueprintsRoute
@@ -183,12 +247,21 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/setup': typeof SetupRoute
+  '/change-orders': typeof AuthenticatedChangeOrdersRoute
+  '/crm': typeof AuthenticatedCrmRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/development': typeof AuthenticatedDevelopmentRoute
   '/field': typeof AuthenticatedFieldRoute
   '/finishing': typeof AuthenticatedFinishingRoute
+  '/labor': typeof AuthenticatedLaborRoute
+  '/ledger': typeof AuthenticatedLedgerRoute
+  '/legal': typeof AuthenticatedLegalRoute
+  '/materials': typeof AuthenticatedMaterialsRoute
   '/notifications': typeof AuthenticatedNotificationsRoute
+  '/payouts': typeof AuthenticatedPayoutsRoute
+  '/petty-cash': typeof AuthenticatedPettyCashRoute
   '/portal': typeof AuthenticatedPortalRoute
+  '/suppliers': typeof AuthenticatedSuppliersRoute
   '/users': typeof AuthenticatedUsersRoute
   '/admin/audit': typeof AuthenticatedAdminAuditRoute
   '/admin/blueprints': typeof AuthenticatedAdminBlueprintsRoute
@@ -209,12 +282,21 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteWithChildren
   '/setup': typeof SetupRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRouteWithChildren
+  '/_authenticated/change-orders': typeof AuthenticatedChangeOrdersRoute
+  '/_authenticated/crm': typeof AuthenticatedCrmRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/development': typeof AuthenticatedDevelopmentRoute
   '/_authenticated/field': typeof AuthenticatedFieldRoute
   '/_authenticated/finishing': typeof AuthenticatedFinishingRoute
+  '/_authenticated/labor': typeof AuthenticatedLaborRoute
+  '/_authenticated/ledger': typeof AuthenticatedLedgerRoute
+  '/_authenticated/legal': typeof AuthenticatedLegalRoute
+  '/_authenticated/materials': typeof AuthenticatedMaterialsRoute
   '/_authenticated/notifications': typeof AuthenticatedNotificationsRoute
+  '/_authenticated/payouts': typeof AuthenticatedPayoutsRoute
+  '/_authenticated/petty-cash': typeof AuthenticatedPettyCashRoute
   '/_authenticated/portal': typeof AuthenticatedPortalRoute
+  '/_authenticated/suppliers': typeof AuthenticatedSuppliersRoute
   '/_authenticated/users': typeof AuthenticatedUsersRoute
   '/_authenticated/admin/audit': typeof AuthenticatedAdminAuditRoute
   '/_authenticated/admin/blueprints': typeof AuthenticatedAdminBlueprintsRoute
@@ -235,12 +317,21 @@ export interface FileRouteTypes {
     | '/'
     | '/setup'
     | '/admin'
+    | '/change-orders'
+    | '/crm'
     | '/dashboard'
     | '/development'
     | '/field'
     | '/finishing'
+    | '/labor'
+    | '/ledger'
+    | '/legal'
+    | '/materials'
     | '/notifications'
+    | '/payouts'
+    | '/petty-cash'
     | '/portal'
+    | '/suppliers'
     | '/users'
     | '/admin/audit'
     | '/admin/blueprints'
@@ -258,12 +349,21 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/setup'
+    | '/change-orders'
+    | '/crm'
     | '/dashboard'
     | '/development'
     | '/field'
     | '/finishing'
+    | '/labor'
+    | '/ledger'
+    | '/legal'
+    | '/materials'
     | '/notifications'
+    | '/payouts'
+    | '/petty-cash'
     | '/portal'
+    | '/suppliers'
     | '/users'
     | '/admin/audit'
     | '/admin/blueprints'
@@ -283,12 +383,21 @@ export interface FileRouteTypes {
     | '/_authenticated'
     | '/setup'
     | '/_authenticated/admin'
+    | '/_authenticated/change-orders'
+    | '/_authenticated/crm'
     | '/_authenticated/dashboard'
     | '/_authenticated/development'
     | '/_authenticated/field'
     | '/_authenticated/finishing'
+    | '/_authenticated/labor'
+    | '/_authenticated/ledger'
+    | '/_authenticated/legal'
+    | '/_authenticated/materials'
     | '/_authenticated/notifications'
+    | '/_authenticated/payouts'
+    | '/_authenticated/petty-cash'
     | '/_authenticated/portal'
+    | '/_authenticated/suppliers'
     | '/_authenticated/users'
     | '/_authenticated/admin/audit'
     | '/_authenticated/admin/blueprints'
@@ -340,6 +449,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/change-orders': {
+      id: '/_authenticated/change-orders'
+      path: '/change-orders'
+      fullPath: '/change-orders'
+      preLoaderRoute: typeof AuthenticatedChangeOrdersRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/crm': {
+      id: '/_authenticated/crm'
+      path: '/crm'
+      fullPath: '/crm'
+      preLoaderRoute: typeof AuthenticatedCrmRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/dashboard': {
       id: '/_authenticated/dashboard'
       path: '/dashboard'
@@ -368,6 +491,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedFinishingRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/labor': {
+      id: '/_authenticated/labor'
+      path: '/labor'
+      fullPath: '/labor'
+      preLoaderRoute: typeof AuthenticatedLaborRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/ledger': {
+      id: '/_authenticated/ledger'
+      path: '/ledger'
+      fullPath: '/ledger'
+      preLoaderRoute: typeof AuthenticatedLedgerRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/legal': {
+      id: '/_authenticated/legal'
+      path: '/legal'
+      fullPath: '/legal'
+      preLoaderRoute: typeof AuthenticatedLegalRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/materials': {
+      id: '/_authenticated/materials'
+      path: '/materials'
+      fullPath: '/materials'
+      preLoaderRoute: typeof AuthenticatedMaterialsRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/notifications': {
       id: '/_authenticated/notifications'
       path: '/notifications'
@@ -375,11 +526,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedNotificationsRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/payouts': {
+      id: '/_authenticated/payouts'
+      path: '/payouts'
+      fullPath: '/payouts'
+      preLoaderRoute: typeof AuthenticatedPayoutsRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/petty-cash': {
+      id: '/_authenticated/petty-cash'
+      path: '/petty-cash'
+      fullPath: '/petty-cash'
+      preLoaderRoute: typeof AuthenticatedPettyCashRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/portal': {
       id: '/_authenticated/portal'
       path: '/portal'
       fullPath: '/portal'
       preLoaderRoute: typeof AuthenticatedPortalRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/suppliers': {
+      id: '/_authenticated/suppliers'
+      path: '/suppliers'
+      fullPath: '/suppliers'
+      preLoaderRoute: typeof AuthenticatedSuppliersRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/users': {
@@ -511,23 +683,41 @@ const AuthenticatedAdminRouteWithChildren =
 
 interface AuthenticatedRouteChildren {
   AuthenticatedAdminRoute: typeof AuthenticatedAdminRouteWithChildren
+  AuthenticatedChangeOrdersRoute: typeof AuthenticatedChangeOrdersRoute
+  AuthenticatedCrmRoute: typeof AuthenticatedCrmRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedDevelopmentRoute: typeof AuthenticatedDevelopmentRoute
   AuthenticatedFieldRoute: typeof AuthenticatedFieldRoute
   AuthenticatedFinishingRoute: typeof AuthenticatedFinishingRoute
+  AuthenticatedLaborRoute: typeof AuthenticatedLaborRoute
+  AuthenticatedLedgerRoute: typeof AuthenticatedLedgerRoute
+  AuthenticatedLegalRoute: typeof AuthenticatedLegalRoute
+  AuthenticatedMaterialsRoute: typeof AuthenticatedMaterialsRoute
   AuthenticatedNotificationsRoute: typeof AuthenticatedNotificationsRoute
+  AuthenticatedPayoutsRoute: typeof AuthenticatedPayoutsRoute
+  AuthenticatedPettyCashRoute: typeof AuthenticatedPettyCashRoute
   AuthenticatedPortalRoute: typeof AuthenticatedPortalRoute
+  AuthenticatedSuppliersRoute: typeof AuthenticatedSuppliersRoute
   AuthenticatedUsersRoute: typeof AuthenticatedUsersRoute
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedAdminRoute: AuthenticatedAdminRouteWithChildren,
+  AuthenticatedChangeOrdersRoute: AuthenticatedChangeOrdersRoute,
+  AuthenticatedCrmRoute: AuthenticatedCrmRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedDevelopmentRoute: AuthenticatedDevelopmentRoute,
   AuthenticatedFieldRoute: AuthenticatedFieldRoute,
   AuthenticatedFinishingRoute: AuthenticatedFinishingRoute,
+  AuthenticatedLaborRoute: AuthenticatedLaborRoute,
+  AuthenticatedLedgerRoute: AuthenticatedLedgerRoute,
+  AuthenticatedLegalRoute: AuthenticatedLegalRoute,
+  AuthenticatedMaterialsRoute: AuthenticatedMaterialsRoute,
   AuthenticatedNotificationsRoute: AuthenticatedNotificationsRoute,
+  AuthenticatedPayoutsRoute: AuthenticatedPayoutsRoute,
+  AuthenticatedPettyCashRoute: AuthenticatedPettyCashRoute,
   AuthenticatedPortalRoute: AuthenticatedPortalRoute,
+  AuthenticatedSuppliersRoute: AuthenticatedSuppliersRoute,
   AuthenticatedUsersRoute: AuthenticatedUsersRoute,
 }
 

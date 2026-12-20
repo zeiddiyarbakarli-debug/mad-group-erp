@@ -57,6 +57,13 @@
       "when": 1797806343140,
       "tag": "0007_phase2_ledger_change_orders_quotations_payouts",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797806611369,
+      "tag": "0008_phase3_crm_stock_labor_petty_legal_config",
+      "breakpoints": true
     }
   ]
 }

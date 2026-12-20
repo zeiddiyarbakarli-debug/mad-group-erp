@@ -62,7 +62,7 @@ function PortalPage() {
       // Who decided and when is stamped by the backend, not sent from here.
       const { error } = blueprint
         ? await supabase.from("blueprints").update({ status }).eq("id", id)
-        : await supabase.from("change_orders").update({ status }).eq("id", id);
+        : await supabase.rpc("decide_change_order", { _id: id, _approve: status === "approved" });
       if (error) throw error;
     },
     onSuccess: () => {
@@ -312,14 +312,14 @@ function PortalPage() {
                       {formatMoney(change.amount, change.currency, language)}
                     </p>
                   </div>
-                  <StatusBadge status={change.status} />
+                  <StatusBadge status={change.workflow_status} />
                 </div>
                 {change.description && (
                   <p className="mt-2 text-xs leading-6 text-muted-foreground">
                     {change.description}
                   </p>
                 )}
-                {change.status === "pending" && (
+                {change.workflow_status === "sent" && (
                   <div className="mt-3 flex justify-end gap-2">
                     <Button
                       size="sm"

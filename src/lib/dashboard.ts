@@ -65,7 +65,7 @@ export async function getDashboardData(role: AppRole, userId: string) {
       ? supabase
           .from("change_orders")
           .select("id", { count: "exact", head: true })
-          .eq("status", "pending")
+          .eq("workflow_status", "sent")
       : null,
     manager || engineer ? taskQuery : null,
     manager
