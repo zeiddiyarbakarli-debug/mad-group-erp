@@ -5,6 +5,9 @@ export type Language = "ar" | "en";
 const dictionary = {
   ar: {
     brand: "MAD Group",
+    attachments: "المرفقات",
+    uploadFile: "رفع ملف",
+    noAttachments: "لا توجد مرفقات بعد.",
     brandSub: "إدارة المشاريع والتشطيبات",
     location: "مدينة ماروتا · دمشق",
     signIn: "تسجيل الدخول",
@@ -604,6 +607,9 @@ const dictionary = {
   },
   en: {
     brand: "MAD Group",
+    attachments: "Attachments",
+    uploadFile: "Upload file",
+    noAttachments: "No attachments yet.",
     brandSub: "Development & Finishing Operations",
     location: "Marota City · Damascus",
     signIn: "Sign in",

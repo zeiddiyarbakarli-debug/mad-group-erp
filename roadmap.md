@@ -11,3 +11,5 @@ Phase 1 and 1.5 are complete (see git history).
 - [ ] 3.5 Admin screens: permission overrides, config snapshots/import, audit CSV export, petty-cash limit and sample-data removal in Settings (database ready) — waits on credits
 - [ ] Dashboard alerts for the new modules, portal quotations/legal, tests for new rules, lint pass, docs/COMPLETION.md — waits on credits
 - [ ] Signed-in checks as each non-admin role — waits on one real account per role
+- [x] Receipts panel component (`src/components/attachments.tsx`) and PDF packages (html2canvas-pro, jspdf) added
+- [ ] Still to wire: attachments button in ledger and petty cash, extract items drawer in payouts, quotations screen + BOQ catalog + PDF, CRM board + convert, admin permissions + snapshots, login screen brand (MAD Group as headline, Marota only as location) — waits on credits
