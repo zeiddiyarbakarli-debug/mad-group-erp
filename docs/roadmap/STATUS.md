@@ -19,6 +19,7 @@ TanStack Start on one Cloudflare Worker, Supabase behind it with access rules in
 | CRM, suppliers, materials, labor, petty cash, legal     | yes    | CRM is a list only                                                                                   |
 | Admin                                                   | yes    | Projects, units, stages, payments, photos, blueprints, snags, users, links, audit, settings, website |
 | Finishing Studio                                        | yes    | Property file to client proposal, BOQ, tiers, share link, 3D volumes, PDF, product library           |
+| MAD ENGINEER (branch only)                              | yes    | Review, QA, master file, DXF rooms, knowledge base: [details](../engineering/mad-engineer.md)        |
 | Marketing site                                          | yes    | Editable content, contact form                                                                       |
 | Development environment                                 | yes    | 9 agents, 11 skills, checks, guard hook                                                              |
 
@@ -27,24 +28,22 @@ TanStack Start on one Cloudflare Worker, Supabase behind it with access rules in
 - Attachments panel: `src/components/attachments.tsx` exists, but no screen uses it.
 - Admin screens for configuration snapshots, configuration import and sample-data removal (database functions ready).
 - CRM board, timeline and lead-to-client conversion.
-- CAD/BIM viewing or parsing in the app; it only stores the files.
+- CAD/BIM viewing or editing in the app. It stores the files; the MAD ENGINEER branch reads rooms from DXF.
 - Photoreal rendering, supplier APIs with keys, designer and pricer roles.
 - Any AI feature in the app. Any outgoing email.
-- CI, browser tests, access probes for the Studio.
+- CI and browser tests.
 
 ## Technical risks
 
-| Risk                                                                                              | Level  | Action                                                        |
-| ------------------------------------------------------------------------------------------------- | ------ | ------------------------------------------------------------- |
-| A Lovable sync could restore the old backend in `.env`                                            | medium | Check `.env` after each sync                                  |
-| A push to `main` goes live with no protection or CI                                               | high   | Branch rule and CI                                            |
-| Cloudflare build fails on branches, cause unknown (a clean local build and a dry-run deploy pass) | medium | Read the log in Cloudflare before the next merge              |
-| Studio access rules have no probes                                                                | medium | Extend the access suite                                       |
-| Public repository for an internal ERP                                                             | medium | Owner to confirm it should stay public                        |
-| Studio code is not covered by generated types                                                     | medium | Regenerate `types.ts` from the Supabase project               |
-| Full content security policy is report-only                                                       | low    | Review reports, then enforce                                  |
-| Two BOQ systems (Studio and quotations)                                                           | low    | Decide whether to merge them before extending either          |
-| Formatting backlog of about 3,200 lint problems                                                   | low    | One formatting-only pull request, leaving out generated files |
+| Risk                                                   | Level  | Action                                                        |
+| ------------------------------------------------------ | ------ | ------------------------------------------------------------- |
+| A Lovable sync could restore the old backend in `.env` | medium | Check `.env` after each sync                                  |
+| A push to `main` goes live with no protection or CI    | high   | Branch rule and CI                                            |
+| Public repository for an internal ERP                  | medium | Owner to confirm it should stay public                        |
+| Studio code is not covered by generated types          | medium | Regenerate `types.ts` from the Supabase project               |
+| Full content security policy is report-only            | low    | Review reports, then enforce                                  |
+| Two BOQ systems (Studio and quotations)                | low    | Decide whether to merge them before extending either          |
+| Formatting backlog of about 3,200 lint problems        | low    | One formatting-only pull request, leaving out generated files |
 
 ## Dependencies
 
@@ -54,7 +53,8 @@ TanStack Start on one Cloudflare Worker, Supabase behind it with access rules in
 
 ## Active tasks
 
-None. This setup is waiting for the owner's review.
+- The setup is in a pull request, waiting for the owner's approval.
+- MAD ENGINEER, first slice, on `feature/mad-engineer`.
 
 ## Completed
 
@@ -65,7 +65,7 @@ None. This setup is waiting for the owner's review.
 
 ## Next priorities
 
-See [ROADMAP.md](ROADMAP.md). First: branch protection, CI, a separate development database.
+See [ROADMAP.md](ROADMAP.md). First: branch protection, CI.
 
 ## Integration status
 

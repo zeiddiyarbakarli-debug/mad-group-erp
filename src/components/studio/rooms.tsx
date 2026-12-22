@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Plus, Trash2 } from "lucide-react";
 import { fs, num, ROOM_KINDS, roomMetrics, txt, useStudio, type FsRoom } from "@/lib/studio";
@@ -11,6 +11,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Empty, Pick, TextIn, useRun } from "./kit";
+
+const DxfImport = lazy(() => import("./dxf-import").then((m) => ({ default: m.DxfImport })));
 
 export function useRooms(fsId: string) {
   return useQuery({
@@ -144,6 +146,9 @@ export function RoomsTab({ fsId, canWrite }: { fsId: string; canWrite: boolean }
               {s("stdRooms")}
             </Button>
           )}
+          <Suspense fallback={null}>
+            <DxfImport fsId={fsId} count={list.length} />
+          </Suspense>
         </div>
       )}
       {list.length === 0 ? (

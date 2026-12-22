@@ -17,6 +17,7 @@ import { Route as AuthenticatedChangeOrdersRouteImport } from './routes/_authent
 import { Route as AuthenticatedCrmRouteImport } from './routes/_authenticated/crm'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedDevelopmentRouteImport } from './routes/_authenticated/development'
+import { Route as AuthenticatedEngineerRouteImport } from './routes/_authenticated/engineer'
 import { Route as AuthenticatedFieldRouteImport } from './routes/_authenticated/field'
 import { Route as AuthenticatedFinishingRouteImport } from './routes/_authenticated/finishing'
 import { Route as AuthenticatedLaborRouteImport } from './routes/_authenticated/labor'
@@ -88,6 +89,11 @@ const AuthenticatedDevelopmentRoute =
     path: '/development',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedEngineerRoute = AuthenticatedEngineerRouteImport.update({
+  id: '/engineer',
+  path: '/engineer',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
 const AuthenticatedFieldRoute = AuthenticatedFieldRouteImport.update({
   id: '/field',
   path: '/field',
@@ -250,6 +256,7 @@ export interface FileRoutesByFullPath {
   '/crm': typeof AuthenticatedCrmRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/development': typeof AuthenticatedDevelopmentRoute
+  '/engineer': typeof AuthenticatedEngineerRoute
   '/field': typeof AuthenticatedFieldRoute
   '/finishing': typeof AuthenticatedFinishingRoute
   '/labor': typeof AuthenticatedLaborRoute
@@ -287,6 +294,7 @@ export interface FileRoutesByTo {
   '/crm': typeof AuthenticatedCrmRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/development': typeof AuthenticatedDevelopmentRoute
+  '/engineer': typeof AuthenticatedEngineerRoute
   '/field': typeof AuthenticatedFieldRoute
   '/finishing': typeof AuthenticatedFinishingRoute
   '/labor': typeof AuthenticatedLaborRoute
@@ -327,6 +335,7 @@ export interface FileRoutesById {
   '/_authenticated/crm': typeof AuthenticatedCrmRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/development': typeof AuthenticatedDevelopmentRoute
+  '/_authenticated/engineer': typeof AuthenticatedEngineerRoute
   '/_authenticated/field': typeof AuthenticatedFieldRoute
   '/_authenticated/finishing': typeof AuthenticatedFinishingRoute
   '/_authenticated/labor': typeof AuthenticatedLaborRoute
@@ -367,6 +376,7 @@ export interface FileRouteTypes {
     | '/crm'
     | '/dashboard'
     | '/development'
+    | '/engineer'
     | '/field'
     | '/finishing'
     | '/labor'
@@ -404,6 +414,7 @@ export interface FileRouteTypes {
     | '/crm'
     | '/dashboard'
     | '/development'
+    | '/engineer'
     | '/field'
     | '/finishing'
     | '/labor'
@@ -443,6 +454,7 @@ export interface FileRouteTypes {
     | '/_authenticated/crm'
     | '/_authenticated/dashboard'
     | '/_authenticated/development'
+    | '/_authenticated/engineer'
     | '/_authenticated/field'
     | '/_authenticated/finishing'
     | '/_authenticated/labor'
@@ -538,6 +550,13 @@ declare module '@tanstack/react-router' {
       path: '/development'
       fullPath: '/development'
       preLoaderRoute: typeof AuthenticatedDevelopmentRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/engineer': {
+      id: '/_authenticated/engineer'
+      path: '/engineer'
+      fullPath: '/engineer'
+      preLoaderRoute: typeof AuthenticatedEngineerRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/field': {
@@ -787,6 +806,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedCrmRoute: typeof AuthenticatedCrmRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedDevelopmentRoute: typeof AuthenticatedDevelopmentRoute
+  AuthenticatedEngineerRoute: typeof AuthenticatedEngineerRoute
   AuthenticatedFieldRoute: typeof AuthenticatedFieldRoute
   AuthenticatedFinishingRoute: typeof AuthenticatedFinishingRoute
   AuthenticatedLaborRoute: typeof AuthenticatedLaborRoute
@@ -809,6 +829,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedCrmRoute: AuthenticatedCrmRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedDevelopmentRoute: AuthenticatedDevelopmentRoute,
+  AuthenticatedEngineerRoute: AuthenticatedEngineerRoute,
   AuthenticatedFieldRoute: AuthenticatedFieldRoute,
   AuthenticatedFinishingRoute: AuthenticatedFinishingRoute,
   AuthenticatedLaborRoute: AuthenticatedLaborRoute,

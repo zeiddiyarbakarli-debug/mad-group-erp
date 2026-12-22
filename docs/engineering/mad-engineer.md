@@ -1,0 +1,70 @@
+# MAD ENGINEER
+
+First slice built on 2026-12-22 on branch `feature/mad-engineer`. It is not in production: neither the code nor the tables. Decision: [0005](../decisions/0005-engineer-rules-first.md).
+
+## What works
+
+| Part               | Where                                       | What it does                                                                                                    |
+| ------------------ | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Engineering review | Studio file, tab MAD ENGINEER               | Reads the file, reports gaps by discipline, asks for missing data and shows 16 stages                           |
+| Quantity drafts    | same tab                                    | Net floor, wall and ceiling areas per room, with formula, source and confidence. No waste, price or product     |
+| QA audit           | same tab                                    | Recalculates independently: stale quantities, duplicates, currency, area totals, superseded drawings            |
+| Master file        | same tab, table `me_facts`                  | Each fact has source, version, confidence and a decision. An approved fact changes only by adding a new version |
+| Rooms from DXF     | Studio file, tab Rooms                      | Reads closed outlines, names and units. A person reviews before saving. Without a unit no area is shown         |
+| Knowledge base     | `/engineer`, table `me_references`          | Sourced references, full-text search, verify or withdraw with a note. It starts empty                           |
+| Tool registry      | `/engineer`, `src/lib/engineer/registry.ts` | 13 tools with their real state. Review, quantities and DXF run a self-test when the page opens                  |
+
+There is no AI model in it. The reviewers are rules in `src/lib/engineer/engine.ts`, not conversational agents.
+
+## Rules in the code
+
+- Loads, cable sizes, breakers and pipe diameters are never calculated or suggested. The review only says that the drawing is missing.
+- A stage is "completed" only when its data and decisions exist. "Not built" is a status of its own.
+- Users cannot update or delete facts, saved reviews or references. Decisions go through `me_decide_fact` and `me_decide_reference`, new facts through `me_record_fact`.
+- Reading: general manager, accountant, engineering supervisor. Writing: general manager and engineering supervisor.
+- An approval in the master file records a decision by an ERP user. It is not a licensed engineer's stamp.
+
+## Capability matrix
+
+| Capability                                   | State                   | Note                                                                     |
+| -------------------------------------------- | ----------------------- | ------------------------------------------------------------------------ |
+| Property file, rooms, BOQ, tiers, schedule   | Existing                | Finishing Studio                                                         |
+| Client proposal, PDF, share link             | Existing                | Finishing Studio                                                         |
+| Review, QA audit, master file, tool registry | Existing                | This slice                                                               |
+| Knowledge base                               | Partially available     | The tool works; no references are entered                                |
+| Drawings                                     | Partially available     | Files and revisions are stored, DXF rooms are read; no viewer or editing |
+| 3D                                           | Partially available     | Room volumes only; no layers, openings or materials                      |
+| Product discovery                            | Partially available     | Library and import; no automatic search                                  |
+| Design against as-built                      | Partially available     | The database supports it; no screen enters as-built values               |
+| 2D drafting, IFC viewer, quality plans       | Missing                 | Requires custom development                                              |
+| Learning from finished projects              | Missing                 | The type "lesson" exists in the knowledge base; nothing fills it         |
+| AI conversation and agents                   | Requires external API   | Provider, monthly limit and data policy to be decided                    |
+| Scheduled research                           | Requires external API   | Also needs a scheduler                                                   |
+| DWG and RVT                                  | Requires license        | Autodesk account or export to DXF or IFC                                 |
+| Loads, cables, breakers, pipes               | Requires human approval | From an engineer's drawing or calculation                                |
+
+## Target architecture
+
+1. **Data**: Studio tables plus `me_*`. The only source of truth.
+2. **Tools**: plain tested functions listed in the registry.
+3. **AI layer (not built)**: a server function that calls the same tools with the signed-in user's rights. It may propose facts, never approve them.
+4. **People**: decisions in the master file.
+
+Candidates for the viewer and CAD part (That Open Engine, web-ifc, Speckle, Autodesk Platform Services, Open CASCADE) have not been tested. The choice needs a practical test with a real project file.
+
+## Pilot project
+
+The trial project has not been run yet. A test with an empty file gives 0 of 16 stages and no invented quantity. A real trial needs the plan (DXF is best), ceiling height and the quotation.
+
+## Known limits
+
+- Labels stored with master-file facts contain both languages in one line.
+- Stage and finding texts judge what is recorded, not whether the design is good.
+- The DXF reader ignores blocks, open lines and hatches. Rooms must be closed polylines.
+- A run stores the review as it was; there is no screen that compares two runs.
+
+## Development log
+
+| Date       | Version | Change                                                               | Checked with                                                                                      |
+| ---------- | ------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| 2026-12-22 | 1.0.0   | Review, drafts, QA, master file, DXF rooms, knowledge base, registry | Unit tests, 203 access probes, rollback test, browser run against a local copy with invented data |

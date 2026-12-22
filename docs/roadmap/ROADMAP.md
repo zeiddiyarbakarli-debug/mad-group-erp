@@ -7,7 +7,7 @@ Proposed on 2026-12-22 and not yet approved by the owner. Phases are in order; e
 1. ~~Decide [0002](../decisions/0002-database-source-of-truth.md)~~ Done on 2026-12-22.
 2. Protect `main`; add CI that runs `verify.sh --build --db` on pull requests.
 3. Separate development database: done, with one test user per role ([guide](../engineering/development-database.md)).
-4. Access probes for the 15 `fs_*` tables and the two public functions.
+4. Access probes for the `fs_*` tables: done on `feature/mad-engineer`. The two public functions are still open.
 5. One test account per role, then open every screen as each role.
 
 Done when: a change can be tested without production and cannot go live by accident.
@@ -27,10 +27,16 @@ Done when: the proposal was sent to a client, and the list of gaps exists. This 
 
 ## 3. Drawings into data
 
-1. Import rooms from DXF or IFC with a review step before saving.
+1. Import rooms with a review step before saving: DXF done on `feature/mad-engineer`, IFC open.
 2. Drawing viewer with revisions.
 3. Decide on the DWG and RVT route (cost, account).
 
 ## 4. MAD ENGINEER
 
-Only after phase 2. Decisions needed first: AI provider and monthly limit, which data may leave the system, who may use it, and who signs off its output. Start with one assistant that drafts a BOQ for review; add others when it has proved useful.
+The owner started this phase early on 2026-12-22. See [MAD ENGINEER](../engineering/mad-engineer.md).
+
+1. Rules, quantity drafts, QA audit, master file, knowledge base, tool registry: built on a branch.
+2. Trial with one real project: needs its plan and quotation.
+3. AI conversation that uses these tools. Decisions needed first: provider and monthly limit, which data may leave the system, who may use it, and who signs off its output.
+4. Drawing and IFC viewer, chosen by a practical test.
+5. 3D with construction layers and materials, quality plans, scheduled research.

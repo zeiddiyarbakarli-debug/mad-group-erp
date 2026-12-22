@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { useLanguage } from "@/lib/i18n";
+import { ENGINEER_LABELS } from "@/lib/engineer/labels";
 
 /** The studio tables are newer than the generated types, so this module talks to them untyped. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -776,6 +777,7 @@ const D: Record<string, [string, string]> = {
     "اسم كل ملف = SKU المنتج. تُضغط تلقائياً (WebP، 800 بكسل) وتُحفظ في مخزن خاص.",
     "Each file is named after the product SKU. Compressed automatically (WebP, 800 px) and kept in a private bucket.",
   ],
+  ...ENGINEER_LABELS,
   deleteHint: ["لا يمكن التراجع عن الحذف.", "This cannot be undone."],
 };
 export type StudioKey = keyof typeof D;

@@ -19,7 +19,7 @@ Most screens talk to Supabase straight from the browser. The database decides wh
 | `www.madgroup.tech` | 301 to the apex                                |
 | `app.madgroup.tech` | ERP                                            |
 
-The redirects are in `src/server.ts`. The Worker build comes from Nitro (`bun run build` writes `.output/`); there is no `wrangler` file in the repository. Cloudflare Workers Builds deploys on push to `main` (its check appears on the commits). It also builds other branches; the first such build, on 2026-12-22, failed and did not change the live site. The log is only in the Cloudflare dashboard. Build variables and domains are set in the Cloudflare dashboard, not in the code.
+The redirects are in `src/server.ts`. The Worker build comes from Nitro (`bun run build` writes `.output/`); there is no `wrangler` file in the repository. Cloudflare Workers Builds deploys on push to `main` (its check appears on the commits). It also builds other branches; those previews use the development database. The log is only in the Cloudflare dashboard. Build variables and domains are set in the Cloudflare dashboard, not in the code.
 
 ## Frontend
 

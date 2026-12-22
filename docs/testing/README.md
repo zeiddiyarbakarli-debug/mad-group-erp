@@ -15,10 +15,10 @@
 - Types and build pass. 34 unit tests pass (27 before this setup, 7 new for the Studio).
 - Access suite: 464 pass, 15 warnings, 25 informational. The warnings are calls with random ids answered "not found" instead of "not allowed"; the calls are still refused.
 - A stray comma had silently disabled 120 of these probes (management functions called by non-managers). It is fixed, and `db-test.sh` now fails on any SQL error so it cannot happen unnoticed again.
+- `30_engineer.sql` adds 203 probes for the `fs_*` and `me_*` tables. All pass. The script also tests the reverse script of `mad_engineer.sql`.
 - `bun run lint` fails on the whole repository: 3,220 problems, of which 3,181 are formatting and most of those are in generated files. That is why `verify.sh` lints only changed files.
 
 ## Not covered
 
-- The `fs_*` tables have no access probes. They are only checked for having RLS enabled.
-- No browser tests. No screen has been checked as each role: that needs one test account per role.
+- No automated browser tests. The MAD ENGINEER screens were run once in a browser on 2026-12-22 as supervisor, accountant and client, against a local database behind a stand-in for the Supabase API. Other screens have not been checked as each role.
 - `vite preview` returns an error with this build. Use `bun run dev` to look at screens.

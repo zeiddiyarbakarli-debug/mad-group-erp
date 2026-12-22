@@ -14,6 +14,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AssembliesTab } from "@/components/studio/assemblies";
 import { BoqTab, useBoq } from "@/components/studio/boq";
+import { EngineerTab } from "@/components/studio/engineer";
 import { DrawingsTab, useDrawings } from "@/components/studio/drawings";
 import { Empty, useRun } from "@/components/studio/kit";
 import { HistoryTab } from "@/components/studio/history";
@@ -153,7 +154,7 @@ function List() {
 }
 
 function Detail({ id }: { id: string }) {
-  const { s } = useStudio();
+  const { s, language } = useStudio();
   const { role } = useAuth();
   const navigate = useNavigate();
   const canWrite = role === "super_admin" || role === "engineering_supervisor";
@@ -184,7 +185,7 @@ function Detail({ id }: { id: string }) {
       await run(() => fs.from("fs_projects").update({ stage: st }).eq("id", id), false);
   };
   return (
-    <div className="grid gap-5">
+    <div className="grid grid-cols-1 gap-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Button
           variant="ghost"
@@ -229,7 +230,12 @@ function Detail({ id }: { id: string }) {
           </li>
         ))}
       </ol>
-      <Tabs value={tab} onValueChange={setTab}>
+      <Tabs
+        value={tab}
+        onValueChange={setTab}
+        dir={language === "ar" ? "rtl" : "ltr"}
+        className="min-w-0"
+      >
         <TabsList className="no-print mb-4 h-auto max-w-full justify-start overflow-x-auto">
           {[
             ["property", "tabProperty"],
@@ -243,6 +249,7 @@ function Detail({ id }: { id: string }) {
             ["visuals", "tabVisuals"],
             ["proposal", "tabProposal"],
             ["model3d", "tab3d"],
+            ["engineer", "tabEngineer"],
             ["history", "history"],
           ].map(([v, k]) => (
             <TabsTrigger key={v} value={v!}>
@@ -288,6 +295,17 @@ function Detail({ id }: { id: string }) {
           <Suspense fallback={<LoadingState />}>
             {tab === "model3d" && <Model3D rooms={rooms.data ?? []} />}
           </Suspense>
+        </TabsContent>
+        <TabsContent value="engineer">
+          <EngineerTab
+            project={p}
+            rooms={rooms.data ?? []}
+            drawings={drawings.data ?? []}
+            boq={boq.data ?? []}
+            loading={!rooms.data || !drawings.data || !boq.data}
+            canWrite={canWrite}
+            onOpen={setTab}
+          />
         </TabsContent>
         <TabsContent value="history">
           <HistoryTab fsId={id} allowed={role === "super_admin"} />

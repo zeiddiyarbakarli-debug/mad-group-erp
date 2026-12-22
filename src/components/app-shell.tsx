@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   PencilRuler,
   BookOpenText,
+  DraftingCompass,
   Boxes,
   Building2,
   ChevronsLeft,
@@ -114,6 +115,14 @@ export const navItems: NavItem[] = [
     to: "/studio",
     label: "studioNav",
     icon: PencilRuler,
+    roles: ["super_admin", "accountant", "engineering_supervisor"],
+    section: "navOperations",
+    resource: "finishing_studio",
+  },
+  {
+    to: "/engineer",
+    label: "engineerNav",
+    icon: DraftingCompass,
     roles: ["super_admin", "accountant", "engineering_supervisor"],
     section: "navOperations",
     resource: "finishing_studio",

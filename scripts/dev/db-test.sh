@@ -32,6 +32,18 @@ psql -q -d madtest -c 'ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON T
 for f in $(bash "$root/scripts/dev/schema-files.sh" features); do
   psql -q -d madtest -v ON_ERROR_STOP=1 -1 -f "$root/$f" >/dev/null 2>"$work/err" || { echo "FAIL $f"; cat "$work/err"; bad=1; }
 done
+psql -d madtest -v ON_ERROR_STOP=1 -At -f "$root/database/tests/30_engineer.sql" >"$work/eng" 2>&1
+if grep -E "ERROR:|\|FAIL" "$work/eng" || ! grep -q "VERSIONS OK" "$work/eng"; then echo "FAIL engineer and studio probes"; bad=1; else grep "ENGINEER PROBES" "$work/eng"; fi
+# The reverse script must remove everything the feature added.
+left="$(psql -d madtest -v ON_ERROR_STOP=1 -At 2>&1 <<SQL
+begin;
+set client_min_messages = error;
+\i $root/database/rollback/mad_engineer.sql
+select 'LEFT ' || (select count(*) from pg_class where relname like 'me\_%') + (select count(*) from pg_proc where proname like 'me\_%');
+rollback;
+SQL
+)"
+[[ "$left" == *"LEFT 0"* ]] || { echo "FAIL rollback of mad_engineer: $left"; bad=1; }
 q() { psql -d madtest -Atc "$1"; }
 sed -n "/===== WARNINGS/,/ rows)/p" "$log"
 norls="$(q "select string_agg(tablename, ', ') from pg_tables where schemaname='public' and not rowsecurity")"

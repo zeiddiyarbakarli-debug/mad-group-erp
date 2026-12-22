@@ -1,0 +1,294 @@
+import type { Text } from "./engine";
+import { ENGINE_VERSION, draftQuantities, review } from "./engine";
+import { readDxf } from "./dxf";
+import type { FsProject, FsRoom } from "@/lib/studio";
+
+export type ToolStatus = "working" | "partial" | "missing" | "needs_account";
+export type Tool = {
+  id: string;
+  name: Text;
+  purpose: Text;
+  category:
+    "engine" | "cad_bim" | "knowledge" | "products" | "3d" | "documents" | "ai" | "automation";
+  status: ToolStatus;
+  version: string;
+  dependencies: string;
+  license: string;
+  /** Who may use it. The database enforces it. */
+  permissions: string;
+  credentials: string;
+  cost: string;
+  documentation: string;
+  fallback: Text;
+  /** A real check that runs in the browser. Tools without one are not reported as healthy. */
+  selfTest?: () => boolean;
+};
+
+const room = (over: Partial<FsRoom>) =>
+  ({
+    id: "00000000-self-test",
+    name_ar: "x",
+    kind: "living",
+    length_m: 5,
+    width_m: 4,
+    height_m: 3,
+    openings_area_m2: 2,
+    measure_source: "site_survey",
+    ...over,
+  }) as FsRoom;
+
+const SQUARE = [
+  ..."0 SECTION 2 HEADER 9 $INSUNITS 70 4 0 ENDSEC 0 SECTION 2 ENTITIES 0 LWPOLYLINE 5 1 8 ROOMS 90 4 70 1 10 0 20 0 10 4000 20 0 10 4000 20 3000 10 0 20 3000 0 ENDSEC 0 EOF".split(
+    " ",
+  ),
+].join("\n");
+
+const READ = "super_admin, accountant, engineering_supervisor";
+const WRITE = "super_admin, engineering_supervisor";
+const DOC = "docs/engineering/mad-engineer.md";
+
+export const TOOLS: Tool[] = [
+  {
+    id: "review",
+    name: ["محرك مراجعة المشروع", "Project review engine"],
+    purpose: [
+      "يفحص الملف بتسعة اختصاصات ويحدد النواقص وحالة 16 مرحلة",
+      "Checks the file across nine disciplines and reports gaps and the state of 16 stages",
+    ],
+    category: "engine",
+    status: "working",
+    version: ENGINE_VERSION,
+    dependencies: "-",
+    license: "MAD Group",
+    permissions: READ,
+    credentials: "-",
+    cost: "0",
+    documentation: DOC,
+    fallback: ["مراجعة يدوية", "Manual review"],
+    selfTest: () => {
+      const r = review({
+        project: { code: "T", currency: "USD", scope: "full_finishing" } as FsProject,
+        rooms: [],
+        drawings: [],
+        boq: [],
+        selections: [],
+        products: [],
+        steps: [],
+        schedule: [],
+        visuals: [],
+        versions: [],
+        facts: [],
+      });
+      return r.stages.length === 16 && r.findings.some((f) => f.code === "rooms.none");
+    },
+  },
+  {
+    id: "quantities",
+    name: ["حصر الكميات من الغرف", "Room quantity take-off"],
+    purpose: [
+      "يحسب صافي الأرضيات والجدران والأسقف مع المعادلة والمصدر",
+      "Calculates net floor, wall and ceiling areas with formula and source",
+    ],
+    category: "engine",
+    status: "working",
+    version: ENGINE_VERSION,
+    dependencies: "-",
+    license: "MAD Group",
+    permissions: WRITE,
+    credentials: "-",
+    cost: "0",
+    documentation: DOC,
+    fallback: ["إدخال البند يدوياً", "Enter the item by hand"],
+    selfTest: () =>
+      draftQuantities([room({})], [])
+        .map((d) => d.quantity)
+        .join() === "20,52,20",
+  },
+  {
+    id: "dxf",
+    name: ["قارئ غرف DXF", "DXF room reader"],
+    purpose: [
+      "يقرأ حدود الغرف المغلقة ومساحاتها من ملف DXF للمراجعة قبل الحفظ",
+      "Reads closed room outlines and areas from a DXF file for review before saving",
+    ],
+    category: "cad_bim",
+    status: "working",
+    version: "1.0.0",
+    dependencies: "dxf-parser 1.1.2",
+    license: "MIT",
+    permissions: WRITE,
+    credentials: "-",
+    cost: "0",
+    documentation: DOC,
+    fallback: ["إدخال الأبعاد يدوياً", "Enter the dimensions by hand"],
+    selfTest: () => {
+      const r = readDxf(SQUARE).rooms[0];
+      return r?.area_m2 === 12 && r.length_m === 4 && r.width_m === 3;
+    },
+  },
+  {
+    id: "master_file",
+    name: ["الملف الهندسي المرجعي", "Project master file"],
+    purpose: [
+      "معلومات المشروع بمصدر وإصدار واعتماد، دون حذف القديم",
+      "Project facts with source, version and approval; old versions are kept",
+    ],
+    category: "knowledge",
+    status: "working",
+    version: "1.0.0",
+    dependencies: "Supabase",
+    license: "MAD Group",
+    permissions: WRITE,
+    credentials: "-",
+    cost: "0",
+    documentation: DOC,
+    fallback: ["سجل التعديلات", "Audit history"],
+  },
+  {
+    id: "knowledge",
+    name: ["قاعدة المعرفة الهندسية", "Engineering knowledge base"],
+    purpose: [
+      "مراجع مصنفة بنوعها وسوقها وحالة التحقق منها، مع بحث نصي",
+      "References classified by kind, market and verification state, with text search",
+    ],
+    category: "knowledge",
+    status: "working",
+    version: "1.0.0",
+    dependencies: "Postgres full-text search",
+    license: "MAD Group",
+    permissions: WRITE,
+    credentials: "-",
+    cost: "0",
+    documentation: DOC,
+    fallback: ["لا يوجد", "None"],
+  },
+  {
+    id: "products",
+    name: ["مكتبة المنتجات", "Product library"],
+    purpose: [
+      "منتجات بأسعار لها مصدر وتاريخ. البحث الآلي لدى الموردين غير مبني",
+      "Products whose prices carry source and date. Automatic supplier search is not built",
+    ],
+    category: "products",
+    status: "partial",
+    version: "-",
+    dependencies: "Supabase",
+    license: "MAD Group",
+    permissions: READ,
+    credentials: "-",
+    cost: "0",
+    documentation: "docs/engineering/finishing-studio.md",
+    fallback: ["استيراد CSV أو JSON", "CSV or JSON import"],
+  },
+  {
+    id: "model3d",
+    name: ["العرض ثلاثي الأبعاد", "3D viewer"],
+    purpose: [
+      "أحجام الغرف من أبعادها فقط، وليس نموذجاً هندسياً مرتبطاً بالمخطط",
+      "Room volumes from dimensions only; not an engineering model linked to the plan",
+    ],
+    category: "3d",
+    status: "partial",
+    version: "0.188",
+    dependencies: "three",
+    license: "MIT",
+    permissions: READ,
+    credentials: "-",
+    cost: "0",
+    documentation: "docs/engineering/finishing-studio.md",
+    fallback: ["جدول الغرف", "Room schedule"],
+  },
+  {
+    id: "proposal",
+    name: ["مولّد العروض", "Proposal generator"],
+    purpose: ["عرض PDF ورابط تفاعلي للعميل", "PDF proposal and an interactive client link"],
+    category: "documents",
+    status: "working",
+    version: "-",
+    dependencies: "jsPDF, html-to-image",
+    license: "MIT",
+    permissions: WRITE,
+    credentials: "-",
+    cost: "0",
+    documentation: "docs/engineering/finishing-studio.md",
+    fallback: ["الطباعة من المتصفح", "Browser print"],
+  },
+  {
+    id: "assistant",
+    name: ["المحادثة والوكلاء بالذكاء الاصطناعي", "AI conversation and agents"],
+    purpose: [
+      "فهم الطلب بلغة طبيعية وتشغيل الأدوات أعلاه",
+      "Understand a natural-language request and run the tools above",
+    ],
+    category: "ai",
+    status: "needs_account",
+    version: "-",
+    dependencies: "-",
+    license: "-",
+    permissions: "-",
+    credentials: "AI provider key (server only)",
+    cost: "?",
+    documentation: DOC,
+    fallback: ["محرك المراجعة", "The review engine"],
+  },
+  {
+    id: "cad_editor",
+    name: ["محرر المخططات", "Drawing editor"],
+    purpose: ["رسم وتعديل ثنائي الأبعاد مرتبط بالغرف", "2D drafting linked to the rooms"],
+    category: "cad_bim",
+    status: "missing",
+    version: "-",
+    dependencies: "-",
+    license: "-",
+    permissions: "-",
+    credentials: "-",
+    cost: "?",
+    documentation: DOC,
+    fallback: ["التعديل في برنامج CAD ثم رفع DXF", "Edit in a CAD program, then upload DXF"],
+  },
+  {
+    id: "ifc",
+    name: ["عارض IFC", "IFC viewer"],
+    purpose: ["عرض نماذج BIM وخصائصها", "View BIM models and their properties"],
+    category: "cad_bim",
+    status: "missing",
+    version: "-",
+    dependencies: "-",
+    license: "-",
+    permissions: "-",
+    credentials: "-",
+    cost: "?",
+    documentation: DOC,
+    fallback: ["سكربت فحص IFC أثناء التطوير", "The IFC inspection script used in development"],
+  },
+  {
+    id: "dwg",
+    name: ["قراءة DWG وRVT", "DWG and RVT reading"],
+    purpose: ["تحويل الملفات المغلقة", "Convert closed formats"],
+    category: "cad_bim",
+    status: "needs_account",
+    version: "-",
+    dependencies: "Autodesk Platform Services",
+    license: "?",
+    permissions: "-",
+    credentials: "Autodesk account",
+    cost: "?",
+    documentation: "docs/integrations/README.md",
+    fallback: ["تصدير DXF أو IFC", "Export DXF or IFC"],
+  },
+  {
+    id: "scheduler",
+    name: ["البحث المجدول", "Scheduled research"],
+    purpose: ["متابعة الكتالوجات والأسعار دورياً", "Follow catalogues and prices on a schedule"],
+    category: "automation",
+    status: "missing",
+    version: "-",
+    dependencies: "-",
+    license: "-",
+    permissions: "-",
+    credentials: "-",
+    cost: "?",
+    documentation: DOC,
+    fallback: ["بحث يدوي", "Manual research"],
+  },
+];

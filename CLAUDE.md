@@ -56,6 +56,7 @@ Full rules: [docs/engineering/ui-conventions.md](docs/engineering/ui-conventions
 | Database and how SQL reaches production   | [docs/architecture/database.md](docs/architecture/database.md)                       |
 | Agents, skills and their handoff contract | [docs/architecture/agents.md](docs/architecture/agents.md)                           |
 | Finishing Studio                          | [docs/engineering/finishing-studio.md](docs/engineering/finishing-studio.md)         |
+| MAD ENGINEER                              | [docs/engineering/mad-engineer.md](docs/engineering/mad-engineer.md)                 |
 | Development database                      | [docs/engineering/development-database.md](docs/engineering/development-database.md) |
 | Marketing site and domains                | [docs/engineering/marketing-site.md](docs/engineering/marketing-site.md)             |
 | Tests                                     | [docs/testing/README.md](docs/testing/README.md)                                     |
