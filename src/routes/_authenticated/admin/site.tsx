@@ -28,7 +28,7 @@ export const Route = createFileRoute("/_authenticated/admin/site")({ component: 
 const table = (name: string) => (supabase as unknown as { from: (n: string) => any }).from(name);
 
 type Kind = "service" | "why" | "step" | "project" | "faq";
-type Panel = "texts" | Kind;
+type Panel = "texts" | "inquiries" | Kind;
 
 const panels: { id: Panel; label: TranslationKey }[] = [
   { id: "texts", label: "siteTexts" },
@@ -37,6 +37,7 @@ const panels: { id: Panel; label: TranslationKey }[] = [
   { id: "step", label: "siteSteps" },
   { id: "project", label: "siteProjectsList" },
   { id: "faq", label: "siteFaq" },
+  { id: "inquiries", label: "siteInquiries" },
 ];
 
 function SiteTab() {
@@ -75,7 +76,13 @@ function SiteTab() {
           </button>
         ))}
       </div>
-      {panel === "texts" ? <TextsPanel /> : <ItemsPanel key={panel} kind={panel} />}
+      {panel === "texts" ? (
+        <TextsPanel />
+      ) : panel === "inquiries" ? (
+        <InquiriesPanel />
+      ) : (
+        <ItemsPanel key={panel} kind={panel} />
+      )}
     </div>
   );
 }
@@ -490,6 +497,131 @@ function ItemEditor({
       <ConfirmDrawer
         open={deleting}
         onOpenChange={setDeleting}
+        title={t("deleteItemTitle")}
+        description={t("deleteItemDesc")}
+        confirmLabel={t("delete")}
+        onConfirm={remove}
+        pending={busy}
+      />
+    </div>
+  );
+}
+
+/* ---------- inquiries from the public contact form ---------- */
+
+type Inquiry = {
+  id: string;
+  created_at: string;
+  name: string;
+  phone: string;
+  email: string | null;
+  service: string | null;
+  location: string | null;
+  details: string;
+  handled: boolean;
+};
+
+function InquiriesPanel() {
+  const { t } = useLanguage();
+  const queryClient = useQueryClient();
+  const [removing, setRemoving] = useState<Inquiry | null>(null);
+  const [busy, setBusy] = useState(false);
+  const key = ["admin", "site-inquiries"];
+  const query = useQuery({
+    queryKey: key,
+    queryFn: async () => {
+      const { data, error } = await table("site_inquiries")
+        .select("*")
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return data as Inquiry[];
+    },
+  });
+  const rows = query.data ?? [];
+  const refresh = () => queryClient.invalidateQueries({ queryKey: key });
+  const toggle = async (row: Inquiry, handled: boolean) => {
+    const { error } = await table("site_inquiries").update({ handled }).eq("id", row.id);
+    if (error) return void toast.error(t(errorKey(error)));
+    await refresh();
+  };
+  const remove = async () => {
+    if (!removing) return;
+    setBusy(true);
+    const { error } = await table("site_inquiries").delete().eq("id", removing.id);
+    setBusy(false);
+    if (error) return void toast.error(t(errorKey(error)));
+    setRemoving(null);
+    await refresh();
+  };
+  return (
+    <div className="flex flex-col gap-4">
+      {rows.length === 0 && !query.isLoading && (
+        <p className="text-sm text-muted-foreground">{t("inquiriesEmpty")}</p>
+      )}
+      {rows.map((row) => (
+        <div key={row.id} className="card-surface flex flex-col gap-3 p-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex flex-col gap-1">
+              <p className="font-medium">{row.name}</p>
+              <p className="text-xs text-muted-foreground numeric" dir="ltr">
+                {new Date(row.created_at).toLocaleString()}
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <Label htmlFor={"h-" + row.id} className="text-xs">
+                {t("inquiryHandled")}
+              </Label>
+              <Switch
+                id={"h-" + row.id}
+                checked={row.handled}
+                onCheckedChange={(v) => void toggle(row, v)}
+              />
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label={t("delete")}
+                onClick={() => setRemoving(row)}
+              >
+                <Trash2 className="size-4" />
+              </Button>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
+            <a
+              href={"tel:" + row.phone}
+              dir="ltr"
+              className="numeric underline-offset-2 hover:underline"
+            >
+              {row.phone}
+            </a>
+            {row.email && (
+              <a
+                href={"mailto:" + row.email}
+                dir="ltr"
+                className="underline-offset-2 hover:underline"
+              >
+                {row.email}
+              </a>
+            )}
+            {row.service && (
+              <span className="text-muted-foreground">
+                {t("inquiryService")}: {row.service}
+              </span>
+            )}
+            {row.location && (
+              <span className="text-muted-foreground">
+                {t("inquiryLocation")}: {row.location}
+              </span>
+            )}
+          </div>
+          <p className="whitespace-pre-wrap rounded-md border bg-muted/40 p-3 text-sm">
+            {row.details}
+          </p>
+        </div>
+      ))}
+      <ConfirmDrawer
+        open={removing !== null}
+        onOpenChange={(o) => !o && setRemoving(null)}
         title={t("deleteItemTitle")}
         description={t("deleteItemDesc")}
         confirmLabel={t("delete")}

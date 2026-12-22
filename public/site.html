@@ -278,7 +278,7 @@ html[dir=rtl] .prog i::after{transform-origin:right}
  section{padding-block:76px}
  .hero .wrap,.about,.portal-grid,.contact-grid{grid-template-columns:minmax(0,1fr);gap:40px}
  .hero{min-height:0}
- .hero-art{max-height:380px;aspect-ratio:4/3.4;order:-1;margin-bottom:-6px}
+ .hero-art{order:0}
  .grid3,.projects{grid-template-columns:minmax(0,1fr)}
  .why-grid{grid-template-columns:minmax(0,1fr)}
  .why-item:nth-child(2){border-top:1px solid var(--line)}
@@ -494,9 +494,78 @@ html[lang=en] .hero h1{font-size:clamp(40px,6.2vw,88px);line-height:1.04;max-wid
 .svc .s:nth-child(1):has(.s-ph) .ico{display:none}
 .svc .s:nth-child(1):has(.s-ph) .sub{color:#E3E6E9}
 .svc .s:nth-child(1):has(.s-ph) p{color:#D5D9DD}
-.hero-art:has(img.ph) .tag-demo{position:absolute;inset-inline-start:12px;bottom:12px;background:rgba(15,17,19,.72);color:#fff;padding:3px 11px;border-radius:99px;font-size:11.5px;font-weight:700}
-.hero-art:has(img.ph){position:relative}
 .about-art:has(img.ph){position:relative}
+
+/* hero story */
+.hero-art{aspect-ratio:auto;max-height:none}
+.hs{display:flex;flex-direction:column;gap:14px;width:100%}
+.hs-seg{display:flex;gap:6px}
+.hs-seg .sg{flex:1;height:18px;background:none;border:0;padding:7px 0;cursor:pointer;position:relative}
+.hs-seg .sg::before{content:"";position:absolute;inset-inline:0;top:7px;height:3px;border-radius:2px;background:rgba(255,255,255,.18)}
+.hs-seg .sg i{position:absolute;inset-inline:0;top:7px;height:3px;border-radius:2px;background:#fff;transform:scaleX(0);transform-origin:var(--so,right)}
+html[dir=ltr] .hs-seg .sg i,html[lang=en] .hs-seg .sg i{--so:left}
+.hs-seg .sg.done i{transform:scaleX(1)}
+.hs-seg .sg.act:not(.run) i{transform:scaleX(1)}
+.hs-seg .sg.run i{animation:hsfill 4.6s linear forwards}
+.hs.hold .sg.run i,.hs.off .sg.run i{animation-play-state:paused}
+@keyframes hsfill{to{transform:scaleX(1)}}
+.hs-seg .sg:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.hs-stage{position:relative}
+.hs-svg{width:100%;height:auto;display:block;overflow:visible}
+.hs-bg,.hs-fg{transition:transform .5s cubic-bezier(.2,.7,.2,1)}
+.hs-svg .ax{stroke:rgba(255,255,255,.1);stroke-width:1;stroke-dasharray:3 5}
+.hs-svg .axl{fill:rgba(255,255,255,.35);font:700 10px var(--f-en);}
+.hs-svg .gl{stroke:rgba(255,255,255,.5);stroke-width:1.2}
+.hs-svg .plot{fill:none;stroke:rgba(255,255,255,.28);stroke-dasharray:4 4}
+.hs-svg .tick line,.hs-svg .dm{stroke:rgba(255,255,255,.35);stroke-width:1;opacity:0;transition:opacity .7s .2s}
+.hs-svg .cross circle{fill:none;stroke:#fff;stroke-width:1.2;opacity:.9}
+.hs-svg .cross line{stroke:#fff;stroke-width:1.2}
+.hs-svg .cross{transition:opacity .6s}
+.hs-svg .wire{fill:none;stroke:rgba(255,255,255,.55);stroke-width:1.2;stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset 1.3s cubic-bezier(.3,.7,.2,1),opacity .6s}
+.hs-svg .fl{opacity:0;transform:translateY(14px);transition:opacity .5s var(--d),transform .6s var(--d) cubic-bezier(.2,.7,.2,1)}
+.hs-svg .slab{fill:#2A3238;stroke:rgba(255,255,255,.16);stroke-width:1}
+.hs-svg .win{fill:#3B454C;opacity:0;transition:opacity .5s calc(var(--e,0ms) + 250ms),fill .35s}
+.hs-svg .win:hover{fill:#C9CED3}
+.hs-svg .win.lit{transition:opacity .5s calc(var(--e,0ms) + 250ms),fill .6s .5s}
+.hs-svg .crane{opacity:0;transition:opacity .7s}
+.hs-svg .crane line,.hs-svg .crane rect{stroke:rgba(255,255,255,.6);stroke-width:1.4;fill:none}
+.hs-svg .hook{animation:hook 5s ease-in-out infinite alternate;transform-box:fill-box}
+@keyframes hook{from{transform:translateX(-26px)}to{transform:translateX(20px)}}
+.hs-svg .guide{transition:opacity .2s}
+.hs-svg .guide line{stroke:#E86A28;stroke-width:1}
+.hs-svg .guide text{fill:#fff;font:700 10px var(--f-en)}
+/* stage states */
+.hs[data-stage="1"] .cross{opacity:1}
+.hs:not([data-stage="1"]) .cross{opacity:.25}
+.hs:not([data-stage="1"]) .tick line,.hs:not([data-stage="1"]) .dm{opacity:1}
+.hs:not([data-stage="1"]) .wire{stroke-dashoffset:0}
+.hs[data-stage="3"] .fl,.hs[data-stage="4"] .fl,.hs[data-stage="5"] .fl{opacity:1;transform:none}
+.hs[data-stage="3"] .wire{opacity:.3}
+.hs[data-stage="4"] .win,.hs[data-stage="5"] .win{opacity:1}
+.hs[data-stage="4"] .crane{opacity:1}
+.hs[data-stage="5"] .win.lit{fill:#E86A28}
+.hs[data-stage="5"] .wire{opacity:.15}
+.hs-caps{position:relative;min-height:84px}
+.hs-cap{position:absolute;inset:0 0 auto 0;display:flex;gap:14px;align-items:flex-start;opacity:0;transform:translateY(8px);transition:opacity .45s,transform .45s;pointer-events:none}
+.hs-cap.on{opacity:1;transform:none;pointer-events:auto}
+.hs-cap b{font-size:34px;line-height:1;font-weight:800;color:transparent;-webkit-text-stroke:1px rgba(255,255,255,.55)}
+.hs-cap strong{display:block;color:#fff;font-size:17px;margin-bottom:4px}
+.hs-cap p{margin:0;color:var(--dark-soft);font-size:14px;line-height:1.7;max-width:46ch}
+@media (prefers-reduced-motion:reduce){.hs-svg .hook{animation:none}.hs-svg .fl,.hs-svg .wire,.hs-svg .win{transition:none}}
+@media (max-width:980px){.hero-art{order:0;margin-bottom:0;max-width:520px}}
+@media (max-width:620px){.hs-svg{max-height:300px}.hs-cap b{font-size:26px}.hs-caps{min-height:96px}}
+
+.form-note{font-size:13px;color:var(--soft)}
+.form-msg.err-msg{border-inline-start-color:var(--err,#C0392B);background:#FDF3F2}
+.cf .hp{position:absolute;inset-inline-start:-9999px;width:1px;height:1px;opacity:0}
+.cf button[disabled]{opacity:.6;cursor:wait}
+
+.next{list-style:none;margin:30px 0 0;padding:0;border-top:1px solid var(--line)}
+.next li{display:flex;gap:16px;align-items:baseline;padding:15px 0;border-bottom:1px solid var(--line);font-weight:600}
+.next b{font-size:13px;color:var(--soft);min-width:22px}
+
+.gal .one{grid-column:1/-1;aspect-ratio:16/8}
+@media (max-width:620px){.gal .one{aspect-ratio:4/3}}
 
 </style>
 </head>
@@ -539,7 +608,7 @@ html[lang=en] .hero h1{font-size:clamp(40px,6.2vw,88px);line-height:1.04;max-wid
     <span class="i"><span class="ar" data-k="hero.s3">مراحل موثّقة</span><span class="en" data-k="hero.s3">Documented stages</span></span>
    </div>
   </div>
-  <div class="hero-art rise" style="--d:.2s"><div data-facade="tower" data-seed="7" data-dim="1"></div><span class="tag-demo"><span class="ar" data-k="hero.cap">تصور معماري توضيحي</span><span class="en" data-k="hero.cap">Architectural illustration</span></span></div>
+  <div class="hero-art rise" style="--d:.2s"><div class="hs" id="heroStory"><div class="hs-seg" id="hsSeg"></div><div class="hs-stage"></div><div class="hs-caps" id="hsCaps" aria-live="polite"></div></div></div>
  </div>
  <div class="axis-x" aria-hidden="true"><span>A</span><span>B</span><span>C</span><span>D</span><span>E</span><span>F</span></div>
 </section>
@@ -655,6 +724,11 @@ html[lang=en] .hero h1{font-size:clamp(40px,6.2vw,88px);line-height:1.04;max-wid
    <p class="eyebrow" data-n="08"><span class="ar" data-k="contact.eyebrow">تواصل معنا</span><span class="en" data-k="contact.eyebrow">Contact</span></p>
    <h2 class="h2"><span class="ar" data-k="contact.title">مشروعك يبدأ بمحادثة.</span><span class="en" data-k="contact.title">Your project starts with a conversation.</span></h2>
    <p class="lede"><span class="ar" data-k="contact.lead">شاركنا فكرة المشروع ومتطلباته، وسنعمل على فهم التفاصيل وتحديد الخطوة المناسبة للبدء.</span><span class="en" data-k="contact.lead">Share the idea behind the project and what it needs, and we will work through the details and agree the right first step.</span></p>
+   <ol class="next">
+    <li><b class="numeric">01</b><span><span class="ar">نراجع ما شاركته معنا.</span><span class="en">We review what you have shared.</span></span></li>
+    <li><b class="numeric">02</b><span><span class="ar">نتواصل معك لاستكمال التفاصيل.</span><span class="en">We get in touch to complete the details.</span></span></li>
+    <li><b class="numeric">03</b><span><span class="ar">نتفق على الخطوة الأولى، من معاينة الموقع إلى إعداد العرض.</span><span class="en">We agree the first step, from a site visit to preparing the proposal.</span></span></li>
+   </ol>
    <dl class="cinfo" id="cinfo" hidden>
     <div hidden data-row="c_phone"><dt><span class="ar" data-k="contact.l_phone">الهاتف</span><span class="en" data-k="contact.l_phone">Phone</span></dt><dd dir="ltr" data-k="c_phone" data-both="1"></dd></div>
     <div hidden data-row="c_email"><dt><span class="ar" data-k="contact.l_email">البريد الإلكتروني</span><span class="en" data-k="contact.l_email">Email</span></dt><dd dir="ltr" data-k="c_email" data-both="1"></dd></div>
@@ -669,8 +743,10 @@ html[lang=en] .hero h1{font-size:clamp(40px,6.2vw,88px);line-height:1.04;max-wid
     <select id="f-service" name="service"><option value="" data-ar="اختر الخدمة" data-en="Choose a service"></option><option value="dev" data-ar="التطوير العقاري" data-en="Real estate development"></option><option value="fin" data-ar="التشطيبات" data-en="Finishing"></option><option value="pm" data-ar="إدارة المشاريع" data-en="Project management"></option><option value="gen" data-ar="استفسار عام" data-en="General enquiry"></option></select><span class="err" data-err></span></div>
    <div class="fld full" data-f="location"><label for="f-location"><span class="ar">موقع المشروع</span><span class="en">Project location</span> <i><span class="ar">اختياري</span><span class="en">optional</span></i></label><input id="f-location" name="location"><span class="err" data-err></span></div>
    <div class="fld full" data-f="details"><label for="f-details"><span class="ar">عن المشروع</span><span class="en">About the project</span></label><textarea id="f-details" name="details"></textarea><span class="err" data-err></span></div>
-   <div class="form-foot"><button class="btn btn-primary" type="submit"><span class="ar" data-k="contact.send">ابدأ المحادثة</span><span class="en" data-k="contact.send">Start the conversation</span></button><span class="demo-flag"><span class="ar" data-k="contact.demo">نموذج عرض: لا تُرسل البيانات</span><span class="en" data-k="contact.demo">Showcase form: nothing is sent</span></span></div>
-   <div class="form-msg" id="formMsg" role="status" aria-live="polite"><span class="ar">شكراً لك. هذا نموذج عرض، لذلك لم تُرسل بياناتك إلى أي جهة.</span><span class="en">Thank you. This is a showcase form, so your details have not been sent anywhere.</span></div>
+   <div class="form-foot"><button class="btn btn-primary" type="submit"><span class="ar" data-k="contact.send">ابدأ المحادثة</span><span class="en" data-k="contact.send">Start the conversation</span></button><span class="form-note"><span class="ar" data-k="contact.note">نستخدم بياناتك للرد على طلبك فقط.</span><span class="en" data-k="contact.note">We use your details only to reply to your enquiry.</span></span></div>
+   <div class="form-msg" id="formMsg" role="status" aria-live="polite"><span class="ar" data-k="contact.ok">شكراً لك، وصلنا طلبك وسنتواصل معك.</span><span class="en" data-k="contact.ok">Thank you, we have your enquiry and will be in touch.</span></div>
+   <div class="form-msg err-msg" id="formErr" role="alert"><span class="ar">تعذّر إرسال الطلب الآن. يرجى المحاولة لاحقاً.</span><span class="en">We could not send your enquiry just now. Please try again shortly.</span></div>
+   <input class="hp" name="company" tabindex="-1" autocomplete="off" aria-hidden="true">
   </form>
  </div>
 </section>
@@ -754,7 +830,61 @@ var SALT=[['واجهة برج سكني وتجاري حديث','Facade of a conte
 var IMG_ALT={hero:['برج سكني وتجاري حديث، تصور معماري توضيحي','Contemporary mixed-use tower, architectural illustration'],about:['مكتب تطوير ومخططات معمارية ونماذج مواد','Development desk with architectural drawings, model and material samples'],project1:['تصور معماري توضيحي لبرج ماروتا A12، وليس صورة للمشروع','Architectural concept visual for Marota Tower A12, not a photograph of the project'],project2:['تصور معماري توضيحي لمجمع البوليفارد B04، وليس صورة للمشروع','Architectural concept visual for Boulevard Complex B04, not a photograph of the project']};
 /* Drop-in photography: if /site-img/<name>.webp exists it replaces the drawn elevation; otherwise the drawing stays. */
 function useImg(box,name){if(!box||box.dataset.ph)return;box.dataset.ph='1';var go=function(){var im=new Image(),a=IMG_ALT[name]||['',''];im.className='ph';im.decoding='async';im.alt=a[document.documentElement.lang==='en'?1:0];im.onload=function(){var f=box.querySelector('svg.facade');if(f)f.remove();box.insertBefore(im,box.firstChild)};im.src='/site-img/'+name+'.webp'};if(name==='hero'||!('IntersectionObserver' in window)){go();return}var io=new IntersectionObserver(function(en){if(en[0].isIntersecting){io.disconnect();go()}},{rootMargin:'700px 0px'});io.observe(box)}
-function fillPhotos(){useImg(document.querySelector('.hero-art'),'hero');useImg(document.querySelector('.about-art'),'about');$$('#listProjects .pe-art').forEach(function(e,n){if(!e.querySelector('img'))useImg(e,'project'+(n+1))})}
+
+/* ---------- hero story: the route from first line item to handover, drawn live ---------- */
+var HS={n:0,i:0,auto:!rm,timer:0};
+function hsBuild(){
+ var host=$('#heroStory');if(!host||host.dataset.built)return;host.dataset.built='1';
+ var X0=50,GW=84,GY=540,FH=28,NS='http://www.w3.org/2000/svg',r=rng(11);
+ var blocks=[{x:X0,w:GW*2,n:6},{x:X0+GW*2,w:GW*2,n:14},{x:X0+GW*4,w:GW*1,n:9}];
+ var h='<svg viewBox="0 0 520 620" class="hs-svg" role="img" aria-hidden="true"><g class="hs-bg">';
+ for(var a=0;a<6;a++){var x=X0+a*GW;h+='<line class="ax" x1="'+x+'" y1="56" x2="'+x+'" y2="'+(GY+22)+'"/><text class="axl" x="'+x+'" y="42" text-anchor="middle">'+'ABCDEF'.charAt(a)+'</text>'}
+ h+='<line class="gl" x1="20" y1="'+GY+'" x2="500" y2="'+GY+'"/><rect class="plot" x="'+X0+'" y="'+(GY+8)+'" width="'+(GW*5)+'" height="14"/>';
+ h+='<g class="tick">';for(var q=0;q<=14;q++){h+='<line x1="'+(X0+GW*5+22)+'" y1="'+(GY-q*FH)+'" x2="'+(X0+GW*5+(q%5?30:38))+'" y2="'+(GY-q*FH)+'"/>'}h+='</g>';
+ h+='<line class="dm" x1="'+(X0+GW*5+22)+'" y1="'+(GY-14*FH)+'" x2="'+(X0+GW*5+22)+'" y2="'+GY+'"/>';
+ h+='<g class="cross"><circle cx="'+(X0+GW*3)+'" cy="'+GY+'" r="5"/><line x1="'+(X0+GW*3-14)+'" y1="'+GY+'" x2="'+(X0+GW*3+14)+'" y2="'+GY+'"/></g></g>';
+ h+='<g class="hs-fg">';
+ blocks.forEach(function(b,bi){
+  var H=b.n*FH,top=GY-H;
+  h+='<g class="blk" data-b="'+bi+'"><rect class="wire" x="'+b.x+'" y="'+top+'" width="'+b.w+'" height="'+H+'" pathLength="1"/>';
+  for(var f=0;f<b.n;f++){
+   var y=GY-(f+1)*FH,d=(bi===1?f*70:(f*45+120));
+   h+='<g class="fl" style="--d:'+d+'ms;--e:'+(f*55)+'ms" data-f="'+f+'"><rect class="slab" x="'+b.x+'" y="'+y+'" width="'+b.w+'" height="'+FH+'"/>';
+   var cols=Math.round(b.w/21);
+   for(var c=0;c<cols;c++){var wx=b.x+6+c*((b.w-12)/cols),lit=(r()<.075&&f>1);
+    h+='<rect class="win'+(lit?' lit':'')+'" x="'+wx.toFixed(1)+'" y="'+(y+7)+'" width="'+(((b.w-12)/cols)-5).toFixed(1)+'" height="13"/>'}
+   h+='</g>'}
+  h+='</g>'});
+ var cx=X0+GW*3-30,ct=GY-14*FH-70;
+ h+='<g class="crane"><line x1="'+cx+'" y1="'+(GY-14*FH)+'" x2="'+cx+'" y2="'+ct+'"/><line x1="'+(cx-70)+'" y1="'+ct+'" x2="'+(cx+110)+'" y2="'+ct+'"/><line x1="'+cx+'" y1="'+ct+'" x2="'+(cx-70)+'" y2="'+(ct+14)+'"/><g class="hook"><line x1="'+(cx+70)+'" y1="'+ct+'" x2="'+(cx+70)+'" y2="'+(ct+46)+'"/><rect x="'+(cx+64)+'" y="'+(ct+46)+'" width="12" height="9"/></g></g>';
+ h+='<g class="guide" style="opacity:0"><line x1="'+(X0-26)+'" y1="0" x2="'+(X0+GW*5+22)+'" y2="0"/><text x="'+(X0-30)+'" y="-6" text-anchor="end"></text></g></g></svg>';
+ var stage=$('.hs-stage',host);stage.innerHTML=h;
+ var seg=$('#hsSeg');seg.innerHTML=[0,1,2,3,4].map(function(i){return '<button type="button" class="sg" data-i="'+i+'" aria-label="'+(i+1)+'"><i></i></button>'}).join('');
+ seg.addEventListener('click',function(e){var b=e.target.closest('.sg');if(!b)return;HS.auto=false;host.classList.add('manual');hsGo(+b.dataset.i)});
+ var svgEl=$('.hs-svg',host),guide=$('.guide',host),gt=$('.guide text',host),bg=$('.hs-bg',host),fg=$('.hs-fg',host);
+ stage.addEventListener('pointermove',function(e){
+  var rc=svgEl.getBoundingClientRect(),px=(e.clientX-rc.left)/rc.width,py=(e.clientY-rc.top)/rc.height;
+  if(!rm){bg.style.transform='translate('+((px-.5)*-8).toFixed(1)+'px,'+((py-.5)*-5).toFixed(1)+'px)';fg.style.transform='translate('+((px-.5)*10).toFixed(1)+'px,'+((py-.5)*6).toFixed(1)+'px)'}
+  var y=py*620,lv=Math.floor((GY-y)/FH);
+  if(lv>=0&&lv<14&&HS.i>=2){guide.style.opacity=1;guide.setAttribute('transform','translate(0,'+(GY-(lv+1)*FH+FH/2)+')');gt.textContent='L'+(lv<9?'0':'')+(lv+1)}else guide.style.opacity=0});
+ stage.addEventListener('pointerleave',function(){guide.style.opacity=0;bg.style.transform='';fg.style.transform=''});
+ host.addEventListener('pointerenter',function(){host.classList.add('hold')});
+ host.addEventListener('pointerleave',function(){host.classList.remove('hold')});
+ host.addEventListener('focusin',function(){host.classList.add('hold')});
+ host.addEventListener('focusout',function(){host.classList.remove('hold')});
+ if('IntersectionObserver' in window){new IntersectionObserver(function(es){host.classList.toggle('off',!es[0].isIntersecting)},{threshold:.15}).observe(host)}
+ seg.addEventListener('animationend',function(e){if(e.animationName!=='hsfill'||!HS.auto)return;hsGo((HS.i+1)%5)});
+ hsGo(rm?4:0);
+}
+function hsGo(i){
+ var host=$('#heroStory');if(!host)return;HS.i=i;host.dataset.stage=String(i+1);
+ $$('.sg',host).forEach(function(b,k){b.classList.toggle('done',k<i);b.classList.toggle('act',k===i);b.classList.toggle('run',k===i&&HS.auto);b.setAttribute('aria-current',k===i?'step':'false')});
+ $$('.hs-cap',host).forEach(function(c,k){c.classList.toggle('on',k===i)})}
+function hsCaps(st){
+ var host=$('#heroStory'),c=$('#hsCaps');if(!host||!c||!st||!st.length)return;
+ c.innerHTML=st.slice(0,5).map(function(i,n){return '<div class="hs-cap'+(n===HS.i?' on':'')+'"><b class="numeric">0'+(n+1)+'</b><div><strong>'+P(i.title_ar,i.title_en)+'</strong><p>'+P(i.body_ar,i.body_en)+'</p></div></div>'}).join('')}
+function phSrc(n){var im=$$('#listProjects .pe-art')[n];im=im&&im.querySelector('img.ph');return im?im.src:''}
+function fillPhotos(){useImg(document.querySelector('.about-art'),'about');$$('#listProjects .pe-art').forEach(function(e,n){if(!e.querySelector('img'))useImg(e,'project'+(n+1))})}
 function fillFacades(){$$('[data-facade]').forEach(function(e){if(!e.firstChild)e.innerHTML=facade(e.dataset.facade,+e.dataset.seed||1,!!e.dataset.slice,!!e.dataset.dim)});fillPhotos()}
 
 /* ---------- language ---------- */
@@ -786,12 +916,13 @@ function render(items){
  var num=function(n){return (n<9?'0':'')+(n+1)};
  if(sv.length)fill('#listServices',sv.map(function(i,n){return '<article class="s reveal" style="--d:'+(n*.08).toFixed(2)+'s">'+(n<3?'<img class="s-ph" src="/site-img/svc'+(n+1)+'.webp" alt="'+SALT[n][document.documentElement.lang==='en'?1:0]+'" loading="lazy" decoding="async" onerror="this.remove()">':'')+'<span class="big-n" aria-hidden="true">'+num(n)+'</span>'+svg(ICO[i.icon]||ICO.building,'ico')+(i.tag_ar||i.tag_en?'<div class="sub">'+P(i.tag_ar,i.tag_en)+'</div>':'')+'<h3>'+P(i.title_ar,i.title_en)+'</h3><p>'+P(i.body_ar,i.body_en)+'</p><a class="more" href="#contact" data-svc="'+(SVC[n]||'gen')+'">'+P('ناقش هذه الخدمة','Discuss this service')+ARROW+'</a></article>'}).join(''));
  if(wy.length)fill('#listWhy',wy.map(function(i,n){return '<div class="why-row reveal" style="--d:'+(n*.06).toFixed(2)+'s"><span class="big-n" aria-hidden="true">'+num(n)+'</span><h3>'+P(i.title_ar,i.title_en)+'</h3><p>'+P(i.body_ar,i.body_en)+'</p></div>'}).join(''));
+ if(st.length)hsCaps(st);
  if(st.length)fill('#listSteps',st.map(function(i,n){return '<div class="step reveal" style="--d:'+(n*.1).toFixed(2)+'s"><span class="big-n" aria-hidden="true">'+num(n)+'</span><i class="node"></i><h3>'+P(i.title_ar,i.title_en)+'</h3><p>'+P(i.body_ar,i.body_en)+'</p></div>'}).join(''));
  if(pj.length){PROJ=pj;fill('#listProjects',pj.map(function(i,n){var art=i.image_url?'<img src="'+esc(i.image_url)+'" alt="">':facade(n%2?'complex':'tower',3+n*6,true,true)+'<span class="cap">'+P('تصور معماري توضيحي','Architectural illustration')+'</span>';return '<article class="pe reveal"><div class="pe-art" data-proj="'+n+'" role="button" tabindex="0" aria-label="Open">'+art+'</div><div class="pe-body"><span class="big-n" aria-hidden="true">'+num(n)+'</span><div class="pe-meta">'+(i.tag_ar||i.tag_en?'<span class="tag">'+P(i.tag_ar,i.tag_en)+'</span>':'')+'<span class="loc">'+svg('<path d="M12 21s7-6.2 7-11.5A7 7 0 005 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>')+P(i.loc_ar,i.loc_en)+'</span></div><h3>'+P(i.title_ar,i.title_en)+'</h3><p class="d">'+P(i.body_ar,i.body_en)+'</p><button class="btn btn-line" type="button" data-proj="'+n+'">'+P('استكشف المشروع','Explore the project')+ARROW+'</button></div></article>'}).join(''))}
  if(fq.length)fill('#listFaq',fq.map(function(i,n){return '<div class="q" data-open="false"><button type="button" aria-expanded="false" aria-controls="a'+n+'"><span>'+P(i.title_ar,i.title_en)+'</span><span class="pm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></button><div class="a" id="a'+n+'"><div><p>'+P(i.body_ar,i.body_en)+'</p></div></div></div>'}).join(''));
 }
 function get(t,q){return fetch(U+"/rest/v1/"+t+"?"+q,H).then(function(r){return r.ok?r.json():[]}).catch(function(){return[]})}
-fillFacades();render(window.__SEED||[]);fillPhotos();wire(d);
+fillFacades();hsBuild();render(window.__SEED||[]);fillPhotos();wire(d);
 get('site_items','select=*&published=eq.true&order=sort.asc').then(function(rows){if(rows&&rows.length){render(rows);fillPhotos()}});
 get('site_content','select=key,ar,en&published=eq.true').then(function(rows){var any=false;rows.forEach(function(r){
  if(/^c_/.test(r.key)){var v=(r.ar||'').trim();if(!v||v.charAt(0)==='[')return;any=true;var row=$('[data-row="'+r.key+'"]');if(row)row.hidden=false;$$('[data-k="'+r.key+'"]').forEach(function(el){el.textContent=el.classList.contains('en')?(r.en||v):v});$$('[data-k-copy="'+r.key+'"]').forEach(function(el){el.textContent=v;el.hidden=false});return}
@@ -831,7 +962,7 @@ var ROUTE=[['دراسة الاحتياج','Needs study'],['إعداد العرض
 function openProject(n){
  var i=PROJ[n];if(!i)return;
  $('#projTitle').innerHTML=P(i.title_ar,i.title_en);
- var gal=[0,1,2].map(function(k){return '<div>'+(k===0&&i.image_url?'<img src="'+esc(i.image_url)+'" alt="">':facade(k%2?'complex':(n%2?'slab':'tower'),11+k*5+n,true,k===0))+'</div>'}).join('');
+ var ph=i.image_url||phSrc(n),gal=ph?'<div class="one"><img src="'+esc(ph)+'" alt="'+esc(T('تصور معماري توضيحي، وليس صورة فعلية للمشروع','Architectural illustration, not a photograph of the project'))+'" loading="lazy"></div>':[0,1,2].map(function(k){return '<div>'+facade(k%2?'complex':(n%2?'slab':'tower'),11+k*5+n,true,k===0)+'</div>'}).join('');
  $('#projBody').innerHTML=
   '<div><p style="color:var(--soft);max-width:68ch;font-size:17px">'+P(i.body_ar,i.body_en)+'</p></div>'+
   '<div><h4>'+P('المعلومات المعتمدة','Confirmed information')+'</h4><div class="kv" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div><small>'+P('التصنيف','Category')+'</small><b>'+P(i.tag_ar,i.tag_en)+'</b></div><div><small>'+P('الموقع','Location')+'</small><b>'+P(i.loc_ar,i.loc_en)+'</b></div></div></div>'+
@@ -881,7 +1012,7 @@ function showPd(id){$$('#pdTabs button').forEach(function(b){b.setAttribute('ari
 d.addEventListener('click',function(e){var b=e.target.closest('[data-pd]');if(b)showPd(b.dataset.pd)});
 buildPortal();
 
-/* ---------- contact form (demo) ---------- */
+/* ---------- contact form (saved to site_inquiries) ---------- */
 var ERR={req:['يرجى تعبئة هذا الحقل','Please fill in this field'],phone:['يبدو رقم الهاتف غير مكتمل','This phone number looks incomplete'],email:['تحقق من صيغة البريد الإلكتروني','Check the format of the email address'],short:['أضف بضع كلمات عن المشروع','Add a few words about the project'],service:['اختر الخدمة المطلوبة','Choose a service']};
 function check(f,v){
  if(f==='name')return v.trim().length<3?'req':'';
@@ -900,7 +1031,14 @@ cf.addEventListener('submit',function(e){
  $$('.fld',cf).forEach(function(fld){var el=$('input,select,textarea',fld),k=check(el.name,el.value);mark(fld,k);if(k){ok=false;if(!first)first=el}});
  var msg=$('#formMsg');
  if(!ok){msg.classList.remove('show');if(first)first.focus();return}
- msg.classList.add('show');msg.scrollIntoView({block:'nearest',behavior:rm?'auto':'smooth'});
+ var btn=$('button[type=submit]',cf),err=$('#formErr'),v=function(n){return (cf.elements[n].value||'').trim()};
+ err.classList.remove('show');
+ if(v('company')){msg.classList.add('show');return}
+ btn.disabled=true;
+ fetch(U+'/rest/v1/site_inquiries',{method:'POST',headers:{apikey:K,Authorization:'Bearer '+K,'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify({name:v('name'),phone:v('phone'),email:v('email')||null,service:v('service')||null,location:v('location')||null,details:v('details')})})
+ .then(function(r){if(!r.ok)throw 0;cf.reset();msg.classList.add('show');msg.scrollIntoView({block:'nearest',behavior:rm?'auto':'smooth'})})
+ .catch(function(){err.classList.add('show');err.scrollIntoView({block:'nearest',behavior:rm?'auto':'smooth'})})
+ .then(function(){btn.disabled=false});
 });
 applyLang();
 })();
