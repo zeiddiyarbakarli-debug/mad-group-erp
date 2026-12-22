@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Bash(bun install --frozen-lockfile)",
+      "Bash(bun run typecheck)",
+      "Bash(bun run test)",
+      "Bash(bun run lint)",
+      "Bash(bun run build)",
+      "Bash(bash scripts/dev/verify.sh *)",
+      "Bash(bash scripts/dev/db-test.sh)",
+      "Bash(bash .claude/skills/project-auditing/scripts/audit.sh)",
+      "Bash(python3 .claude/skills/architectural-drawing-analysis/scripts/inspect_pdf.py *)",
+      "Bash(python3 .claude/skills/boq-generation/scripts/validate_boq.py *)",
+      "Bash(python3 .claude/skills/cad-bim-integration/scripts/inspect_cad.py *)",
+      "Bash(python3 .claude/skills/product-comparison/scripts/compare_products.py *)",
+      "Bash(python3 .claude/skills/quality-assurance/scripts/check_handoff.py *)",
+      "Bash(python3 .claude/skills/quantity-calculation/scripts/quantities.py *)",
+      "Bash(python3 .claude/tests/test_tools.py)",
+      "Bash(git status *)",
+      "Bash(git diff *)",
+      "Bash(git log *)"
+    ],
+    "ask": [
+      "mcp__Supabase__apply_migration",
+      "mcp__Supabase__execute_sql",
+      "mcp__Supabase__deploy_edge_function",
+      "mcp__Supabase__create_edge_function_secret",
+      "mcp__Supabase__merge_branch",
+      "mcp__Supabase__reset_branch",
+      "mcp__Supabase__delete_branch",
+      "mcp__Supabase__pause_project",
+      "mcp__Supabase__restore_project"
+    ],
+    "deny": [
+      "Edit(/src/integrations/supabase/**)",
+      "Edit(/supabase/migrations/**)",
+      "Edit(/drizzle/**)",
+      "Read(.dev.vars)",
+      "Read(.env.local)",
+      "Read(.env.production)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/guard-bash.py",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

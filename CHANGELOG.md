@@ -1,0 +1,22 @@
+# Changelog
+
+Newest first. Add entries under Unreleased in the same commit as the change. Work before 2026-12-22 is in the git history and in `docs/engineering/finishing-studio.md`.
+
+## Unreleased
+
+### Added
+
+- Project documentation in `docs/`: architecture, database, agents, decisions, integrations, testing, status and roadmap.
+- Nine engineering agents and eleven skills in `.claude/`, with tested scripts for quantities, BOQ checks, product comparison, DXF/IFC and PDF inspection, and agent handoffs.
+- `scripts/dev/verify.sh` (routine checks) and `scripts/dev/db-test.sh` (access rules in a throwaway database).
+- Project settings and a hook that asks before pushes to `main`, force pushes, direct deploys and schema pushes.
+- Unit tests for Studio quantities and tier totals.
+
+### Changed
+
+- `CLAUDE.md` shortened; its detailed rules moved unchanged to `docs/engineering/`.
+- `work/` is ignored by git, for client files.
+
+### Fixed
+
+- `database/tests/10_rls_tests.sql`: a stray comma had disabled 120 access probes. They run again and none fails.

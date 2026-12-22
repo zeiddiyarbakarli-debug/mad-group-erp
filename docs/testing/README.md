@@ -1,0 +1,24 @@
+# Testing
+
+| Check              | Command                               | Covers                                                                                                                          |
+| ------------------ | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Everything routine | `bash scripts/dev/verify.sh`          | Types, unit tests, skill tools, lint on changed files                                                                           |
+| Unit tests         | `bun run test`                        | Business rules, quotation math, headers, routing, studio quantities and totals                                                  |
+| Access rules       | `bash scripts/dev/db-test.sh`         | Rebuilds the database in a throwaway Postgres and runs role-based probes                                                        |
+| Skill tools        | `python3 .claude/tests/test_tools.py` | Quantity, BOQ, comparison, handoff, shell guard, definitions. CAD and PDF tests need `scripts/dev/requirements-engineering.txt` |
+| Build              | `bun run build`                       | Production Worker bundle                                                                                                        |
+
+`db-test.sh` needs Postgres server binaries on the machine and never connects to a hosted database.
+
+## Baseline on 2026-12-22
+
+- Types and build pass. 34 unit tests pass (27 before this setup, 7 new for the Studio).
+- Access suite: 464 pass, 15 warnings, 25 informational. The warnings are calls with random ids answered "not found" instead of "not allowed"; the calls are still refused.
+- A stray comma had silently disabled 120 of these probes (management functions called by non-managers). It is fixed, and `db-test.sh` now fails on any SQL error so it cannot happen unnoticed again.
+- `bun run lint` fails on the whole repository: 3,220 problems, of which 3,181 are formatting and most of those are in generated files. That is why `verify.sh` lints only changed files.
+
+## Not covered
+
+- The `fs_*` tables have no access probes. They are only checked for having RLS enabled.
+- No browser tests. No screen has been checked as each role: that needs one test account per role.
+- `vite preview` returns an error with this build. Use `bun run dev` to look at screens.

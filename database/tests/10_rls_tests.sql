@@ -139,7 +139,7 @@ FROM (VALUES
  ('void_labor_log',$$public.void_labor_log(gen_random_uuid(),'valid reason text')$$),
  ('apply_stage_template',$$public.apply_stage_template(gen_random_uuid(),'{PRJ}',null)$$),
  ('send_change_order',$$public.send_change_order('{COA}')$$),
- ('cancel_change_order',$$public.cancel_change_order('{COA}','valid reason text')$$),
+ ('cancel_change_order',$$public.cancel_change_order('{COA}','valid reason text')$$)
 ) r(label,call) JOIN t.who w ON w.name IN ('client_A','contractor','craftsman','site_engineer','no_role');
 INSERT INTO t.cases VALUES
  ('rpc decide_change_order for another client''s order','client_B','x',$$public.decide_change_order('{COA}',true,'x',null)$$,'AUTHERR'),
