@@ -143,12 +143,7 @@ function DevelopmentPage() {
           </p>
         </article>
         <article className="card-surface p-5">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-muted-foreground">{t("completion")}</span>
-            <span className="numeric text-2xl font-semibold">
-              {formatNumber(project.completion_percentage, language)}%
-            </span>
-          </div>
+          <p className="text-xs font-medium text-muted-foreground">{t("completion")}</p>
           <div className="mt-4">
             <ProgressBar value={Number(project.completion_percentage)} />
           </div>

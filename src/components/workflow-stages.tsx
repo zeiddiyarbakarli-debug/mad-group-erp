@@ -188,7 +188,7 @@ export function WorkflowStages({
                         <Button
                           variant="ghost"
                           size="sm"
-                          className="text-destructive hover:text-destructive"
+                          className="text-muted-foreground hover:text-destructive"
                           onClick={() =>
                             setRemoving({
                               type: "stage",
@@ -288,7 +288,7 @@ export function WorkflowStages({
                                   <Button
                                     variant="ghost"
                                     size="icon"
-                                    className="size-8 text-destructive hover:text-destructive"
+                                    className="size-8 text-muted-foreground hover:text-destructive"
                                     onClick={() =>
                                       setRemoving({
                                         type: "task",

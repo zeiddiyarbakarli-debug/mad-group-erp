@@ -214,12 +214,7 @@ function FinishingPage() {
           </p>
         </div>
         <div className="w-full sm:max-w-md">
-          <div className="mb-2 flex items-center justify-between text-xs">
-            <span className="text-muted-foreground">{t("completion")}</span>
-            <span className="numeric font-semibold">
-              {formatNumber(unit.completion_percentage, language)}%
-            </span>
-          </div>
+          <p className="mb-2 text-xs text-muted-foreground">{t("completion")}</p>
           <ProgressBar value={Number(unit.completion_percentage)} />
         </div>
       </section>

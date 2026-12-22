@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Download, Printer, Undo2 } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Download, Printer, Undo2 } from "lucide-react";
 import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
@@ -152,7 +152,15 @@ function LedgerPage() {
           {
             key: "dir",
             header: t("direction"),
-            cell: (row) => t(row.direction === "in" ? "cashIn" : "cashOut"),
+            cell: (row) => {
+              const Icon = row.direction === "in" ? ArrowDownLeft : ArrowUpRight;
+              return (
+                <span className="inline-flex items-center gap-1.5 text-xs text-foreground/80">
+                  <Icon className="size-3.5 text-muted-foreground" aria-hidden />
+                  {t(row.direction === "in" ? "cashIn" : "cashOut")}
+                </span>
+              );
+            },
             hideOnMobile: true,
           },
           {
