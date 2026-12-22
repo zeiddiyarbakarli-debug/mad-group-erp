@@ -12,6 +12,7 @@ Newest first. Add entries under Unreleased in the same commit as the change. Wor
 - Project settings and a hook that asks before pushes to `main`, force pushes, direct deploys and schema pushes.
 - Unit tests for Studio quantities and tier totals.
 - Production SQL that was missing here: `platform_setup.sql`, `finishing_studio_seed.sql`, `finishing_studio_snapshot_arrays.sql`, plus a schema comparison (`scripts/dev/schema-fingerprint.sql`).
+- Cloudflare branch previews get their own settings block with the development database, and none of the live settings.
 - Separate development database (project `mad-group-erp-dev`): guard, setup script and invented data (`docs/engineering/development-database.md`).
 
 ### Changed

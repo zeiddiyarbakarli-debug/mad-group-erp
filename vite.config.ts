@@ -14,12 +14,16 @@ import {
   databaseProblem,
   isPreviewBuild,
   applyDevelopmentDatabase,
+  previewWorker,
 } from "./scripts/dev/database-guard";
 
 // Must run before the config is built, because process.env wins over every .env file.
-if (isPreviewBuild(process.env)) applyDevelopmentDatabase(process.env);
+const preview = isPreviewBuild(process.env);
+if (preview) applyDevelopmentDatabase(process.env);
 
 export default defineConfig({
+  // `wrangler preview` needs its own settings block. The live build is left untouched.
+  ...(preview && { nitro: previewWorker(process.env) }),
   vite: {
     plugins: [
       {

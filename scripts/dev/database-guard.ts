@@ -19,6 +19,20 @@ export function applyDevelopmentDatabase(env: Env, file = ".env.development"): v
   }
 }
 
+/**
+ * Settings of the Cloudflare preview Worker. Previews inherit nothing from the live Worker, and server code
+ * reads the database address when it runs. Only public values: this file and the build log are public.
+ */
+export function previewWorker(env: Env) {
+  const vars = Object.fromEntries(
+    ["PROJECT_ID", "URL", "PUBLISHABLE_KEY"].map((name) => [
+      `SUPABASE_${name}`,
+      env[`SUPABASE_${name}`] ?? "",
+    ]),
+  );
+  return { cloudflare: { deployConfig: true, wrangler: { previews: { vars } } } };
+}
+
 /** Why this run must stop, or null when its database is acceptable. Only a production build may use the live one. */
 export function databaseProblem(
   run: { command: "serve" | "build"; mode: string },

@@ -18,6 +18,12 @@
 
 The check is `scripts/dev/database-guard.ts`, called by `vite.config.ts` and tested in `src/test/database-guard.test.ts`. The `workers.dev` address of the live Worker counts as "any other address" for `site.html`.
 
+## Cloudflare previews
+
+A push to any branch other than `main` runs `npx wrangler preview` in Cloudflare. That command needs a `previews` block, which `vite.config.ts` adds only to those builds: the live Worker's settings do not change. The block holds the three public development values. Previews inherit no variables or secrets from the live Worker.
+
+Preview links are public by default. Creating users inside a preview does not work, because it has no secret key.
+
 ## Create it once
 
 1. Done. In Supabase, create a new project named `mad-group-erp-dev` in the same region. Never reuse the live project's password.

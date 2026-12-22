@@ -7,6 +7,7 @@ import {
   isPreviewBuild,
   PRODUCTION_REF,
   applyDevelopmentDatabase,
+  previewWorker,
 } from "../../scripts/dev/database-guard";
 
 const live = `https://${PRODUCTION_REF}.supabase.co`;
@@ -59,5 +60,16 @@ describe("database guard", () => {
     expect(databaseProblem(build, env)).toBeNull();
     applyDevelopmentDatabase(env, `${file}.missing`);
     expect(databaseProblem(build, env)).toContain(".env.development");
+  });
+
+  it("gives the preview Worker the development address and no secrets", () => {
+    const { vars } = previewWorker({ ...urls(dev), SUPABASE_SERVICE_ROLE_KEY: "secret" }).cloudflare
+      .wrangler.previews;
+    expect(vars["SUPABASE_URL"]).toBe(dev);
+    expect(Object.keys(vars)).toEqual([
+      "SUPABASE_PROJECT_ID",
+      "SUPABASE_URL",
+      "SUPABASE_PUBLISHABLE_KEY",
+    ]);
   });
 });
