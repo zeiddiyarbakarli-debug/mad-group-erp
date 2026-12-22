@@ -18,7 +18,7 @@ var BL={
  complex:[{x:14,y:400,w:372,h:30,c:14,f:'#1A1F23'},{x:22,y:254,w:176,h:146,c:7,f:'#232A2F'},{x:206,y:170,w:172,h:230,c:7,f:'#262D32'},{x:150,y:120,w:64,h:280,c:3,f:'#1D2327'}],
  slab:[{x:18,y:404,w:364,h:26,c:14,f:'#1A1F23'},{x:30,y:150,w:130,h:254,c:5,f:'#262D32'},{x:170,y:230,w:200,h:174,c:8,f:'#232A2F'}]
 };
-function facade(v,seed,slice){
+function facade(v,seed,slice,dim){
  var r=rng(seed),b=BL[v]||BL.tower,o='<svg class="facade" viewBox="0 0 400 460" preserveAspectRatio="xMidYMax '+(slice?'slice':'meet')+'" aria-hidden="true">',lit=0;
  o+='<path d="M0 430H400" stroke="rgba(255,255,255,.28)" stroke-width="1.5"/>';
  b.forEach(function(k){
@@ -32,9 +32,10 @@ function facade(v,seed,slice){
    else o+='<rect x="'+wx+'" y="'+wy+'" width="'+ww+'" height="'+wh+'" rx="1" fill="#fff" opacity="'+(.05+r()*.12).toFixed(3)+'"/>';
   }
  });
+ if(dim){var m=b[b.length-1],x0=m.x,x1=m.x+m.w;o+='<g class="dim"><path d="M'+x0+' 447H'+x1+'M'+x0+' 441v12M'+x1+' 441v12M'+(x0-3)+' 450l6-6M'+(x1-3)+' 450l6-6"/><path d="M394 '+m.y+'V430M388 '+m.y+'h12M388 430h12M391 '+(m.y+3)+'l6-6M391 433l6-6"/></g><path class="axisln" d="M'+(x0+m.w/2)+' 20V440"/>'}
  return o+'</svg>';
 }
-function fillFacades(){$$('[data-facade]').forEach(function(e){if(!e.firstChild)e.innerHTML=facade(e.dataset.facade,+e.dataset.seed||1,!!e.dataset.slice)})}
+function fillFacades(){$$('[data-facade]').forEach(function(e){if(!e.firstChild)e.innerHTML=facade(e.dataset.facade,+e.dataset.seed||1,!!e.dataset.slice,!!e.dataset.dim)})}
 
 /* ---------- language ---------- */
 function applyLang(){
@@ -54,7 +55,7 @@ var SVC=['dev','fin','pm'];
 function of(items,k){return items.filter(function(i){return i.kind===k}).sort(function(a,b){return a.sort-b.sort})}
 function wire(scope){
  $$('.reveal',scope).forEach(function(e){if(io)io.observe(e);else e.classList.add('in')});
- $$('.card',scope).forEach(function(c){c.addEventListener('pointermove',function(ev){var r=c.getBoundingClientRect();c.style.setProperty('--mx',(ev.clientX-r.left)+'px');c.style.setProperty('--my',(ev.clientY-r.top)+'px')})});
+ $$('.card,.s',scope).forEach(function(c){c.addEventListener('pointermove',function(ev){var r=c.getBoundingClientRect();c.style.setProperty('--mx',(ev.clientX-r.left)+'px');c.style.setProperty('--my',(ev.clientY-r.top)+'px')})});
 }
 var io=null;
 if('IntersectionObserver' in window&&!rm){io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}})},{threshold:.14,rootMargin:'0px 0px -4% 0px'})}
@@ -62,16 +63,20 @@ var PROJ=[];
 function fill(sel,html){var c=$(sel);if(c){c.innerHTML=html;wire(c)}}
 function render(items){
  var sv=of(items,'service'),wy=of(items,'why'),st=of(items,'step'),pj=of(items,'project'),fq=of(items,'faq');
- if(sv.length)fill('#listServices',sv.map(function(i,n){return '<article class="card reveal" style="--d:'+(n*.08).toFixed(2)+'s">'+svg(ICO[i.icon]||ICO.building,'ico')+'<h3>'+P(i.title_ar,i.title_en)+'</h3><p>'+P(i.body_ar,i.body_en)+'</p><a class="more" href="#contact" data-svc="'+(SVC[n]||'gen')+'">'+P('اكتشف المزيد','Learn more')+ARROW+'</a></article>'}).join(''));
- if(wy.length)fill('#listWhy',wy.map(function(i,n){return '<div class="why-item reveal" style="--d:'+(n*.06).toFixed(2)+'s"><span class="n">0'+(n+1)+'</span><h3>'+P(i.title_ar,i.title_en)+'</h3><p>'+P(i.body_ar,i.body_en)+'</p></div>'}).join(''));
- if(st.length)fill('#listSteps',st.map(function(i,n){return '<div class="step reveal" style="--d:'+(n*.1).toFixed(2)+'s"><b>'+(n<9?'0':'')+(n+1)+'</b><h3>'+P(i.title_ar,i.title_en)+'</h3><p>'+P(i.body_ar,i.body_en)+'</p></div>'}).join(''));
- if(pj.length){PROJ=pj;fill('#listProjects',pj.map(function(i,n){var art=i.image_url?'<img src="'+esc(i.image_url)+'" alt="" loading="lazy">':facade(n%2?'complex':'tower',3+n*6,true);return '<article class="proj reveal" style="--d:'+(n*.1).toFixed(2)+'s"><div class="art">'+art+'</div><div class="body">'+(i.tag_ar||i.tag_en?'<span class="tag">'+P(i.tag_ar,i.tag_en)+'</span>':'')+'<h3>'+P(i.title_ar,i.title_en)+'</h3><span class="loc">'+svg('<path d="M12 21s7-6.2 7-11.5A7 7 0 005 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>')+P(i.loc_ar,i.loc_en)+'</span><p class="d">'+P(i.body_ar,i.body_en)+'</p><button class="btn btn-line btn-sm" type="button" data-proj="'+n+'">'+P('استكشف المشروع','Explore the project')+ARROW+'</button></div></article>'}).join(''))}
+ var num=function(n){return (n<9?'0':'')+(n+1)};
+ if(sv.length)fill('#listServices',sv.map(function(i,n){return '<article class="s reveal" style="--d:'+(n*.08).toFixed(2)+'s"><span class="big-n" aria-hidden="true">'+num(n)+'</span>'+svg(ICO[i.icon]||ICO.building,'ico')+(i.tag_ar||i.tag_en?'<div class="sub">'+P(i.tag_ar,i.tag_en)+'</div>':'')+'<h3>'+P(i.title_ar,i.title_en)+'</h3><p>'+P(i.body_ar,i.body_en)+'</p><a class="more" href="#contact" data-svc="'+(SVC[n]||'gen')+'">'+P('ناقش هذه الخدمة','Discuss this service')+ARROW+'</a></article>'}).join(''));
+ if(wy.length)fill('#listWhy',wy.map(function(i,n){return '<div class="why-row reveal" style="--d:'+(n*.06).toFixed(2)+'s"><span class="big-n" aria-hidden="true">'+num(n)+'</span><h3>'+P(i.title_ar,i.title_en)+'</h3><p>'+P(i.body_ar,i.body_en)+'</p></div>'}).join(''));
+ if(st.length)fill('#listSteps',st.map(function(i,n){return '<div class="step reveal" style="--d:'+(n*.1).toFixed(2)+'s"><span class="big-n" aria-hidden="true">'+num(n)+'</span><i class="node"></i><h3>'+P(i.title_ar,i.title_en)+'</h3><p>'+P(i.body_ar,i.body_en)+'</p></div>'}).join(''));
+ if(pj.length){PROJ=pj;fill('#listProjects',pj.map(function(i,n){var art=i.image_url?'<img src="'+esc(i.image_url)+'" alt="">':facade(n%2?'complex':'tower',3+n*6,true,true)+'<span class="cap">'+P('تصور معماري توضيحي','Architectural illustration')+'</span>';return '<article class="pe reveal"><div class="pe-art" data-proj="'+n+'" role="button" tabindex="0" aria-label="Open">'+art+'</div><div class="pe-body"><span class="big-n" aria-hidden="true">'+num(n)+'</span><div class="pe-meta">'+(i.tag_ar||i.tag_en?'<span class="tag">'+P(i.tag_ar,i.tag_en)+'</span>':'')+'<span class="loc">'+svg('<path d="M12 21s7-6.2 7-11.5A7 7 0 005 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>')+P(i.loc_ar,i.loc_en)+'</span></div><h3>'+P(i.title_ar,i.title_en)+'</h3><p class="d">'+P(i.body_ar,i.body_en)+'</p><button class="btn btn-line" type="button" data-proj="'+n+'">'+P('استكشف المشروع','Explore the project')+ARROW+'</button></div></article>'}).join(''))}
  if(fq.length)fill('#listFaq',fq.map(function(i,n){return '<div class="q" data-open="false"><button type="button" aria-expanded="false" aria-controls="a'+n+'"><span>'+P(i.title_ar,i.title_en)+'</span><span class="pm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></button><div class="a" id="a'+n+'"><div><p>'+P(i.body_ar,i.body_en)+'</p></div></div></div>'}).join(''));
 }
 function get(t,q){return fetch(U+"/rest/v1/"+t+"?"+q,H).then(function(r){return r.ok?r.json():[]}).catch(function(){return[]})}
 fillFacades();render(window.__SEED||[]);wire(d);
 get('site_items','select=*&published=eq.true&order=sort.asc').then(function(rows){if(rows&&rows.length)render(rows)});
-get('site_content','select=key,ar,en&published=eq.true').then(function(rows){rows.forEach(function(r){$$('[data-k="'+r.key+'"]').forEach(function(el){var v=el.classList.contains('ar')?r.ar:r.en;if(el.dataset.both){v=r.ar;if(v)el.classList.remove('todo')}if(v!=null&&v!=='')el.textContent=v});$$('[data-k-copy="'+r.key+'"]').forEach(function(el){if(r.ar)el.textContent=r.ar})})});
+get('site_content','select=key,ar,en&published=eq.true').then(function(rows){var any=false;rows.forEach(function(r){
+ if(/^c_/.test(r.key)){var v=(r.ar||'').trim();if(!v||v.charAt(0)==='[')return;any=true;var row=$('[data-row="'+r.key+'"]');if(row)row.hidden=false;$$('[data-k="'+r.key+'"]').forEach(function(el){el.textContent=el.classList.contains('en')?(r.en||v):v});$$('[data-k-copy="'+r.key+'"]').forEach(function(el){el.textContent=v;el.hidden=false});return}
+ $$('[data-k="'+r.key+'"]').forEach(function(el){var v=el.classList.contains('ar')?r.ar:r.en;if(v!=null&&v!=='')el.textContent=v})});
+ var ci=$('#cinfo');if(ci)ci.hidden=!any})
 
 /* ---------- header, nav, scroll state ---------- */
 var bar=$('#bar'),links=$$('.nav a[data-s]'),secs=links.map(function(a){return d.getElementById(a.dataset.s)}),tk=false;
@@ -102,27 +107,25 @@ function dt(s){return '<span class="num" dir="ltr">'+s+'</span>'}
 function prog(p){return '<div class="prog"><i style="--w:'+p+'%"></i><b dir="ltr">'+p+'%</b></div>'}
 var DEMO_FLAG='<span class="demo-flag">'+P('بيانات توضيحية','Illustrative data')+'</span>';
 
+var ROUTE=[['دراسة الاحتياج','Needs study'],['إعداد العرض','Proposal'],['اعتماد الخطة','Plan approval'],['التنفيذ والمتابعة','Execution and follow-up'],['المراجعة والتسليم','Review and handover']];
 function openProject(n){
  var i=PROJ[n];if(!i)return;
- var pr=n%2?[100,100,60,25,0]:[100,70,40,10,0];
  $('#projTitle').innerHTML=P(i.title_ar,i.title_en);
- var rows=STAGES.map(function(s,k){return '<tr><td>'+P(s[0],s[1])+'</td><td>'+prog(pr[k])+'</td><td>'+stTag(stat(pr[k]))+'</td></tr>'}).join('');
- var gal=[0,1,2].map(function(k){return '<div>'+(k===0&&i.image_url?'<img src="'+esc(i.image_url)+'" alt="">':facade(k%2?'complex':(n%2?'slab':'tower'),11+k*5+n,true))+'</div>'}).join('');
+ var gal=[0,1,2].map(function(k){return '<div>'+(k===0&&i.image_url?'<img src="'+esc(i.image_url)+'" alt="">':facade(k%2?'complex':(n%2?'slab':'tower'),11+k*5+n,true,k===0))+'</div>'}).join('');
  $('#projBody').innerHTML=
-  '<div><p style="color:var(--soft);max-width:70ch">'+P(i.body_ar,i.body_en)+'</p><p style="margin-top:12px">'+DEMO_FLAG+' <span style="font-size:13.5px;color:var(--soft)">'+P('النسب والحالات والصور المعروضة هنا توضيحية وليست تحديثات فعلية للمشروع.','The percentages, statuses and images shown here are illustrative and are not actual project updates.')+'</span></p></div>'+
-  '<div><h4>'+P('المعلومات الأساسية','Key information')+'</h4><div class="kv"><div><small>'+P('اسم المشروع','Project')+'</small><b>'+P(i.title_ar,i.title_en)+'</b></div><div><small>'+P('التصنيف','Category')+'</small><b>'+P(i.tag_ar,i.tag_en)+'</b></div><div><small>'+P('الموقع','Location')+'</small><b>'+P(i.loc_ar,i.loc_en)+'</b></div></div></div>'+
-  '<div><h4>'+P('نطاق الأعمال','Scope of work')+'</h4><div class="chips"><span>'+P('العزل','Insulation')+'</span><span>'+P('التبليط','Tiling')+'</span><span>'+P('الأعمال الكهربائية','Electrical works')+'</span><span>'+P('الأعمال الميكانيكية','Mechanical works')+'</span><span>'+P('الواجهات','Facades')+'</span></div></div>'+
-  '<div><h4>'+P('مراحل العمل وتقدمها','Stages of work and progress')+' '+DEMO_FLAG+'</h4><div class="tw"><table class="tbl"><thead><tr><th>'+P('المرحلة','Stage')+'</th><th>'+P('التقدم','Progress')+'</th><th>'+P('الحالة','Status')+'</th></tr></thead><tbody>'+rows+'</tbody></table></div></div>'+
-  '<div><h4>'+P('معرض الصور','Gallery')+' '+DEMO_FLAG+'</h4><div class="gal">'+gal+'</div></div>'+
-  '<div><button class="btn btn-primary" type="button" data-goto-contact data-svc="gen">'+P('اطلب عرضاً لهذا المشروع','Request a proposal for this project')+'</button></div>';
+  '<div><p style="color:var(--soft);max-width:68ch;font-size:17px">'+P(i.body_ar,i.body_en)+'</p></div>'+
+  '<div><h4>'+P('المعلومات المعتمدة','Confirmed information')+'</h4><div class="kv" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div><small>'+P('التصنيف','Category')+'</small><b>'+P(i.tag_ar,i.tag_en)+'</b></div><div><small>'+P('الموقع','Location')+'</small><b>'+P(i.loc_ar,i.loc_en)+'</b></div></div></div>'+
+  '<div><h4>'+P('مسار العمل في مشاريعنا','How work runs on our projects')+'</h4><ol class="path">'+ROUTE.map(function(r,k){return '<li><b>0'+(k+1)+'</b>'+P(r[0],r[1])+'</li>'}).join('')+'</ol></div>'+
+  '<div><h4>'+P('معرض الصور','Gallery')+'</h4><div class="gal">'+gal+'</div><p style="margin-top:10px;font-size:13px;color:var(--soft)">'+P('التصورات المعروضة معمارية توضيحية، وليست صوراً فعلية للمشروع.','The images shown are architectural illustrations, not photographs of the actual project.')+'</p></div>'+
+  '<div><button class="btn btn-primary" type="button" data-goto-contact data-svc="gen">'+P('ناقش مشروعك معنا','Discuss your project with us')+'</button></div>';
  openDlg('projDlg');
 }
 
 /* ---------- client portal demo ---------- */
 var PD=[
  ['overview','نظرة عامة','Overview','<rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/>'],
- ['stages','مراحل التنفيذ','Stages','<path d="M4 6h16M4 12h10M4 18h6"/>'],
- ['finance','السجل المالي','Financial record','<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/>'],
+ ['stages','تتبّع التقدم','Progress tracking','<path d="M4 6h16M4 12h10M4 18h6"/>'],
+ ['finance','سجل الدفعات','Payment records','<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/>'],
  ['docs','المستندات','Documents','<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/>'],
  ['updates','تحديثات المشروع','Project updates','<path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/>'],
  ['snags','الملاحظات والطلبات','Notes and requests','<path d="M5 4h14v12H9l-4 4z"/>']
@@ -130,21 +133,21 @@ var PD=[
 var PSTAGE=[100,70,40,10,0],TOTAL=90000,PAY=[[ 'الدفعة الأولى','First payment',18000,'2026-03-05','ok'],['الدفعة الثانية','Second payment',18000,'2026-04-20','ok'],['الدفعة الثالثة','Third payment',18000,'2026-06-12','ok'],['الدفعة الرابعة','Fourth payment',22500,'2026-08-30','go'],['الدفعة الخامسة','Fifth payment',13500,'2026-11-15','wait']];
 var PAIDSUM=PAY.filter(function(p){return p[4]==='ok'}).reduce(function(a,p){return a+p[2]},0);
 function box(t1,t2,inner){return '<div class="box"><h5>'+P(t1,t2)+'</h5>'+inner+'</div>'}
-function panel(id,head,body){return '<div class="pd-panel" id="pd-'+id+'" role="tabpanel"><div class="pd-head"><h4>'+head+'</h4>'+DEMO_FLAG+'</div>'+body+'</div>'}
+function panel(id,head,body){return '<div class="pd-panel" id="pd-'+id+'" role="tabpanel"><div class="pd-head"><h4>'+head+'</h4></div>'+body+'</div>'}
 function buildPortal(){
  var tabs=PD.map(function(t,k){return '<button type="button" role="tab" aria-selected="'+(k===0)+'" data-pd="'+t[0]+'">'+svg(t[3])+P(t[1],t[2])+'</button>'}).join('');
- $('#pdTabs').innerHTML='<div class="who">'+P('مشروع تجريبي','Sample project')+'<small>'+P('عميل تجريبي','Sample client')+'</small></div>'+tabs;
+ $('#pdTabs').innerHTML='<div class="who"><img src="/brand/icon.svg" alt="" width="26" height="26" style="display:block;margin-bottom:10px">'+P('مشروع تجريبي','Sample project')+'<small>'+P('عميل تجريبي','Sample client')+'</small></div>'+tabs;
  var avg=Math.round(PSTAGE.reduce(function(a,b){return a+b},0)/PSTAGE.length);
  var p1=panel('overview',P('نظرة عامة على المشروع','Project overview'),
-  '<div class="stats"><div class="stat"><small>'+P('اسم المشروع','Project')+'</small><b style="font-family:inherit;font-size:17px">'+P('وحدة سكنية نموذجية','Sample residential unit')+'</b></div><div class="stat"><small>'+P('الحالة','Status')+'</small><b style="font-family:inherit;font-size:17px">'+stTag(['go','قيد التنفيذ','In progress'])+'</b></div><div class="stat"><small>'+P('نسبة الإنجاز','Progress')+'</small><b dir="ltr">'+avg+'%</b></div><div class="stat"><small>'+P('تاريخ البداية','Start date')+'</small><b dir="ltr" style="font-size:18px">2026-03-01</b></div></div>'+
+  '<div class="box ovr"><svg class="ringbig" viewBox="0 0 44 44"><circle cx="22" cy="22" r="18" fill="none" stroke="#DDE0E4" stroke-width="4.5"/><circle cx="22" cy="22" r="18" fill="none" stroke="#1F2428" stroke-width="4.5" stroke-linecap="round" stroke-dasharray="'+(avg*1.131).toFixed(1)+' 113.1" transform="rotate(-90 22 22)"/></svg><div><b class="pct" dir="ltr">'+avg+'%</b><small style="color:var(--soft);font-weight:600">'+P('نسبة الإنجاز (توضيحية)','Progress (illustrative)')+'</small></div></div><div class="stats"><div class="stat"><small>'+P('اسم المشروع','Project')+'</small><b style="font-family:inherit;font-size:17px">'+P('وحدة سكنية نموذجية','Sample residential unit')+'</b></div><div class="stat"><small>'+P('الحالة','Status')+'</small><b style="font-family:inherit;font-size:17px">'+stTag(['go','قيد التنفيذ','In progress'])+'</b></div><div class="stat"><small>'+P('نسبة الإنجاز','Progress')+'</small><b dir="ltr">'+avg+'%</b></div><div class="stat"><small>'+P('تاريخ البداية','Start date')+'</small><b dir="ltr" style="font-size:18px">2026-03-01</b></div></div>'+
   '<div class="two">'+box('نسبة الإنجاز العامة','Overall progress',prog(avg)+'<p style="margin-top:14px;color:var(--soft);font-size:14px">'+P('موعد التسليم الافتراضي: ','Illustrative delivery date: ')+'<span dir="ltr" class="num">2027-02-15</span></p>')+
   box('آخر تحديث','Latest update','<p style="font-weight:600">'+P('اكتمال أعمال العزل في الطابق الأول','Insulation works completed on the first floor')+'</p><p style="color:var(--soft);font-size:14px;margin-top:4px" dir="ltr">2026-09-14</p>')+'</div>');
- var p2=panel('stages',P('متابعة مراحل التنفيذ','Stage tracking'),'<div class="tw"><table class="tbl"><thead><tr><th>'+P('المرحلة','Stage')+'</th><th>'+P('التقدم','Progress')+'</th><th>'+P('الحالة','Status')+'</th></tr></thead><tbody>'+STAGES.map(function(s,k){return '<tr><td>'+P(s[0],s[1])+'</td><td>'+prog(PSTAGE[k])+'</td><td>'+stTag(stat(PSTAGE[k]))+'</td></tr>'}).join('')+'</tbody></table></div>');
- var p3=panel('finance',P('السجل المالي','Financial record'),
+ var p2=panel('stages',P('تتبّع التقدم','Progress tracking'),'<div class="tw"><table class="tbl"><thead><tr><th>'+P('المرحلة','Stage')+'</th><th>'+P('التقدم','Progress')+'</th><th>'+P('الحالة','Status')+'</th></tr></thead><tbody>'+STAGES.map(function(s,k){return '<tr><td>'+P(s[0],s[1])+'</td><td>'+prog(PSTAGE[k])+'</td><td>'+stTag(stat(PSTAGE[k]))+'</td></tr>'}).join('')+'</tbody></table></div>');
+ var p3=panel('finance',P('سجل الدفعات','Payment records'),
   '<div class="stats" style="grid-template-columns:repeat(3,minmax(0,1fr))"><div class="stat"><small>'+P('القيمة الإجمالية (افتراضية)','Total value (illustrative)')+'</small><b>'+money(TOTAL)+'</b></div><div class="stat"><small>'+P('الدفعات المسجلة','Recorded payments')+'</small><b>'+money(PAIDSUM)+'</b></div><div class="stat"><small>'+P('المتبقي','Remaining')+'</small><b>'+money(TOTAL-PAIDSUM)+'</b></div></div>'+
-  '<div class="tw"><table class="tbl"><thead><tr><th>'+P('الدفعة','Payment')+'</th><th>'+P('التاريخ','Date')+'</th><th>'+P('المبلغ','Amount')+'</th><th>'+P('الحالة','Status')+'</th></tr></thead><tbody>'+PAY.map(function(p){var s={ok:['ok','مسجلة','Recorded'],go:['go','مستحقة','Due'],wait:['wait','قادمة','Upcoming']}[p[4]];return '<tr><td>'+P(p[0],p[1])+'</td><td>'+dt(p[3])+'</td><td>'+money(p[2])+'</td><td>'+stTag(s)+'</td></tr>'}).join('')+'</tbody></table></div><p style="font-size:13px;color:var(--soft)">'+P('جميع المبالغ بالدولار الأمريكي وهي أرقام توضيحية، ولا تُجرى أي عمليات دفع فعلية من هذه الواجهة.','All amounts are in US dollars and are illustrative. No real payments are made from this interface.')+'</p>');
- var DOCS=[['العرض الفني والمالي','Technical and financial proposal'],['جدول الكميات','Bill of quantities'],['المستندات التعاقدية','Contract documents'],['تقارير المتابعة','Progress reports'],['مستندات التسليم','Handover documents']];
- var p4=panel('docs',P('المستندات','Documents'),'<ul class="docs">'+DOCS.map(function(x){return '<li>'+svg('<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/>')+P(x[0],x[1])+'<em>'+T('نموذج','SAMPLE')+'</em></li>'}).join('')+'</ul>');
+  '<div class="box"><h5>'+P('الدفعات حسب المرحلة','Payments by stage')+'</h5><div class="bars">'+PAY.map(function(p,k){return '<div><i class="'+(p[4]==='ok'?'':'dim')+'" style="height:'+Math.round(p[2]/22500*100)+'%"></i><span dir="ltr">0'+(k+1)+'</span></div>'}).join('')+'</div></div><div class="tw"><table class="tbl"><thead><tr><th>'+P('الدفعة','Payment')+'</th><th>'+P('التاريخ','Date')+'</th><th>'+P('المبلغ','Amount')+'</th><th>'+P('الحالة','Status')+'</th></tr></thead><tbody>'+PAY.map(function(p){var s={ok:['ok','مسجلة','Recorded'],go:['go','مستحقة','Due'],wait:['wait','قادمة','Upcoming']}[p[4]];return '<tr><td>'+P(p[0],p[1])+'</td><td>'+dt(p[3])+'</td><td>'+money(p[2])+'</td><td>'+stTag(s)+'</td></tr>'}).join('')+'</tbody></table></div><p style="font-size:13px;color:var(--soft)">'+P('جميع المبالغ بالدولار الأمريكي وهي أرقام توضيحية، ولا تُجرى أي عمليات دفع فعلية من هذه الواجهة.','All amounts are in US dollars and are illustrative. No real payments are made from this interface.')+'</p>');
+ var DOCS=[['العرض الفني والمالي','Technical and financial proposal','PDF'],['جدول الكميات','Bill of quantities','XLSX'],['المستندات التعاقدية','Contract documents','PDF'],['تقارير المتابعة','Progress reports','PDF'],['مستندات التسليم','Handover documents','PDF']];
+ var p4=panel('docs',P('المستندات','Documents'),'<ul class="docs">'+DOCS.map(function(x){return '<li>'+svg('<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/>')+P(x[0],x[1])+'<em class="ft">'+(x[2])+'</em></li>'}).join('')+'</ul>');
  var p5=panel('updates',P('تحديثات المشروع','Project updates'),
   '<div class="two">'+box('سجل التحديثات','Update log','<ul class="tl"><li><b>'+P('اكتمال أعمال العزل في الطابق الأول','Insulation completed on the first floor')+'</b><small dir="ltr">2026-09-14</small></li><li><b>'+P('بدء أعمال التبليط','Tiling works started')+'</b><small dir="ltr">2026-09-02</small></li><li><b>'+P('اعتماد مواد التشطيب','Finishing materials approved')+'</b><small dir="ltr">2026-08-20</small></li></ul>')+
   box('الأعمال','Works','<p style="font-weight:700;font-size:14px">'+P('تم إنجازها','Completed')+'</p><p style="color:var(--soft);font-size:14.5px;margin-bottom:10px">'+P('الهيكل، التمديدات الأساسية','Structure, primary services')+'</p><p style="font-weight:700;font-size:14px">'+P('جارٍ العمل عليها','In progress')+'</p><p style="color:var(--soft);font-size:14.5px">'+P('العزل، التبليط','Insulation, tiling')+'</p>')+'</div>'+
@@ -159,7 +162,7 @@ d.addEventListener('click',function(e){var b=e.target.closest('[data-pd]');if(b)
 buildPortal();
 
 /* ---------- contact form (demo) ---------- */
-var ERR={req:['هذا الحقل مطلوب','This field is required'],phone:['أدخل رقم هاتف صحيحاً','Enter a valid phone number'],email:['أدخل بريداً إلكترونياً صحيحاً','Enter a valid email address'],short:['اكتب تفاصيل أكثر قليلاً','Please write a little more detail'],service:['اختر نوع الخدمة','Select a service']};
+var ERR={req:['يرجى تعبئة هذا الحقل','Please fill in this field'],phone:['يبدو رقم الهاتف غير مكتمل','This phone number looks incomplete'],email:['تحقق من صيغة البريد الإلكتروني','Check the format of the email address'],short:['أضف بضع كلمات عن المشروع','Add a few words about the project'],service:['اختر الخدمة المطلوبة','Choose a service']};
 function check(f,v){
  if(f==='name')return v.trim().length<3?'req':'';
  if(f==='phone')return !/^\+?[\d\s\-()]{7,}$/.test(v.trim())?(v.trim()?'phone':'req'):'';

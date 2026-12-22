@@ -378,8 +378,8 @@ function ItemEditor({
         {text("ten", "titleEn", "title_en", "ltr")}
         {!isProject && text("bar", "bodyAr", "body_ar", "rtl", true)}
         {!isProject && text("ben", "bodyEn", "body_en", "ltr", true)}
-        {isProject && text("gar", "tagAr", "tag_ar", "rtl")}
-        {isProject && text("gen", "tagEn", "tag_en", "ltr")}
+        {(isProject || item.kind === "service") && text("gar", "tagAr", "tag_ar", "rtl")}
+        {(isProject || item.kind === "service") && text("gen", "tagEn", "tag_en", "ltr")}
         {isProject && text("lar", "locAr", "loc_ar", "rtl")}
         {isProject && text("len", "locEn", "loc_en", "ltr")}
       </div>

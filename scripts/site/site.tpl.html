@@ -27,7 +27,7 @@
    <a href="#contact" data-s="contact">{{nav.contact|تواصل معنا|Contact}}</a>
   </nav>
   <div class="bar-actions">
-   <a class="btn btn-primary btn-sm cta-bar" href="#contact">{{nav.cta|اطلب عرضاً لمشروعك|Request a proposal}}</a>
+   <a class="btn btn-primary btn-sm cta-bar" href="#contact">{{nav.cta|ناقش مشروعك|Discuss your project}}</a>
    <button class="lang" id="lang" type="button" aria-label="Language"><span class="ar">English</span><span class="en">عربي</span></button>
    <button class="burger" id="burger" type="button" aria-label="Menu" aria-expanded="false" aria-controls="nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
   </div>
@@ -37,109 +37,114 @@
 <main>
 <section class="hero" id="home">
  <div class="wrap">
-  <div>
+  <div class="hero-copy">
    <p class="eyebrow rise">{{hero.eyebrow|مدينة ماروتا · دمشق|Marota City · Damascus}}</p>
-   <h1 class="rise" style="--d:.08s">{{hero.title|نطوّر العقار، ونُتقن كل تفصيل في تنفيذه.|We develop property and perfect every detail of its execution.}}</h1>
-   <p class="lead rise" style="--d:.16s">{{hero.lead|نقدّم خدمات التطوير العقاري والتشطيبات وإدارة المشاريع السكنية والتجارية في مدينة ماروتا بدمشق. من تحديد نطاق العمل والتكلفة، إلى تنظيم مراحل التنفيذ ومتابعتها وصولاً إلى التسليم.|We provide real estate development, finishing and project management for residential and commercial projects in Marota City, Damascus. From defining the scope and cost, to organising and tracking the stages of execution, through to handover.}}</p>
+   <h1 class="rise" style="--d:.08s">{{hero.title|من أول بند… إلى آخر تفصيل.|From the first line item to the last detail.}}</h1>
+   <p class="lead rise" style="--d:.16s">{{hero.lead|نطوّر المشاريع العقارية، وننفّذ أعمال التشطيب، وندير مراحل العمل في مدينة ماروتا بدمشق. نبدأ بتحديد نطاق واضح وكميات وتكاليف مفهومة، ثم نتابع التنفيذ مرحلةً بمرحلة حتى التسليم.|We develop property projects, carry out finishing works and manage every stage of delivery in Marota City, Damascus. We begin with a defined scope, itemised quantities and costs you can read, then follow the work stage by stage through to handover.}}</p>
    <div class="cta rise" style="--d:.24s">
-    <a class="btn btn-primary" href="#contact">{{hero.cta1|اطلب عرضاً فنياً ومالياً|Request a technical and financial proposal}}</a>
-    <a class="btn btn-ghost" href="#projects">{{hero.cta2|اكتشف مشاريعنا|Explore our projects}}</a>
+    <a class="btn btn-primary" href="#contact">{{hero.cta1|ناقش مشروعك|Discuss your project}}</a>
+    <a class="btn btn-ghost" href="#projects">{{hero.cta2|استكشف مشاريعنا|See our projects}}</a>
    </div>
    <div class="strap rise" style="--d:.32s">
-    <span class="i">{{hero.s1|وضوح في نطاق العمل|A clear scope of work}}</span>
-    <span class="i">{{hero.s2|مراحل محددة|Defined stages}}</span>
-    <span class="i">{{hero.s3|متابعة منظمة|Organised follow-up}}</span>
+    <span class="i">{{hero.s1|نطاق عمل محدد|Defined scope}}</span>
+    <span class="i">{{hero.s2|تكاليف مفصّلة|Itemised costs}}</span>
+    <span class="i">{{hero.s3|مراحل موثّقة|Documented stages}}</span>
    </div>
   </div>
-  <div class="hero-art rise" style="--d:.2s" data-facade="tower" data-seed="7"></div>
+  <div class="hero-art rise" style="--d:.2s"><div data-facade="tower" data-seed="7" data-dim="1"></div><span class="tag-demo">{{hero.cap|تصور معماري توضيحي|Architectural illustration}}</span></div>
  </div>
+ <div class="axis-x" aria-hidden="true"><span>A</span><span>B</span><span>C</span><span>D</span><span>E</span><span>F</span></div>
 </section>
 
 <section class="about-sec" id="about">
  <div class="wrap about">
-  <div class="reveal">
-   <p class="eyebrow">{{about.eyebrow|من نحن|About us}}</p>
-   <h2 class="h2">{{about.title|رؤية واضحة في التطوير والتنفيذ|A clear vision in development and delivery}}</h2>
-   <p>{{about.p1|في MAD Group ننظر إلى المشروع العقاري باعتباره منظومة مترابطة تبدأ من فهم الاحتياجات وتحديد نطاق العمل، وتمتد إلى التخطيط والتنفيذ والمتابعة والتسليم.|At MAD Group we see a property project as one connected system that starts with understanding needs and defining the scope of work, and extends through planning, execution, follow-up and handover.}}</p>
-   <p>{{about.p2|نعمل على تنظيم تفاصيل المشروع ضمن خطوات واضحة، مع الاهتمام بالكميات والمواد والتكلفة ومراحل التنفيذ، بما يساعد على بناء تجربة أكثر وضوحاً وانضباطاً للعميل.|We organise the details of a project into clear steps, paying attention to quantities, materials, cost and stages of execution, which helps build a clearer and more disciplined experience for the client.}}</p>
+  <div class="about-art reveal" data-facade="complex" data-seed="21" data-slice="1" data-dim="1"></div>
+  <div class="reveal" style="--d:.1s">
+   <p class="eyebrow" data-n="01">{{about.eyebrow|من نحن|About}}</p>
+   <h2 class="h2">{{about.title|التفاصيل لا تُترك للصدفة.|Details are never left to chance.}}</h2>
+   <p>{{about.p1|في MAD Group، نربط بين احتياجات العميل ومتطلبات المشروع على أرض الواقع. نبدأ بتحديد الأعمال والكميات والمواد والتكلفة، ثم نرتبها ضمن مراحل متتابعة، لتكون صورة المشروع مفهومة منذ البداية، وتبقى تفاصيله قابلة للمتابعة حتى التسليم.|At MAD Group, we connect what a client needs with what a project demands on site. We begin by defining the works, quantities, materials and cost, then arrange them into consecutive stages, so the project is understood from day one and its details stay traceable through to handover.}}</p>
    <div class="principles">
     <div><b>01</b>{{about.pr1|الكميات|Quantities}}</div>
     <div><b>02</b>{{about.pr2|المواد|Materials}}</div>
     <div><b>03</b>{{about.pr3|التكلفة|Cost}}</div>
-    <div><b>04</b>{{about.pr4|مراحل التنفيذ|Stages of execution}}</div>
+    <div><b>04</b>{{about.pr4|المراحل|Stages}}</div>
    </div>
   </div>
-  <div class="about-art reveal" style="--d:.12s" data-facade="tower" data-seed="21" data-slice="1"></div>
  </div>
 </section>
 
 <section id="services" style="padding-top:0">
  <div class="wrap">
   <div class="head reveal">
-   <p class="eyebrow">{{services.eyebrow|خدماتنا|Services}}</p>
-   <h2 class="h2">{{services.title|خدمات متكاملة، ضمن منظومة عمل واحدة|Integrated services within one working system}}</h2>
-   <p class="lede">{{services.lead|نعمل في ثلاثة مجالات رئيسية، يجمع بينها التخطيط الواضح والتنظيم والمتابعة الدقيقة.|We work in three main areas, united by clear planning, organisation and careful follow-up.}}</p>
+   <p class="eyebrow" data-n="02">{{services.eyebrow|خدماتنا|Services}}</p>
+   <h2 class="h2">{{services.title|ثلاثة مجالات، ومسار عمل مترابط.|Three disciplines, one connected workflow.}}</h2>
   </div>
-  <div class="grid3" id="listServices"></div>
+  <div class="svc" id="listServices"></div>
  </div>
 </section>
 
 <section class="why" id="why">
- <div class="wrap">
+ <div class="wrap why-wrap">
   <div class="head reveal">
-   <p class="eyebrow">{{why.eyebrow|لماذا MAD Group؟|Why MAD Group?}}</p>
-   <h2 class="h2">{{why.title|ما الذي يجعل إدارة المشروع أكثر وضوحاً؟|What makes a project easier to manage?}}</h2>
+   <p class="eyebrow" data-n="03">{{why.eyebrow|منهجيتنا|Our method}}</p>
+   <h2 class="h2">{{why.title|ما يجب أن تعرفه قبل بدء التنفيذ.|What you should know before work begins.}}</h2>
   </div>
-  <div class="why-grid" id="listWhy"></div>
+  <div class="why-list" id="listWhy"></div>
  </div>
 </section>
 
 <section class="process on-dark" id="process">
  <div class="wrap">
   <div class="head reveal">
-   <p class="eyebrow">{{process.eyebrow|آلية العمل|How we work}}</p>
-   <h2 class="h2">{{process.title|من أول اتفاق إلى لحظة التسليم|From the first agreement to the moment of handover}}</h2>
-   <p class="lede">{{process.lead|نعتمد تسلسلاً واضحاً للعمل، بحيث تكون تفاصيل كل مرحلة معروفة قبل الانتقال إلى المرحلة التالية.|We follow a clear sequence of work, so the details of each stage are known before moving on to the next.}}</p>
+   <p class="eyebrow" data-n="04">{{process.eyebrow|آلية العمل|How we work}}</p>
+   <h2 class="h2">{{process.title|خمس محطات. مسار واحد.|Five stations. One route.}}</h2>
+   <p class="lede">{{process.lead|لكل مشروع تفاصيله، لكن وضوح خطوات العمل يجعل الانتقال بين مراحله أكثر انضباطاً.|Every project has its own details, but clear steps make the move from one stage to the next more disciplined.}}</p>
   </div>
   <div class="steps" id="listSteps"></div>
-  <div class="note reveal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg><p>{{process.note|أي تغيير يطرأ على نطاق العمل المعتمد تتم مراجعته وتوضيح أثره على التكلفة والمدة قبل تنفيذه.|Any change to the approved scope of work is reviewed, and its effect on cost and duration is explained before it is carried out.}}</p></div>
+  <div class="note reveal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg><p>{{process.note|لا يُنفّذ أي تعديل خارج نطاق العمل المعتمد قبل توضيح أثره على التكلفة والمدة والحصول على الموافقة.|No change outside the approved scope is carried out until its effect on cost and time has been explained and approved.}}</p></div>
  </div>
 </section>
 
 <section id="projects">
  <div class="wrap">
   <div class="head reveal">
-   <p class="eyebrow">{{projects.eyebrow|المشاريع|Projects}}</p>
-   <h2 class="h2">{{projects.title|مشاريعنا|Our projects}}</h2>
-   <p class="lede">{{projects.lead|نماذج من المشاريع ضمن مدينة ماروتا، دمشق.|Examples of projects in Marota City, Damascus.}}</p>
+   <p class="eyebrow" data-n="05">{{projects.eyebrow|المشاريع|Projects}}</p>
+   <h2 class="h2">{{projects.title|مشاريع ضمن مدينة ماروتا.|Projects in Marota City.}}</h2>
+   <p class="lede">{{projects.lead|نعرض هنا المعلومات المعتمدة فقط، وتُضاف الصور الفعلية والتفاصيل عند توفرها.|Only confirmed information is shown here. Project photography and further details are added as they become available.}}</p>
   </div>
   <div class="projects" id="listProjects"></div>
  </div>
 </section>
 
-<section class="portal" id="portal">
+<section class="portal on-dark" id="portal">
  <div class="wrap portal-grid">
   <div class="reveal">
-   <p class="eyebrow">{{portal.eyebrow|بوابة العملاء|Client portal}}</p>
-   <h2 class="h2">{{portal.title|مشروعك، بكل تفاصيله، في مكان واحد|Your project, in every detail, in one place}}</h2>
-   <p class="lede">{{portal.lead|واجهة مخصصة لمتابعة تفاصيل المشروع، والاطلاع على تقدم مراحل التنفيذ، وسجل الدفعات، والمستندات، والتحديثات المتعلقة بالأعمال.|A dedicated interface for following the details of a project, viewing the progress of its stages, the payment record, documents and updates about the work.}}</p>
+   <p class="eyebrow" data-n="06">{{portal.eyebrow|بوابة العملاء|Client portal}}</p>
+   <h2 class="h2">{{portal.title|كل ما يخص مشروعك، أمامك.|Everything about your project, in front of you.}}</h2>
+   <p class="lede">{{portal.lead|من تقدم الأعمال إلى الدفعات والمستندات والملاحظات، تجمع بوابة العملاء تفاصيل المشروع ضمن واجهة واحدة تمنح العميل رؤية منظمة لمسار العمل.|From progress on site to payments, documents and notes, the client portal brings a project's details into one interface and gives the client an organised view of the work.}}</p>
    <ul class="pl">
-    <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>{{portal.b1|نظرة عامة على المشروع|Project overview}}</li>
-    <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>{{portal.b2|متابعة مراحل التنفيذ|Stage tracking}}</li>
-    <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>{{portal.b3|السجل المالي|Financial record}}</li>
-    <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>{{portal.b4|المستندات|Documents}}</li>
-    <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>{{portal.b5|التحديثات والملاحظات والطلبات|Updates, notes and requests}}</li>
+    <li>{{portal.b1|نظرة عامة على المشروع|Project overview}}</li>
+    <li>{{portal.b2|تتبّع التقدم|Progress tracking}}</li>
+    <li>{{portal.b3|سجل الدفعات|Payment records}}</li>
+    <li>{{portal.b4|المستندات|Documents}}</li>
+    <li>{{portal.b5|تحديثات المشروع|Project updates}}</li>
+    <li>{{portal.b6|الملاحظات والطلبات|Notes and requests}}</li>
    </ul>
-   <button class="btn btn-primary" type="button" data-open="portalDlg">{{portal.cta|استكشف نموذج بوابة العميل|Explore the client portal demo}}</button>
-   <p style="margin-top:16px"><span class="demo-flag">{{portal.demo|واجهة تجريبية للعرض فقط، والبيانات توضيحية|Demo interface only, all data is illustrative}}</span></p>
+   <button class="btn btn-primary" type="button" data-open="portalDlg">{{portal.cta|استكشف نموذج البوابة|Explore the portal demo}}</button>
+   <p style="margin-top:16px"><span class="demo-flag">{{portal.demo|نسخة تجريبية للعرض فقط، والبيانات توضيحية|Demo for illustration only, all data is illustrative}}</span></p>
   </div>
-  <div class="mock reveal" style="--d:.12s" aria-hidden="true">
-   <div class="mock-top"><i></i><i></i><i></i></div>
-   <div class="mock-body">
-    <div class="mock-side"><i></i><i></i><i></i><i></i><i></i></div>
-    <div class="mock-main">
-     <div class="mock-stats"><div><small>{{|نسبة الإنجاز|Progress}}</small><b>44%</b></div><div><small>{{|الدفعات|Payments}}</small><b>3 / 5</b></div><div><small>{{|الملاحظات|Notes}}</small><b>4</b></div></div>
-     <div class="mock-bars"><div style="--w:100%"></div><div style="--w:72%"></div><div style="--w:38%"></div><div style="--w:12%"></div></div>
+  <div class="app reveal" style="--d:.12s" data-open="portalDlg" role="button" tabindex="0" aria-label="Open demo">
+   <div class="app-bar"><img src="/brand/icon.svg" alt="" width="22" height="22"><b>{{|بوابة MAD Group|MAD Group Portal}}</b><em>{{|نسخة تجريبية|Demo}}</em></div>
+   <div class="app-body">
+    <div class="app-nav"><i class="on"></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="app-main">
+     <div class="app-top">
+      <svg class="ring" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="18" fill="none" stroke="#DDE0E4" stroke-width="5"/><circle cx="22" cy="22" r="18" fill="none" stroke="#1F2428" stroke-width="5" stroke-dasharray="50 113" stroke-linecap="round" transform="rotate(-90 22 22)"/></svg>
+      <div><small>{{|نظرة عامة|Overview}}</small><strong>{{|مشروع تجريبي|Sample project}}</strong></div>
+      <span class="st go">{{|قيد التنفيذ|In progress}}</span>
+     </div>
+     <div class="app-bars"><div><span>{{|الهيكل|Structure}}</span><i style="--w:100%"></i></div><div><span>{{|التمديدات|Services}}</span><i style="--w:70%"></i></div><div><span>{{|العزل|Insulation}}</span><i style="--w:40%"></i></div><div><span>{{|التشطيبات|Finishes}}</span><i style="--w:10%"></i></div></div>
+     <div class="app-rows"><div><span>{{|الدفعة الأولى|Payment 1}}</span><b dir="ltr">$18,000</b></div><div><span>{{|الدفعة الثانية|Payment 2}}</span><b dir="ltr">$18,000</b></div></div>
     </div>
    </div>
   </div>
@@ -149,8 +154,8 @@
 <section id="faq">
  <div class="wrap">
   <div class="head reveal">
-   <p class="eyebrow">{{faq.eyebrow|الأسئلة الشائعة|FAQ}}</p>
-   <h2 class="h2">{{faq.title|أسئلة نجيب عنها عادة|Questions we usually answer}}</h2>
+   <p class="eyebrow" data-n="07">{{faq.eyebrow|الأسئلة الشائعة|FAQ}}</p>
+   <h2 class="h2">{{faq.title|قبل أن نبدأ، هذه بعض الإجابات.|Before we begin, a few answers.}}</h2>
   </div>
   <div class="faq-list reveal" id="listFaq"></div>
  </div>
@@ -159,25 +164,25 @@
 <section class="contact-sec" id="contact" style="padding-top:0">
  <div class="wrap contact-grid">
   <div class="reveal">
-   <p class="eyebrow">{{contact.eyebrow|تواصل معنا|Contact}}</p>
-   <h2 class="h2">{{contact.title|لنبدأ بمناقشة مشروعك|Let's start by discussing your project}}</h2>
-   <p class="lede">{{contact.lead|سواء كنت تخطط لمشروع عقاري أو تبحث عن تنفيذ أعمال تشطيب، يسعدنا التعرف على متطلباتك ومناقشة التفاصيل المناسبة.|Whether you are planning a property project or looking for finishing works, we would be glad to learn your requirements and discuss the right details.}}</p>
-   <dl class="cinfo">
-    <div><dt>{{contact.l_phone|الهاتف|Phone}}</dt><dd dir="ltr" class="todo" data-k="c_phone" data-both="1">[+963 ___ ___ ___]</dd></div>
-    <div><dt>{{contact.l_email|البريد الإلكتروني|Email}}</dt><dd dir="ltr" class="todo" data-k="c_email" data-both="1">[name@madgroup.tech]</dd></div>
-    <div><dt>{{contact.l_addr|العنوان|Address}}</dt><dd><span class="ar" data-k="c_addr">مدينة ماروتا، دمشق [يُضاف العنوان التفصيلي]</span><span class="en" data-k="c_addr">Marota City, Damascus [detailed address to be added]</span></dd></div>
+   <p class="eyebrow" data-n="08">{{contact.eyebrow|تواصل معنا|Contact}}</p>
+   <h2 class="h2">{{contact.title|مشروعك يبدأ بمحادثة.|Your project starts with a conversation.}}</h2>
+   <p class="lede">{{contact.lead|شاركنا فكرة المشروع ومتطلباته، وسنعمل على فهم التفاصيل وتحديد الخطوة المناسبة للبدء.|Share the idea behind the project and what it needs, and we will work through the details and agree the right first step.}}</p>
+   <dl class="cinfo" id="cinfo" hidden>
+    <div hidden data-row="c_phone"><dt>{{contact.l_phone|الهاتف|Phone}}</dt><dd dir="ltr" data-k="c_phone" data-both="1"></dd></div>
+    <div hidden data-row="c_email"><dt>{{contact.l_email|البريد الإلكتروني|Email}}</dt><dd dir="ltr" data-k="c_email" data-both="1"></dd></div>
+    <div hidden data-row="c_addr"><dt>{{contact.l_addr|العنوان|Address}}</dt><dd><span class="ar" data-k="c_addr"></span><span class="en" data-k="c_addr"></span></dd></div>
    </dl>
   </div>
   <form class="cf reveal" id="cf" novalidate style="--d:.1s">
    <div class="fld" data-f="name"><label for="f-name">{{|الاسم الكامل|Full name}}</label><input id="f-name" name="name" autocomplete="name"><span class="err" data-err></span></div>
    <div class="fld" data-f="phone"><label for="f-phone">{{|رقم الهاتف|Phone number}}</label><input id="f-phone" name="phone" type="tel" inputmode="tel" dir="ltr" autocomplete="tel"><span class="err" data-err></span></div>
-   <div class="fld" data-f="email"><label for="f-email">{{|البريد الإلكتروني|Email}} <i>{{|(اختياري)|(optional)}}</i></label><input id="f-email" name="email" type="email" dir="ltr" autocomplete="email"><span class="err" data-err></span></div>
-   <div class="fld" data-f="service"><label for="f-service">{{|نوع الخدمة المطلوبة|Service required}}</label>
-    <select id="f-service" name="service"><option value="" data-ar="اختر الخدمة" data-en="Select a service"></option><option value="dev" data-ar="التطوير العقاري" data-en="Real estate development"></option><option value="fin" data-ar="التشطيبات" data-en="Finishing"></option><option value="pm" data-ar="إدارة المشاريع" data-en="Project management"></option><option value="gen" data-ar="استفسار عام" data-en="General enquiry"></option></select><span class="err" data-err></span></div>
-   <div class="fld full" data-f="location"><label for="f-location">{{|موقع المشروع|Project location}} <i>{{|(اختياري)|(optional)}}</i></label><input id="f-location" name="location"><span class="err" data-err></span></div>
-   <div class="fld full" data-f="details"><label for="f-details">{{|تفاصيل الطلب|Request details}}</label><textarea id="f-details" name="details"></textarea><span class="err" data-err></span></div>
-   <div class="form-foot"><button class="btn btn-primary" type="submit">{{contact.send|إرسال طلب التواصل|Send enquiry}}</button><span class="demo-flag">{{contact.demo|نموذج تجريبي، لا تُرسل البيانات إلى أي خادم|Demo form, nothing is sent to any server}}</span></div>
-   <div class="form-msg" id="formMsg" role="status" aria-live="polite">{{|هذا نموذج تجريبي: لم تُرسل بياناتك فعلياً إلى أي خادم. للتواصل الفعلي استخدم بيانات الاتصال الرسمية بعد إضافتها.|This is a demo form: your details were not actually sent to any server. For real contact, use the official contact details once they are added.}}</div>
+   <div class="fld" data-f="email"><label for="f-email">{{|البريد الإلكتروني|Email}} <i>{{|اختياري|optional}}</i></label><input id="f-email" name="email" type="email" dir="ltr" autocomplete="email"><span class="err" data-err></span></div>
+   <div class="fld" data-f="service"><label for="f-service">{{|الخدمة المطلوبة|Service needed}}</label>
+    <select id="f-service" name="service"><option value="" data-ar="اختر الخدمة" data-en="Choose a service"></option><option value="dev" data-ar="التطوير العقاري" data-en="Real estate development"></option><option value="fin" data-ar="التشطيبات" data-en="Finishing"></option><option value="pm" data-ar="إدارة المشاريع" data-en="Project management"></option><option value="gen" data-ar="استفسار عام" data-en="General enquiry"></option></select><span class="err" data-err></span></div>
+   <div class="fld full" data-f="location"><label for="f-location">{{|موقع المشروع|Project location}} <i>{{|اختياري|optional}}</i></label><input id="f-location" name="location"><span class="err" data-err></span></div>
+   <div class="fld full" data-f="details"><label for="f-details">{{|عن المشروع|About the project}}</label><textarea id="f-details" name="details"></textarea><span class="err" data-err></span></div>
+   <div class="form-foot"><button class="btn btn-primary" type="submit">{{contact.send|ابدأ المحادثة|Start the conversation}}</button><span class="demo-flag">{{contact.demo|نموذج عرض: لا تُرسل البيانات|Showcase form: nothing is sent}}</span></div>
+   <div class="form-msg" id="formMsg" role="status" aria-live="polite">{{|شكراً لك. هذا نموذج عرض، لذلك لم تُرسل بياناتك إلى أي جهة.|Thank you. This is a showcase form, so your details have not been sent anywhere.}}</div>
   </form>
  </div>
 </section>
@@ -188,13 +193,13 @@
   <div class="f-grid">
    <div>
     <img src="/brand/logo-inverse.svg" alt="MAD Group" width="196" height="30">
-    <p>{{footer.blurb|التطوير العقاري والتشطيبات وإدارة المشاريع في مدينة ماروتا، دمشق.|Real estate development, finishing and project management in Marota City, Damascus.}}</p>
+    <p>{{footer.blurb|تطوير عقاري وتشطيبات وإدارة مشاريع في مدينة ماروتا، دمشق.|Property development, finishing and project management in Marota City, Damascus.}}</p>
    </div>
    <div><h4>{{|الأقسام|Sections}}</h4><ul><li><a href="#about">{{|من نحن|About}}</a></li><li><a href="#services">{{|خدماتنا|Services}}</a></li><li><a href="#process">{{|آلية العمل|How we work}}</a></li><li><a href="#faq">{{|الأسئلة الشائعة|FAQ}}</a></li></ul></div>
-   <div><h4>{{|استكشف|Explore}}</h4><ul><li><a href="#projects">{{|مشاريعنا|Projects}}</a></li><li><a href="#portal">{{|بوابة العملاء|Client portal}}</a></li><li><a href="#contact">{{|اطلب عرضاً لمشروعك|Request a proposal}}</a></li></ul></div>
-   <div><h4>{{|التواصل|Contact}}</h4><ul><li dir="ltr" style="text-align:start" data-k-copy="c_phone">[+963 ___ ___ ___]</li><li dir="ltr" style="text-align:start" data-k-copy="c_email">[name@madgroup.tech]</li><li><span class="ar">مدينة ماروتا، دمشق</span><span class="en">Marota City, Damascus</span></li></ul></div>
+   <div><h4>{{|استكشف|Explore}}</h4><ul><li><a href="#projects">{{|مشاريعنا|Projects}}</a></li><li><a href="#portal">{{|بوابة العملاء|Client portal}}</a></li><li><a href="#contact">{{|ناقش مشروعك|Discuss your project}}</a></li></ul></div>
+   <div><h4>{{|التواصل|Contact}}</h4><ul><li hidden dir="ltr" style="text-align:start" data-k-copy="c_phone"></li><li hidden dir="ltr" style="text-align:start" data-k-copy="c_email"></li><li><span class="ar">مدينة ماروتا، دمشق</span><span class="en">Marota City, Damascus</span></li></ul></div>
   </div>
-  <div class="f-bottom"><span>{{footer.tag|MAD Group · التطوير العقاري والتشطيبات وإدارة المشاريع|MAD Group · Real estate development, finishing and project management}}</span><span>{{footer.copy|© 2026 MAD Group. جميع الحقوق محفوظة.|© 2026 MAD Group. All rights reserved.}}</span></div>
+  <div class="f-bottom"><span>{{footer.tag|من أول بند… إلى آخر تفصيل.|From the first line item to the last detail.}}</span><span>{{footer.copy|© 2026 MAD Group. جميع الحقوق محفوظة.|© 2026 MAD Group. All rights reserved.}}</span></div>
  </div>
 </footer>
 
@@ -209,7 +214,8 @@
 <!-- client portal demo -->
 <dialog id="portalDlg" aria-labelledby="portalTitle">
  <div class="sheet" style="width:min(1120px,100vw - 28px)">
-  <div class="sheet-head"><h3 id="portalTitle">{{|نموذج بوابة العميل|Client portal demo}} <span class="demo-flag" style="margin-inline-start:8px">{{|بيانات تجريبية|Demo data}}</span></h3><button class="x" type="button" data-close aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="sheet-head"><h3 id="portalTitle">{{|بوابة العملاء|Client portal}} <span class="demo-flag" style="margin-inline-start:8px">{{|نسخة تجريبية|Demo}}</span></h3><button class="x" type="button" data-close aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="demo-banner">{{|نسخة تجريبية للعرض فقط: الأسماء والنسب والمبالغ والتواريخ توضيحية ولا تخص أي مشروع أو عميل فعلي.|Demo for illustration only: names, percentages, amounts and dates are illustrative and do not belong to any real project or client.}}</div>
   <div class="pd">
    <div class="pd-side" role="tablist" id="pdTabs"></div>
    <div class="pd-main" id="pdMain"></div>

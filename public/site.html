@@ -111,7 +111,7 @@ html[dir=rtl] .arrow{transform:scaleX(-1)}
 .note{margin-top:56px;border:1px solid rgba(255,255,255,.16);border-inline-start:3px solid var(--accent);border-radius:6px;padding:20px 24px;color:var(--dark-ink);max-width:70ch;display:flex;gap:14px;align-items:flex-start}
 .note svg{width:22px;height:22px;flex:none;margin-top:4px;color:var(--dark-soft)}
 /* projects */
-.projects{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+.projects{display:block}
 .proj{position:relative;background:var(--surface);border:1px solid var(--line);border-radius:8px;overflow:hidden;display:flex;flex-direction:column;transition:box-shadow .3s,transform .3s,border-color .3s}
 .proj:hover{box-shadow:0 18px 40px -22px rgba(15,17,19,.45);transform:translateY(-3px);border-color:#B9BEC4}
 .proj .art{aspect-ratio:16/9.5;background:var(--dark);overflow:hidden;position:relative}
@@ -316,6 +316,171 @@ html[dir=rtl] .prog i::after{transform-origin:right}
  .facade .lit{animation:none;opacity:.9}
  *{transition-duration:.01ms!important}
 }
+/* ===== v4: editorial architecture ===== */
+.big-n{font-family:var(--f-en);font-weight:800;font-size:clamp(56px,8vw,104px);line-height:1;letter-spacing:-.04em;color:transparent;-webkit-text-stroke:1.5px currentColor;display:block;font-feature-settings:"tnum"}
+.eyebrow[data-n]::before{content:attr(data-n);width:auto;height:auto;background:none;opacity:1;border:1px solid currentColor;border-radius:99px;padding:0 9px;font-family:var(--f-en);font-size:11px;font-weight:700;line-height:20px;letter-spacing:.04em}
+.h2{font-size:clamp(30px,4.4vw,54px);line-height:1.22;font-weight:800;max-width:17ch}
+html[lang=en] .h2{max-width:20ch}
+.hero{position:relative;isolation:isolate;padding-block:calc(var(--bar-h) + 40px) 92px;min-height:min(840px,100svh)}
+.hero::before{content:"";position:absolute;inset:0;z-index:-1;background-image:linear-gradient(rgba(255,255,255,.055) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.055) 1px,transparent 1px);background-size:80px 80px;-webkit-mask-image:linear-gradient(180deg,#000 40%,transparent);mask-image:linear-gradient(180deg,#000 40%,transparent)}
+.hero .wrap{grid-template-columns:minmax(0,1.25fr) minmax(0,.75fr);gap:32px}
+.hero h1{font-size:clamp(44px,7.4vw,104px);line-height:1.12;font-weight:900;max-width:9.5ch;letter-spacing:-.01em;margin-bottom:28px}
+html[lang=en] .hero h1{font-size:clamp(40px,6.2vw,88px);line-height:1.04;max-width:11ch;letter-spacing:-.035em}
+.hero p.lead{max-width:50ch;font-size:18.5px}
+.hero-art{max-height:640px;aspect-ratio:4/5.2}
+.axis-x{position:absolute;inset-inline:0;bottom:26px;width:min(1180px,100% - 48px);margin-inline:auto;display:flex;justify-content:space-between;border-top:1px solid rgba(255,255,255,.14);padding-top:0}
+.axis-x span{transform:translateY(-50%);width:24px;height:24px;border:1px solid rgba(255,255,255,.28);border-radius:50%;display:grid;place-items:center;font-family:var(--f-en);font-size:11px;font-weight:700;color:var(--dark-soft);background:var(--dark)}
+.facade .dim{stroke:rgba(255,255,255,.5);stroke-width:1;fill:none}
+.facade .axisln{stroke:rgba(255,255,255,.22);stroke-dasharray:6 5;fill:none}
+.tag-demo{inset-inline-start:auto;inset-inline-end:0;bottom:-4px}
+.about-art{aspect-ratio:1/1.1;border-radius:0;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.about{grid-template-columns:minmax(0,.9fr) minmax(0,1fr);gap:88px}
+.principles{grid-template-columns:repeat(2,1fr);column-gap:28px}
+.principles div{font-weight:700}
+.principles b{color:var(--soft)}
+#services{padding-top:24px}
+.svc{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px}
+.svc .s{position:relative;border-radius:8px;padding:34px 32px;overflow:hidden;display:flex;flex-direction:column;gap:8px;transition:transform .3s,box-shadow .3s,border-color .3s}
+.svc .s .big-n{position:absolute;inset-block-start:16px;inset-inline-end:24px;font-size:64px;opacity:.5}
+.svc .s .ico{margin-bottom:auto;width:38px;height:38px}
+.svc .s .sub{font-weight:700;font-size:15px;color:var(--soft);line-height:1.6}
+.svc .s h3{font-size:25px}
+.svc .s p{font-size:16px;color:var(--soft)}
+.svc .s:hover{transform:translateY(-3px)}
+.svc .s:nth-child(1){grid-row:span 2;background:var(--dark);color:var(--dark-ink);min-height:440px;justify-content:flex-end;gap:10px}
+.svc .s:nth-child(1)::before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.05) 1px,transparent 1px);background-size:40px 40px;-webkit-mask-image:linear-gradient(0deg,transparent 30%,#000);mask-image:linear-gradient(0deg,transparent 30%,#000);pointer-events:none}
+.svc .s:nth-child(1)>*{position:relative}
+.svc .s:nth-child(1) .big-n{position:absolute;color:#fff}
+.svc .s:nth-child(1) h3{color:#fff;font-size:36px}
+.svc .s:nth-child(1) .sub{color:#C9CED3}
+.svc .s:nth-child(1) p{color:var(--dark-soft);max-width:44ch}
+.svc .s:nth-child(1) .ico{color:#fff;margin-bottom:auto}
+.svc .s:nth-child(1) .more{color:#fff;border-color:#fff}
+.svc .s:nth-child(2){background:var(--surface);border:1px solid var(--line)}
+.svc .s:nth-child(3){background:transparent;border:1px dashed #A7AEB5}
+.svc .s:nth-child(n+4){background:var(--surface);border:1px solid var(--line)}
+.svc .s:nth-child(2):hover,.svc .s:nth-child(n+4):hover{border-color:#8C949B;box-shadow:0 16px 34px -22px rgba(15,17,19,.4)}
+.svc .s:nth-child(3):hover{border-style:solid;border-color:var(--ink)}
+.why{background:var(--surface);border-block:1px solid var(--line)}
+.why-wrap{display:grid;grid-template-columns:minmax(0,.7fr) minmax(0,1.3fr);gap:72px;align-items:start}
+.why-wrap .head{position:sticky;top:110px;margin-bottom:0}
+.why-list{border-top:2px solid var(--ink)}
+.why-row{display:grid;grid-template-columns:118px minmax(0,1fr);gap:4px 26px;padding:30px 0;border-bottom:1px solid var(--line);align-items:start}
+.why-row .big-n{grid-row:span 2;color:var(--ink);opacity:.85;font-size:78px;transition:color .35s,opacity .35s}
+.why-row:hover .big-n{opacity:1}
+.why-row h3{font-size:24px;padding-top:8px}
+.why-row p{color:var(--soft);font-size:16.5px;max-width:50ch}
+.process{padding-block:110px}
+.steps{grid-template-columns:repeat(5,minmax(0,1fr));gap:0}
+.steps::before{display:none}
+.step{position:relative;padding:0 14px;min-height:300px}
+.step .big-n{color:#fff;opacity:.22;font-size:84px;height:84px;margin-bottom:16px;transition:opacity .4s}
+.step:hover .big-n{opacity:.55}
+.step::before{content:"";position:absolute;inset-inline:0;top:107px;height:1px;background:rgba(255,255,255,.2)}
+.step:first-child::before{inset-inline-start:21px}
+.step:last-child::before{inset-inline-end:50%}
+.step .node{position:absolute;top:100px;inset-inline-start:14px;width:15px;height:15px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 0 rgba(232,106,40,.0);transition:box-shadow .6s .3s}
+.step.in .node{box-shadow:0 0 0 7px rgba(232,106,40,.2)}
+.step h3{margin:44px 0 8px;font-size:19px;line-height:1.45}
+.step p{font-size:15px;color:var(--dark-soft);line-height:1.85}
+.note{max-width:76ch;margin-top:52px}
+#projects{padding-top:110px}
+.pe{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);gap:48px;align-items:center;margin-bottom:104px}
+.pe:last-child{margin-bottom:0}
+.pe:nth-child(even){grid-template-columns:minmax(0,1fr) minmax(0,1.9fr)}
+.pe:nth-child(even) .pe-art{order:2}
+.pe-art{position:relative;background:var(--dark);border-radius:4px;overflow:hidden;aspect-ratio:16/10;cursor:pointer}
+.pe-art svg,.pe-art img{width:100%;height:100%;display:block;object-fit:cover;transition:transform .9s cubic-bezier(.2,.7,.2,1)}
+.pe:hover .pe-art svg,.pe:hover .pe-art img{transform:scale(1.04)}
+.pe-art .cap{position:absolute;inset-inline-start:14px;bottom:12px;font-size:11.5px;font-weight:700;color:#fff;background:rgba(15,17,19,.72);padding:3px 11px;border-radius:99px}
+.pe-body .big-n{color:var(--ink);opacity:.9;font-size:clamp(60px,7vw,92px);margin-bottom:6px}
+.pe-body h3{font-size:clamp(28px,3.2vw,44px);line-height:1.2;font-weight:800;margin:6px 0 18px}
+.pe-meta{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin-bottom:16px;font-size:14.5px;color:var(--soft);font-weight:600}
+.pe-meta .tag{margin:0;color:var(--ink);border-color:var(--ink)}
+.pe-meta .loc{display:flex;gap:6px;align-items:center}
+.pe-meta .loc svg{width:15px;height:15px}
+.pe-body p.d{color:var(--soft);font-size:17px;max-width:44ch;margin-bottom:26px}
+.portal{background:var(--dark-2);border-top:0;color:var(--dark-ink)}
+.portal h2{color:#fff}
+.portal .lede{color:var(--dark-soft)}
+.portal .eyebrow{color:var(--dark-soft)}
+.portal-grid{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:72px}
+.pl{grid-template-columns:1fr 1fr;gap:10px 24px}
+.pl li{color:#E6E9EC;font-weight:600;font-size:15.5px;position:relative;padding-inline-start:20px}
+.pl li::before{content:"";position:absolute;inset-inline-start:0;top:.7em;width:8px;height:1px;background:var(--accent);box-shadow:0 0 0 .5px var(--accent)}
+.app{background:var(--bg);border-radius:12px;overflow:hidden;box-shadow:0 40px 80px -40px rgba(0,0,0,.8),0 0 0 1px rgba(255,255,255,.08);color:var(--ink);cursor:pointer;transition:transform .5s cubic-bezier(.2,.7,.2,1)}
+.app:hover{transform:translateY(-4px) scale(1.01)}
+.app-bar{display:flex;align-items:center;gap:10px;background:#fff;border-bottom:1px solid var(--line);padding:11px 16px;font-size:13px}
+.app-bar b{font-weight:800}
+.app-bar em{margin-inline-start:auto;font-style:normal;font-size:11px;font-weight:700;background:var(--muted);border-radius:99px;padding:1px 10px;color:var(--soft)}
+.app-body{display:grid;grid-template-columns:54px 1fr;min-height:330px}
+.app-nav{background:var(--dark);display:flex;flex-direction:column;align-items:center;gap:12px;padding-top:18px}
+.app-nav i{width:22px;height:22px;border-radius:5px;background:rgba(255,255,255,.14)}
+.app-nav i.on{background:var(--accent)}
+.app-main{padding:18px;display:grid;gap:14px;align-content:start}
+.app-top{display:flex;align-items:center;gap:14px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:14px}
+.app-top small{display:block;font-size:11px;color:var(--soft);font-weight:600}
+.app-top strong{font-size:15px}
+.app-top .st{margin-inline-start:auto;font-size:12px}
+.ring{width:48px;height:48px;flex:none}
+.app-bars{background:#fff;border:1px solid var(--line);border-radius:8px;padding:14px;display:grid;gap:10px}
+.app-bars div{display:grid;grid-template-columns:78px 1fr;align-items:center;gap:12px;font-size:12px;font-weight:600}
+.app-bars i{height:7px;border-radius:4px;background:var(--muted);overflow:hidden;display:block}
+.app-bars i::after{content:"";display:block;height:100%;width:var(--w);background:var(--ink);border-radius:4px}
+.app-rows{background:#fff;border:1px solid var(--line);border-radius:8px;padding:4px 14px}
+.app-rows div{display:flex;justify-content:space-between;padding:9px 0;font-size:12.5px;font-weight:600;border-bottom:1px solid var(--line)}
+.app-rows div:last-child{border:0}
+.app-rows b{font-family:var(--f-en)}
+#faq{padding-top:110px}
+.faq-list{max-width:900px}
+.cinfo[hidden],.cinfo div[hidden],footer li[hidden]{display:none}
+.todo{background:none;padding:0}
+.demo-banner{background:#FFF7E8;border-bottom:1px solid #F0DDB8;color:#6B4A0B;font-size:13.5px;font-weight:600;padding:10px 24px;display:flex;gap:10px;align-items:center}
+.demo-banner::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--warn);flex:none}
+.ringbig{width:92px;height:92px;flex:none}
+.ovr{display:flex;gap:22px;align-items:center}
+.ovr b.pct{font-family:var(--f-en);font-size:30px;line-height:1.1}
+.ft{display:inline-block;font-family:var(--f-en);font-size:11px;font-weight:800;background:var(--muted);color:var(--soft);border-radius:4px;padding:1px 8px}
+.bars{display:flex;align-items:flex-end;gap:12px;height:130px;padding-top:8px}
+.bars div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px;font-size:11.5px;color:var(--soft);font-weight:600;height:100%}
+.bars i{display:block;width:100%;background:var(--ink);border-radius:3px 3px 0 0;min-height:4px}
+.bars i.dim{background:#C5CAD0}
+.path{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0}
+.path li{border-top:2px solid var(--ink);padding:12px 10px 0 0;font-weight:700;font-size:14.5px;line-height:1.5}
+.path li b{display:block;font-family:var(--f-en);font-size:12px;color:var(--soft);margin-bottom:4px}
+@media (max-width:980px){
+ .hero .wrap{grid-template-columns:minmax(0,1fr)}
+ .hero-art{aspect-ratio:4/3.6;max-height:400px;margin-bottom:0}
+ .hero h1{max-width:12ch}
+ .axis-x{display:none}
+ .about{grid-template-columns:minmax(0,1fr);gap:44px}
+ .svc{grid-template-columns:minmax(0,1fr)}
+ .svc .s:nth-child(1){grid-row:auto;min-height:340px}
+ .why-wrap{grid-template-columns:minmax(0,1fr);gap:36px}
+ .why-wrap .head{position:static}
+ .steps{grid-template-columns:minmax(0,1fr);gap:0}
+ .step{min-height:0;padding:0 0 30px;padding-inline-start:70px}
+ .step .big-n{position:absolute;inset-inline-start:0;top:0;font-size:38px;height:auto;margin:0;opacity:.35}
+ .step::before{inset:0 auto 0 auto;inset-inline-start:36px;top:0;bottom:0;width:1px;height:auto;background:rgba(255,255,255,.2)}
+ .step:first-child::before,.step:last-child::before{inset-inline-end:auto}
+ .step:first-child::before{top:14px}.step:last-child::before{bottom:auto;height:14px}
+ .step .node{inset-inline-start:29px;top:8px}
+ .step h3{margin:0 0 6px;padding-top:0}
+ .pe,.pe:nth-child(even){grid-template-columns:minmax(0,1fr);gap:24px;margin-bottom:70px}
+ .pe:nth-child(even) .pe-art{order:0}
+ .portal-grid{grid-template-columns:minmax(0,1fr);gap:44px}
+ .path{grid-template-columns:minmax(0,1fr);gap:0}
+ .path li{border-top:0;border-inline-start:2px solid var(--ink);padding:0 14px 16px}
+}
+@media (max-width:620px){
+ .pl{grid-template-columns:1fr}
+ .why-row{grid-template-columns:78px minmax(0,1fr);gap:4px 16px}
+ .why-row .big-n{font-size:54px}
+ .principles{grid-template-columns:1fr}
+ .app-body{grid-template-columns:44px 1fr}
+ .app-bars div{grid-template-columns:62px 1fr}
+ .hero h1{font-size:clamp(40px,12.5vw,60px)}
+}
 
 </style>
 </head>
@@ -334,7 +499,7 @@ html[dir=rtl] .prog i::after{transform-origin:right}
    <a href="#contact" data-s="contact"><span class="ar" data-k="nav.contact">تواصل معنا</span><span class="en" data-k="nav.contact">Contact</span></a>
   </nav>
   <div class="bar-actions">
-   <a class="btn btn-primary btn-sm cta-bar" href="#contact"><span class="ar" data-k="nav.cta">اطلب عرضاً لمشروعك</span><span class="en" data-k="nav.cta">Request a proposal</span></a>
+   <a class="btn btn-primary btn-sm cta-bar" href="#contact"><span class="ar" data-k="nav.cta">ناقش مشروعك</span><span class="en" data-k="nav.cta">Discuss your project</span></a>
    <button class="lang" id="lang" type="button" aria-label="Language"><span class="ar">English</span><span class="en">عربي</span></button>
    <button class="burger" id="burger" type="button" aria-label="Menu" aria-expanded="false" aria-controls="nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
   </div>
@@ -344,109 +509,114 @@ html[dir=rtl] .prog i::after{transform-origin:right}
 <main>
 <section class="hero" id="home">
  <div class="wrap">
-  <div>
+  <div class="hero-copy">
    <p class="eyebrow rise"><span class="ar" data-k="hero.eyebrow">مدينة ماروتا · دمشق</span><span class="en" data-k="hero.eyebrow">Marota City · Damascus</span></p>
-   <h1 class="rise" style="--d:.08s"><span class="ar" data-k="hero.title">نطوّر العقار، ونُتقن كل تفصيل في تنفيذه.</span><span class="en" data-k="hero.title">We develop property and perfect every detail of its execution.</span></h1>
-   <p class="lead rise" style="--d:.16s"><span class="ar" data-k="hero.lead">نقدّم خدمات التطوير العقاري والتشطيبات وإدارة المشاريع السكنية والتجارية في مدينة ماروتا بدمشق. من تحديد نطاق العمل والتكلفة، إلى تنظيم مراحل التنفيذ ومتابعتها وصولاً إلى التسليم.</span><span class="en" data-k="hero.lead">We provide real estate development, finishing and project management for residential and commercial projects in Marota City, Damascus. From defining the scope and cost, to organising and tracking the stages of execution, through to handover.</span></p>
+   <h1 class="rise" style="--d:.08s"><span class="ar" data-k="hero.title">من أول بند… إلى آخر تفصيل.</span><span class="en" data-k="hero.title">From the first line item to the last detail.</span></h1>
+   <p class="lead rise" style="--d:.16s"><span class="ar" data-k="hero.lead">نطوّر المشاريع العقارية، وننفّذ أعمال التشطيب، وندير مراحل العمل في مدينة ماروتا بدمشق. نبدأ بتحديد نطاق واضح وكميات وتكاليف مفهومة، ثم نتابع التنفيذ مرحلةً بمرحلة حتى التسليم.</span><span class="en" data-k="hero.lead">We develop property projects, carry out finishing works and manage every stage of delivery in Marota City, Damascus. We begin with a defined scope, itemised quantities and costs you can read, then follow the work stage by stage through to handover.</span></p>
    <div class="cta rise" style="--d:.24s">
-    <a class="btn btn-primary" href="#contact"><span class="ar" data-k="hero.cta1">اطلب عرضاً فنياً ومالياً</span><span class="en" data-k="hero.cta1">Request a technical and financial proposal</span></a>
-    <a class="btn btn-ghost" href="#projects"><span class="ar" data-k="hero.cta2">اكتشف مشاريعنا</span><span class="en" data-k="hero.cta2">Explore our projects</span></a>
+    <a class="btn btn-primary" href="#contact"><span class="ar" data-k="hero.cta1">ناقش مشروعك</span><span class="en" data-k="hero.cta1">Discuss your project</span></a>
+    <a class="btn btn-ghost" href="#projects"><span class="ar" data-k="hero.cta2">استكشف مشاريعنا</span><span class="en" data-k="hero.cta2">See our projects</span></a>
    </div>
    <div class="strap rise" style="--d:.32s">
-    <span class="i"><span class="ar" data-k="hero.s1">وضوح في نطاق العمل</span><span class="en" data-k="hero.s1">A clear scope of work</span></span>
-    <span class="i"><span class="ar" data-k="hero.s2">مراحل محددة</span><span class="en" data-k="hero.s2">Defined stages</span></span>
-    <span class="i"><span class="ar" data-k="hero.s3">متابعة منظمة</span><span class="en" data-k="hero.s3">Organised follow-up</span></span>
+    <span class="i"><span class="ar" data-k="hero.s1">نطاق عمل محدد</span><span class="en" data-k="hero.s1">Defined scope</span></span>
+    <span class="i"><span class="ar" data-k="hero.s2">تكاليف مفصّلة</span><span class="en" data-k="hero.s2">Itemised costs</span></span>
+    <span class="i"><span class="ar" data-k="hero.s3">مراحل موثّقة</span><span class="en" data-k="hero.s3">Documented stages</span></span>
    </div>
   </div>
-  <div class="hero-art rise" style="--d:.2s" data-facade="tower" data-seed="7"></div>
+  <div class="hero-art rise" style="--d:.2s"><div data-facade="tower" data-seed="7" data-dim="1"></div><span class="tag-demo"><span class="ar" data-k="hero.cap">تصور معماري توضيحي</span><span class="en" data-k="hero.cap">Architectural illustration</span></span></div>
  </div>
+ <div class="axis-x" aria-hidden="true"><span>A</span><span>B</span><span>C</span><span>D</span><span>E</span><span>F</span></div>
 </section>
 
 <section class="about-sec" id="about">
  <div class="wrap about">
-  <div class="reveal">
-   <p class="eyebrow"><span class="ar" data-k="about.eyebrow">من نحن</span><span class="en" data-k="about.eyebrow">About us</span></p>
-   <h2 class="h2"><span class="ar" data-k="about.title">رؤية واضحة في التطوير والتنفيذ</span><span class="en" data-k="about.title">A clear vision in development and delivery</span></h2>
-   <p><span class="ar" data-k="about.p1">في MAD Group ننظر إلى المشروع العقاري باعتباره منظومة مترابطة تبدأ من فهم الاحتياجات وتحديد نطاق العمل، وتمتد إلى التخطيط والتنفيذ والمتابعة والتسليم.</span><span class="en" data-k="about.p1">At MAD Group we see a property project as one connected system that starts with understanding needs and defining the scope of work, and extends through planning, execution, follow-up and handover.</span></p>
-   <p><span class="ar" data-k="about.p2">نعمل على تنظيم تفاصيل المشروع ضمن خطوات واضحة، مع الاهتمام بالكميات والمواد والتكلفة ومراحل التنفيذ، بما يساعد على بناء تجربة أكثر وضوحاً وانضباطاً للعميل.</span><span class="en" data-k="about.p2">We organise the details of a project into clear steps, paying attention to quantities, materials, cost and stages of execution, which helps build a clearer and more disciplined experience for the client.</span></p>
+  <div class="about-art reveal" data-facade="complex" data-seed="21" data-slice="1" data-dim="1"></div>
+  <div class="reveal" style="--d:.1s">
+   <p class="eyebrow" data-n="01"><span class="ar" data-k="about.eyebrow">من نحن</span><span class="en" data-k="about.eyebrow">About</span></p>
+   <h2 class="h2"><span class="ar" data-k="about.title">التفاصيل لا تُترك للصدفة.</span><span class="en" data-k="about.title">Details are never left to chance.</span></h2>
+   <p><span class="ar" data-k="about.p1">في MAD Group، نربط بين احتياجات العميل ومتطلبات المشروع على أرض الواقع. نبدأ بتحديد الأعمال والكميات والمواد والتكلفة، ثم نرتبها ضمن مراحل متتابعة، لتكون صورة المشروع مفهومة منذ البداية، وتبقى تفاصيله قابلة للمتابعة حتى التسليم.</span><span class="en" data-k="about.p1">At MAD Group, we connect what a client needs with what a project demands on site. We begin by defining the works, quantities, materials and cost, then arrange them into consecutive stages, so the project is understood from day one and its details stay traceable through to handover.</span></p>
    <div class="principles">
     <div><b>01</b><span class="ar" data-k="about.pr1">الكميات</span><span class="en" data-k="about.pr1">Quantities</span></div>
     <div><b>02</b><span class="ar" data-k="about.pr2">المواد</span><span class="en" data-k="about.pr2">Materials</span></div>
     <div><b>03</b><span class="ar" data-k="about.pr3">التكلفة</span><span class="en" data-k="about.pr3">Cost</span></div>
-    <div><b>04</b><span class="ar" data-k="about.pr4">مراحل التنفيذ</span><span class="en" data-k="about.pr4">Stages of execution</span></div>
+    <div><b>04</b><span class="ar" data-k="about.pr4">المراحل</span><span class="en" data-k="about.pr4">Stages</span></div>
    </div>
   </div>
-  <div class="about-art reveal" style="--d:.12s" data-facade="tower" data-seed="21" data-slice="1"></div>
  </div>
 </section>
 
 <section id="services" style="padding-top:0">
  <div class="wrap">
   <div class="head reveal">
-   <p class="eyebrow"><span class="ar" data-k="services.eyebrow">خدماتنا</span><span class="en" data-k="services.eyebrow">Services</span></p>
-   <h2 class="h2"><span class="ar" data-k="services.title">خدمات متكاملة، ضمن منظومة عمل واحدة</span><span class="en" data-k="services.title">Integrated services within one working system</span></h2>
-   <p class="lede"><span class="ar" data-k="services.lead">نعمل في ثلاثة مجالات رئيسية، يجمع بينها التخطيط الواضح والتنظيم والمتابعة الدقيقة.</span><span class="en" data-k="services.lead">We work in three main areas, united by clear planning, organisation and careful follow-up.</span></p>
+   <p class="eyebrow" data-n="02"><span class="ar" data-k="services.eyebrow">خدماتنا</span><span class="en" data-k="services.eyebrow">Services</span></p>
+   <h2 class="h2"><span class="ar" data-k="services.title">ثلاثة مجالات، ومسار عمل مترابط.</span><span class="en" data-k="services.title">Three disciplines, one connected workflow.</span></h2>
   </div>
-  <div class="grid3" id="listServices"></div>
+  <div class="svc" id="listServices"></div>
  </div>
 </section>
 
 <section class="why" id="why">
- <div class="wrap">
+ <div class="wrap why-wrap">
   <div class="head reveal">
-   <p class="eyebrow"><span class="ar" data-k="why.eyebrow">لماذا MAD Group؟</span><span class="en" data-k="why.eyebrow">Why MAD Group?</span></p>
-   <h2 class="h2"><span class="ar" data-k="why.title">ما الذي يجعل إدارة المشروع أكثر وضوحاً؟</span><span class="en" data-k="why.title">What makes a project easier to manage?</span></h2>
+   <p class="eyebrow" data-n="03"><span class="ar" data-k="why.eyebrow">منهجيتنا</span><span class="en" data-k="why.eyebrow">Our method</span></p>
+   <h2 class="h2"><span class="ar" data-k="why.title">ما يجب أن تعرفه قبل بدء التنفيذ.</span><span class="en" data-k="why.title">What you should know before work begins.</span></h2>
   </div>
-  <div class="why-grid" id="listWhy"></div>
+  <div class="why-list" id="listWhy"></div>
  </div>
 </section>
 
 <section class="process on-dark" id="process">
  <div class="wrap">
   <div class="head reveal">
-   <p class="eyebrow"><span class="ar" data-k="process.eyebrow">آلية العمل</span><span class="en" data-k="process.eyebrow">How we work</span></p>
-   <h2 class="h2"><span class="ar" data-k="process.title">من أول اتفاق إلى لحظة التسليم</span><span class="en" data-k="process.title">From the first agreement to the moment of handover</span></h2>
-   <p class="lede"><span class="ar" data-k="process.lead">نعتمد تسلسلاً واضحاً للعمل، بحيث تكون تفاصيل كل مرحلة معروفة قبل الانتقال إلى المرحلة التالية.</span><span class="en" data-k="process.lead">We follow a clear sequence of work, so the details of each stage are known before moving on to the next.</span></p>
+   <p class="eyebrow" data-n="04"><span class="ar" data-k="process.eyebrow">آلية العمل</span><span class="en" data-k="process.eyebrow">How we work</span></p>
+   <h2 class="h2"><span class="ar" data-k="process.title">خمس محطات. مسار واحد.</span><span class="en" data-k="process.title">Five stations. One route.</span></h2>
+   <p class="lede"><span class="ar" data-k="process.lead">لكل مشروع تفاصيله، لكن وضوح خطوات العمل يجعل الانتقال بين مراحله أكثر انضباطاً.</span><span class="en" data-k="process.lead">Every project has its own details, but clear steps make the move from one stage to the next more disciplined.</span></p>
   </div>
   <div class="steps" id="listSteps"></div>
-  <div class="note reveal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg><p><span class="ar" data-k="process.note">أي تغيير يطرأ على نطاق العمل المعتمد تتم مراجعته وتوضيح أثره على التكلفة والمدة قبل تنفيذه.</span><span class="en" data-k="process.note">Any change to the approved scope of work is reviewed, and its effect on cost and duration is explained before it is carried out.</span></p></div>
+  <div class="note reveal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg><p><span class="ar" data-k="process.note">لا يُنفّذ أي تعديل خارج نطاق العمل المعتمد قبل توضيح أثره على التكلفة والمدة والحصول على الموافقة.</span><span class="en" data-k="process.note">No change outside the approved scope is carried out until its effect on cost and time has been explained and approved.</span></p></div>
  </div>
 </section>
 
 <section id="projects">
  <div class="wrap">
   <div class="head reveal">
-   <p class="eyebrow"><span class="ar" data-k="projects.eyebrow">المشاريع</span><span class="en" data-k="projects.eyebrow">Projects</span></p>
-   <h2 class="h2"><span class="ar" data-k="projects.title">مشاريعنا</span><span class="en" data-k="projects.title">Our projects</span></h2>
-   <p class="lede"><span class="ar" data-k="projects.lead">نماذج من المشاريع ضمن مدينة ماروتا، دمشق.</span><span class="en" data-k="projects.lead">Examples of projects in Marota City, Damascus.</span></p>
+   <p class="eyebrow" data-n="05"><span class="ar" data-k="projects.eyebrow">المشاريع</span><span class="en" data-k="projects.eyebrow">Projects</span></p>
+   <h2 class="h2"><span class="ar" data-k="projects.title">مشاريع ضمن مدينة ماروتا.</span><span class="en" data-k="projects.title">Projects in Marota City.</span></h2>
+   <p class="lede"><span class="ar" data-k="projects.lead">نعرض هنا المعلومات المعتمدة فقط، وتُضاف الصور الفعلية والتفاصيل عند توفرها.</span><span class="en" data-k="projects.lead">Only confirmed information is shown here. Project photography and further details are added as they become available.</span></p>
   </div>
   <div class="projects" id="listProjects"></div>
  </div>
 </section>
 
-<section class="portal" id="portal">
+<section class="portal on-dark" id="portal">
  <div class="wrap portal-grid">
   <div class="reveal">
-   <p class="eyebrow"><span class="ar" data-k="portal.eyebrow">بوابة العملاء</span><span class="en" data-k="portal.eyebrow">Client portal</span></p>
-   <h2 class="h2"><span class="ar" data-k="portal.title">مشروعك، بكل تفاصيله، في مكان واحد</span><span class="en" data-k="portal.title">Your project, in every detail, in one place</span></h2>
-   <p class="lede"><span class="ar" data-k="portal.lead">واجهة مخصصة لمتابعة تفاصيل المشروع، والاطلاع على تقدم مراحل التنفيذ، وسجل الدفعات، والمستندات، والتحديثات المتعلقة بالأعمال.</span><span class="en" data-k="portal.lead">A dedicated interface for following the details of a project, viewing the progress of its stages, the payment record, documents and updates about the work.</span></p>
+   <p class="eyebrow" data-n="06"><span class="ar" data-k="portal.eyebrow">بوابة العملاء</span><span class="en" data-k="portal.eyebrow">Client portal</span></p>
+   <h2 class="h2"><span class="ar" data-k="portal.title">كل ما يخص مشروعك، أمامك.</span><span class="en" data-k="portal.title">Everything about your project, in front of you.</span></h2>
+   <p class="lede"><span class="ar" data-k="portal.lead">من تقدم الأعمال إلى الدفعات والمستندات والملاحظات، تجمع بوابة العملاء تفاصيل المشروع ضمن واجهة واحدة تمنح العميل رؤية منظمة لمسار العمل.</span><span class="en" data-k="portal.lead">From progress on site to payments, documents and notes, the client portal brings a project's details into one interface and gives the client an organised view of the work.</span></p>
    <ul class="pl">
-    <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg><span class="ar" data-k="portal.b1">نظرة عامة على المشروع</span><span class="en" data-k="portal.b1">Project overview</span></li>
-    <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg><span class="ar" data-k="portal.b2">متابعة مراحل التنفيذ</span><span class="en" data-k="portal.b2">Stage tracking</span></li>
-    <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg><span class="ar" data-k="portal.b3">السجل المالي</span><span class="en" data-k="portal.b3">Financial record</span></li>
-    <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg><span class="ar" data-k="portal.b4">المستندات</span><span class="en" data-k="portal.b4">Documents</span></li>
-    <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg><span class="ar" data-k="portal.b5">التحديثات والملاحظات والطلبات</span><span class="en" data-k="portal.b5">Updates, notes and requests</span></li>
+    <li><span class="ar" data-k="portal.b1">نظرة عامة على المشروع</span><span class="en" data-k="portal.b1">Project overview</span></li>
+    <li><span class="ar" data-k="portal.b2">تتبّع التقدم</span><span class="en" data-k="portal.b2">Progress tracking</span></li>
+    <li><span class="ar" data-k="portal.b3">سجل الدفعات</span><span class="en" data-k="portal.b3">Payment records</span></li>
+    <li><span class="ar" data-k="portal.b4">المستندات</span><span class="en" data-k="portal.b4">Documents</span></li>
+    <li><span class="ar" data-k="portal.b5">تحديثات المشروع</span><span class="en" data-k="portal.b5">Project updates</span></li>
+    <li><span class="ar" data-k="portal.b6">الملاحظات والطلبات</span><span class="en" data-k="portal.b6">Notes and requests</span></li>
    </ul>
-   <button class="btn btn-primary" type="button" data-open="portalDlg"><span class="ar" data-k="portal.cta">استكشف نموذج بوابة العميل</span><span class="en" data-k="portal.cta">Explore the client portal demo</span></button>
-   <p style="margin-top:16px"><span class="demo-flag"><span class="ar" data-k="portal.demo">واجهة تجريبية للعرض فقط، والبيانات توضيحية</span><span class="en" data-k="portal.demo">Demo interface only, all data is illustrative</span></span></p>
+   <button class="btn btn-primary" type="button" data-open="portalDlg"><span class="ar" data-k="portal.cta">استكشف نموذج البوابة</span><span class="en" data-k="portal.cta">Explore the portal demo</span></button>
+   <p style="margin-top:16px"><span class="demo-flag"><span class="ar" data-k="portal.demo">نسخة تجريبية للعرض فقط، والبيانات توضيحية</span><span class="en" data-k="portal.demo">Demo for illustration only, all data is illustrative</span></span></p>
   </div>
-  <div class="mock reveal" style="--d:.12s" aria-hidden="true">
-   <div class="mock-top"><i></i><i></i><i></i></div>
-   <div class="mock-body">
-    <div class="mock-side"><i></i><i></i><i></i><i></i><i></i></div>
-    <div class="mock-main">
-     <div class="mock-stats"><div><small><span class="ar">نسبة الإنجاز</span><span class="en">Progress</span></small><b>44%</b></div><div><small><span class="ar">الدفعات</span><span class="en">Payments</span></small><b>3 / 5</b></div><div><small><span class="ar">الملاحظات</span><span class="en">Notes</span></small><b>4</b></div></div>
-     <div class="mock-bars"><div style="--w:100%"></div><div style="--w:72%"></div><div style="--w:38%"></div><div style="--w:12%"></div></div>
+  <div class="app reveal" style="--d:.12s" data-open="portalDlg" role="button" tabindex="0" aria-label="Open demo">
+   <div class="app-bar"><img src="/brand/icon.svg" alt="" width="22" height="22"><b><span class="ar">بوابة MAD Group</span><span class="en">MAD Group Portal</span></b><em><span class="ar">نسخة تجريبية</span><span class="en">Demo</span></em></div>
+   <div class="app-body">
+    <div class="app-nav"><i class="on"></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="app-main">
+     <div class="app-top">
+      <svg class="ring" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="18" fill="none" stroke="#DDE0E4" stroke-width="5"/><circle cx="22" cy="22" r="18" fill="none" stroke="#1F2428" stroke-width="5" stroke-dasharray="50 113" stroke-linecap="round" transform="rotate(-90 22 22)"/></svg>
+      <div><small><span class="ar">نظرة عامة</span><span class="en">Overview</span></small><strong><span class="ar">مشروع تجريبي</span><span class="en">Sample project</span></strong></div>
+      <span class="st go"><span class="ar">قيد التنفيذ</span><span class="en">In progress</span></span>
+     </div>
+     <div class="app-bars"><div><span><span class="ar">الهيكل</span><span class="en">Structure</span></span><i style="--w:100%"></i></div><div><span><span class="ar">التمديدات</span><span class="en">Services</span></span><i style="--w:70%"></i></div><div><span><span class="ar">العزل</span><span class="en">Insulation</span></span><i style="--w:40%"></i></div><div><span><span class="ar">التشطيبات</span><span class="en">Finishes</span></span><i style="--w:10%"></i></div></div>
+     <div class="app-rows"><div><span><span class="ar">الدفعة الأولى</span><span class="en">Payment 1</span></span><b dir="ltr">$18,000</b></div><div><span><span class="ar">الدفعة الثانية</span><span class="en">Payment 2</span></span><b dir="ltr">$18,000</b></div></div>
     </div>
    </div>
   </div>
@@ -456,8 +626,8 @@ html[dir=rtl] .prog i::after{transform-origin:right}
 <section id="faq">
  <div class="wrap">
   <div class="head reveal">
-   <p class="eyebrow"><span class="ar" data-k="faq.eyebrow">الأسئلة الشائعة</span><span class="en" data-k="faq.eyebrow">FAQ</span></p>
-   <h2 class="h2"><span class="ar" data-k="faq.title">أسئلة نجيب عنها عادة</span><span class="en" data-k="faq.title">Questions we usually answer</span></h2>
+   <p class="eyebrow" data-n="07"><span class="ar" data-k="faq.eyebrow">الأسئلة الشائعة</span><span class="en" data-k="faq.eyebrow">FAQ</span></p>
+   <h2 class="h2"><span class="ar" data-k="faq.title">قبل أن نبدأ، هذه بعض الإجابات.</span><span class="en" data-k="faq.title">Before we begin, a few answers.</span></h2>
   </div>
   <div class="faq-list reveal" id="listFaq"></div>
  </div>
@@ -466,25 +636,25 @@ html[dir=rtl] .prog i::after{transform-origin:right}
 <section class="contact-sec" id="contact" style="padding-top:0">
  <div class="wrap contact-grid">
   <div class="reveal">
-   <p class="eyebrow"><span class="ar" data-k="contact.eyebrow">تواصل معنا</span><span class="en" data-k="contact.eyebrow">Contact</span></p>
-   <h2 class="h2"><span class="ar" data-k="contact.title">لنبدأ بمناقشة مشروعك</span><span class="en" data-k="contact.title">Let's start by discussing your project</span></h2>
-   <p class="lede"><span class="ar" data-k="contact.lead">سواء كنت تخطط لمشروع عقاري أو تبحث عن تنفيذ أعمال تشطيب، يسعدنا التعرف على متطلباتك ومناقشة التفاصيل المناسبة.</span><span class="en" data-k="contact.lead">Whether you are planning a property project or looking for finishing works, we would be glad to learn your requirements and discuss the right details.</span></p>
-   <dl class="cinfo">
-    <div><dt><span class="ar" data-k="contact.l_phone">الهاتف</span><span class="en" data-k="contact.l_phone">Phone</span></dt><dd dir="ltr" class="todo" data-k="c_phone" data-both="1">[+963 ___ ___ ___]</dd></div>
-    <div><dt><span class="ar" data-k="contact.l_email">البريد الإلكتروني</span><span class="en" data-k="contact.l_email">Email</span></dt><dd dir="ltr" class="todo" data-k="c_email" data-both="1">[name@madgroup.tech]</dd></div>
-    <div><dt><span class="ar" data-k="contact.l_addr">العنوان</span><span class="en" data-k="contact.l_addr">Address</span></dt><dd><span class="ar" data-k="c_addr">مدينة ماروتا، دمشق [يُضاف العنوان التفصيلي]</span><span class="en" data-k="c_addr">Marota City, Damascus [detailed address to be added]</span></dd></div>
+   <p class="eyebrow" data-n="08"><span class="ar" data-k="contact.eyebrow">تواصل معنا</span><span class="en" data-k="contact.eyebrow">Contact</span></p>
+   <h2 class="h2"><span class="ar" data-k="contact.title">مشروعك يبدأ بمحادثة.</span><span class="en" data-k="contact.title">Your project starts with a conversation.</span></h2>
+   <p class="lede"><span class="ar" data-k="contact.lead">شاركنا فكرة المشروع ومتطلباته، وسنعمل على فهم التفاصيل وتحديد الخطوة المناسبة للبدء.</span><span class="en" data-k="contact.lead">Share the idea behind the project and what it needs, and we will work through the details and agree the right first step.</span></p>
+   <dl class="cinfo" id="cinfo" hidden>
+    <div hidden data-row="c_phone"><dt><span class="ar" data-k="contact.l_phone">الهاتف</span><span class="en" data-k="contact.l_phone">Phone</span></dt><dd dir="ltr" data-k="c_phone" data-both="1"></dd></div>
+    <div hidden data-row="c_email"><dt><span class="ar" data-k="contact.l_email">البريد الإلكتروني</span><span class="en" data-k="contact.l_email">Email</span></dt><dd dir="ltr" data-k="c_email" data-both="1"></dd></div>
+    <div hidden data-row="c_addr"><dt><span class="ar" data-k="contact.l_addr">العنوان</span><span class="en" data-k="contact.l_addr">Address</span></dt><dd><span class="ar" data-k="c_addr"></span><span class="en" data-k="c_addr"></span></dd></div>
    </dl>
   </div>
   <form class="cf reveal" id="cf" novalidate style="--d:.1s">
    <div class="fld" data-f="name"><label for="f-name"><span class="ar">الاسم الكامل</span><span class="en">Full name</span></label><input id="f-name" name="name" autocomplete="name"><span class="err" data-err></span></div>
    <div class="fld" data-f="phone"><label for="f-phone"><span class="ar">رقم الهاتف</span><span class="en">Phone number</span></label><input id="f-phone" name="phone" type="tel" inputmode="tel" dir="ltr" autocomplete="tel"><span class="err" data-err></span></div>
-   <div class="fld" data-f="email"><label for="f-email"><span class="ar">البريد الإلكتروني</span><span class="en">Email</span> <i><span class="ar">(اختياري)</span><span class="en">(optional)</span></i></label><input id="f-email" name="email" type="email" dir="ltr" autocomplete="email"><span class="err" data-err></span></div>
-   <div class="fld" data-f="service"><label for="f-service"><span class="ar">نوع الخدمة المطلوبة</span><span class="en">Service required</span></label>
-    <select id="f-service" name="service"><option value="" data-ar="اختر الخدمة" data-en="Select a service"></option><option value="dev" data-ar="التطوير العقاري" data-en="Real estate development"></option><option value="fin" data-ar="التشطيبات" data-en="Finishing"></option><option value="pm" data-ar="إدارة المشاريع" data-en="Project management"></option><option value="gen" data-ar="استفسار عام" data-en="General enquiry"></option></select><span class="err" data-err></span></div>
-   <div class="fld full" data-f="location"><label for="f-location"><span class="ar">موقع المشروع</span><span class="en">Project location</span> <i><span class="ar">(اختياري)</span><span class="en">(optional)</span></i></label><input id="f-location" name="location"><span class="err" data-err></span></div>
-   <div class="fld full" data-f="details"><label for="f-details"><span class="ar">تفاصيل الطلب</span><span class="en">Request details</span></label><textarea id="f-details" name="details"></textarea><span class="err" data-err></span></div>
-   <div class="form-foot"><button class="btn btn-primary" type="submit"><span class="ar" data-k="contact.send">إرسال طلب التواصل</span><span class="en" data-k="contact.send">Send enquiry</span></button><span class="demo-flag"><span class="ar" data-k="contact.demo">نموذج تجريبي، لا تُرسل البيانات إلى أي خادم</span><span class="en" data-k="contact.demo">Demo form, nothing is sent to any server</span></span></div>
-   <div class="form-msg" id="formMsg" role="status" aria-live="polite"><span class="ar">هذا نموذج تجريبي: لم تُرسل بياناتك فعلياً إلى أي خادم. للتواصل الفعلي استخدم بيانات الاتصال الرسمية بعد إضافتها.</span><span class="en">This is a demo form: your details were not actually sent to any server. For real contact, use the official contact details once they are added.</span></div>
+   <div class="fld" data-f="email"><label for="f-email"><span class="ar">البريد الإلكتروني</span><span class="en">Email</span> <i><span class="ar">اختياري</span><span class="en">optional</span></i></label><input id="f-email" name="email" type="email" dir="ltr" autocomplete="email"><span class="err" data-err></span></div>
+   <div class="fld" data-f="service"><label for="f-service"><span class="ar">الخدمة المطلوبة</span><span class="en">Service needed</span></label>
+    <select id="f-service" name="service"><option value="" data-ar="اختر الخدمة" data-en="Choose a service"></option><option value="dev" data-ar="التطوير العقاري" data-en="Real estate development"></option><option value="fin" data-ar="التشطيبات" data-en="Finishing"></option><option value="pm" data-ar="إدارة المشاريع" data-en="Project management"></option><option value="gen" data-ar="استفسار عام" data-en="General enquiry"></option></select><span class="err" data-err></span></div>
+   <div class="fld full" data-f="location"><label for="f-location"><span class="ar">موقع المشروع</span><span class="en">Project location</span> <i><span class="ar">اختياري</span><span class="en">optional</span></i></label><input id="f-location" name="location"><span class="err" data-err></span></div>
+   <div class="fld full" data-f="details"><label for="f-details"><span class="ar">عن المشروع</span><span class="en">About the project</span></label><textarea id="f-details" name="details"></textarea><span class="err" data-err></span></div>
+   <div class="form-foot"><button class="btn btn-primary" type="submit"><span class="ar" data-k="contact.send">ابدأ المحادثة</span><span class="en" data-k="contact.send">Start the conversation</span></button><span class="demo-flag"><span class="ar" data-k="contact.demo">نموذج عرض: لا تُرسل البيانات</span><span class="en" data-k="contact.demo">Showcase form: nothing is sent</span></span></div>
+   <div class="form-msg" id="formMsg" role="status" aria-live="polite"><span class="ar">شكراً لك. هذا نموذج عرض، لذلك لم تُرسل بياناتك إلى أي جهة.</span><span class="en">Thank you. This is a showcase form, so your details have not been sent anywhere.</span></div>
   </form>
  </div>
 </section>
@@ -495,13 +665,13 @@ html[dir=rtl] .prog i::after{transform-origin:right}
   <div class="f-grid">
    <div>
     <img src="/brand/logo-inverse.svg" alt="MAD Group" width="196" height="30">
-    <p><span class="ar" data-k="footer.blurb">التطوير العقاري والتشطيبات وإدارة المشاريع في مدينة ماروتا، دمشق.</span><span class="en" data-k="footer.blurb">Real estate development, finishing and project management in Marota City, Damascus.</span></p>
+    <p><span class="ar" data-k="footer.blurb">تطوير عقاري وتشطيبات وإدارة مشاريع في مدينة ماروتا، دمشق.</span><span class="en" data-k="footer.blurb">Property development, finishing and project management in Marota City, Damascus.</span></p>
    </div>
    <div><h4><span class="ar">الأقسام</span><span class="en">Sections</span></h4><ul><li><a href="#about"><span class="ar">من نحن</span><span class="en">About</span></a></li><li><a href="#services"><span class="ar">خدماتنا</span><span class="en">Services</span></a></li><li><a href="#process"><span class="ar">آلية العمل</span><span class="en">How we work</span></a></li><li><a href="#faq"><span class="ar">الأسئلة الشائعة</span><span class="en">FAQ</span></a></li></ul></div>
-   <div><h4><span class="ar">استكشف</span><span class="en">Explore</span></h4><ul><li><a href="#projects"><span class="ar">مشاريعنا</span><span class="en">Projects</span></a></li><li><a href="#portal"><span class="ar">بوابة العملاء</span><span class="en">Client portal</span></a></li><li><a href="#contact"><span class="ar">اطلب عرضاً لمشروعك</span><span class="en">Request a proposal</span></a></li></ul></div>
-   <div><h4><span class="ar">التواصل</span><span class="en">Contact</span></h4><ul><li dir="ltr" style="text-align:start" data-k-copy="c_phone">[+963 ___ ___ ___]</li><li dir="ltr" style="text-align:start" data-k-copy="c_email">[name@madgroup.tech]</li><li><span class="ar">مدينة ماروتا، دمشق</span><span class="en">Marota City, Damascus</span></li></ul></div>
+   <div><h4><span class="ar">استكشف</span><span class="en">Explore</span></h4><ul><li><a href="#projects"><span class="ar">مشاريعنا</span><span class="en">Projects</span></a></li><li><a href="#portal"><span class="ar">بوابة العملاء</span><span class="en">Client portal</span></a></li><li><a href="#contact"><span class="ar">ناقش مشروعك</span><span class="en">Discuss your project</span></a></li></ul></div>
+   <div><h4><span class="ar">التواصل</span><span class="en">Contact</span></h4><ul><li hidden dir="ltr" style="text-align:start" data-k-copy="c_phone"></li><li hidden dir="ltr" style="text-align:start" data-k-copy="c_email"></li><li><span class="ar">مدينة ماروتا، دمشق</span><span class="en">Marota City, Damascus</span></li></ul></div>
   </div>
-  <div class="f-bottom"><span><span class="ar" data-k="footer.tag">MAD Group · التطوير العقاري والتشطيبات وإدارة المشاريع</span><span class="en" data-k="footer.tag">MAD Group · Real estate development, finishing and project management</span></span><span><span class="ar" data-k="footer.copy">© 2026 MAD Group. جميع الحقوق محفوظة.</span><span class="en" data-k="footer.copy">© 2026 MAD Group. All rights reserved.</span></span></div>
+  <div class="f-bottom"><span><span class="ar" data-k="footer.tag">من أول بند… إلى آخر تفصيل.</span><span class="en" data-k="footer.tag">From the first line item to the last detail.</span></span><span><span class="ar" data-k="footer.copy">© 2026 MAD Group. جميع الحقوق محفوظة.</span><span class="en" data-k="footer.copy">© 2026 MAD Group. All rights reserved.</span></span></div>
  </div>
 </footer>
 
@@ -516,7 +686,8 @@ html[dir=rtl] .prog i::after{transform-origin:right}
 <!-- client portal demo -->
 <dialog id="portalDlg" aria-labelledby="portalTitle">
  <div class="sheet" style="width:min(1120px,100vw - 28px)">
-  <div class="sheet-head"><h3 id="portalTitle"><span class="ar">نموذج بوابة العميل</span><span class="en">Client portal demo</span> <span class="demo-flag" style="margin-inline-start:8px"><span class="ar">بيانات تجريبية</span><span class="en">Demo data</span></span></h3><button class="x" type="button" data-close aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="sheet-head"><h3 id="portalTitle"><span class="ar">بوابة العملاء</span><span class="en">Client portal</span> <span class="demo-flag" style="margin-inline-start:8px"><span class="ar">نسخة تجريبية</span><span class="en">Demo</span></span></h3><button class="x" type="button" data-close aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="demo-banner"><span class="ar">نسخة تجريبية للعرض فقط: الأسماء والنسب والمبالغ والتواريخ توضيحية ولا تخص أي مشروع أو عميل فعلي.</span><span class="en">Demo for illustration only: names, percentages, amounts and dates are illustrative and do not belong to any real project or client.</span></div>
   <div class="pd">
    <div class="pd-side" role="tablist" id="pdTabs"></div>
    <div class="pd-main" id="pdMain"></div>
@@ -524,7 +695,7 @@ html[dir=rtl] .prog i::after{transform-origin:right}
  </div>
 </dialog>
 
-<script>window.__SEED=[{"kind": "service", "sort": 1, "icon": "building", "title_ar": "التطوير العقاري", "title_en": "Real estate development", "body_ar": "تطوير المشاريع والوحدات السكنية والتجارية، وتنظيم متطلبات المشروع ومساحاته ومراحله، مع الاهتمام بالتفاصيل التي تحقق الاستخدام الأمثل للمساحات.", "body_en": "Development of residential and commercial projects and units, organising the requirements, spaces and stages of the project, with attention to the details that make the best use of space.", "tag_ar": "", "tag_en": "", "loc_ar": "", "loc_en": "", "image_url": null, "published": true}, {"kind": "service", "sort": 2, "icon": "tools", "title_ar": "التشطيبات والأعمال الفنية", "title_en": "Finishing and technical works", "body_ar": "تنفيذ أعمال التشطيب الداخلي والخارجي وفق نطاق العمل المتفق عليه، بما يشمل العزل والتبليط والأعمال الكهربائية والميكانيكية والواجهات، مع تنسيق الأعمال والمواد ضمن مراحل التنفيذ.", "body_en": "Interior and exterior finishing carried out according to the agreed scope of work, including insulation, tiling, electrical and mechanical works and facades, with works and materials coordinated within the stages of execution.", "tag_ar": "", "tag_en": "", "loc_ar": "", "loc_en": "", "image_url": null, "published": true}, {"kind": "service", "sort": 3, "icon": "clipboard", "title_ar": "إدارة المشاريع", "title_en": "Project management", "body_ar": "تنظيم مراحل المشروع والمهام والجدول الزمني، ومتابعة تقدم الأعمال، وتوثيق الملاحظات والتعديلات، بما يتيح رؤية واضحة لمسار المشروع من البداية حتى التسليم.", "body_en": "Organising the stages, tasks and schedule of a project, following the progress of the works and documenting notes and changes, giving a clear view of the project's course from start to handover.", "tag_ar": "", "tag_en": "", "loc_ar": "", "loc_en": "", "image_url": null, "published": true}, {"kind": "why", "sort": 1, "icon": "building", "title_ar": "وضوح نطاق العمل", "title_en": "A clear scope of work", "body_ar": "تحديد الأعمال والكميات والتفاصيل المطلوبة قبل البدء، لتكون جميع الأطراف على تصور واضح لما سيتم تنفيذه.", "body_en": "The works, quantities and required details are defined before starting, so all parties have a clear picture of what will be carried out.", "tag_ar": "", "tag_en": "", "loc_ar": "", "loc_en": "", "image_url": null, "published": true}, {"kind": "why", "sort": 2, "icon": "building", "title_ar": "شفافية التكاليف", "title_en": "Cost transparency", "body_ar": "عرض البنود والكميات والمواد والتكاليف بصورة منظمة تساعد العميل على فهم الخيارات المتاحة.", "body_en": "Items, quantities, materials and costs are presented in an organised way that helps the client understand the available options.", "tag_ar": "", "tag_en": "", "loc_ar": "", "loc_en": "", "image_url": null, "published": true}, {"kind": "why", "sort": 3, "icon": "building", "title_ar": "متابعة مراحل التنفيذ", "title_en": "Following the stages of execution", "body_ar": "تنظيم العمل على مراحل، مع إتاحة متابعة التقدم والمستجدات والملاحظات المتعلقة بالمشروع.", "body_en": "Work is organised in stages, with progress, developments and project notes available to follow.", "tag_ar": "", "tag_en": "", "loc_ar": "", "loc_en": "", "image_url": null, "published": true}, {"kind": "why", "sort": 4, "icon": "building", "title_ar": "توثيق التفاصيل", "title_en": "Documented details", "body_ar": "تسجيل الملاحظات والتغييرات والتحديثات المهمة، حتى تبقى تفاصيل المشروع واضحة ومرجعية.", "body_en": "Notes, changes and important updates are recorded, so the details of the project stay clear and can be referred back to.", "tag_ar": "", "tag_en": "", "loc_ar": "", "loc_en": "", "image_url": null, "published": true}, {"kind": "step", "sort": 1, "icon": "building", "title_ar": "دراسة الاحتياج والمعاينة", "title_en": "Needs study and site visit", "body_ar": "فهم متطلبات العميل، ودراسة طبيعة المشروع والمساحات والأعمال المطلوبة، وتحديد نطاق العمل الأولي.", "body_en": "Understanding the client's requirements, studying the nature of the project, its spaces and the required works, and defining the initial scope of work.", "tag_ar": "", "tag_en": "", "loc_ar": "", "loc_en": "", "image_url": null, "published": true}, {"kind": "step", "sort": 2, "icon": "building", "title_ar": "العرض الفني والمالي", "title_en": "Technical and financial proposal", "body_ar": "إعداد عرض واضح يتضمن جدول الكميات، وتفاصيل الأعمال، والمواد المقترحة، وخيارات التنفيذ، وتكلفة البنود.", "body_en": "Preparing a clear proposal with the bill of quantities, details of the works, proposed materials, execution options and the cost of each item.", "tag_ar": "", "tag_en": "", "loc_ar": "", "loc_en": "", "image_url": null, "published": true}, {"kind": "step", "sort": 3, "icon": "building", "title_ar": "الاتفاق وجدول الدفعات", "title_en": "Agreement and payment schedule", "body_ar": "اعتماد نطاق العمل والتكلفة والجدول الزمني، وتحديد الدفعات وفق مراحل المشروع والاتفاق المبرم.", "body_en": "Approving the scope of work, cost and schedule, and setting the payments according to the project stages and the agreement signed.", "tag_ar": "", "tag_en": "", "loc_ar": "", "loc_en": "", "image_url": null, "published": true}, {"kind": "step", "sort": 4, "icon": "building", "title_ar": "التنفيذ والمتابعة", "title_en": "Execution and follow-up", "body_ar": "البدء بتنفيذ الأعمال وفق الخطة المعتمدة، مع متابعة تقدم كل مرحلة وتوثيق التحديثات والصور والملاحظات.", "body_en": "Starting the works according to the approved plan, following the progress of each stage and documenting updates, photos and notes.", "tag_ar": "", "tag_en": "", "loc_ar": "", "loc_en": "", "image_url": null, "published": true}, {"kind": "step", "sort": 5, "icon": "building", "title_ar": "المراجعة والتسليم", "title_en": "Review and handover", "body_ar": "مراجعة الأعمال المنفذة، وحصر الملاحظات المتبقية، ومعالجتها وفق الاتفاق، ثم استكمال إجراءات التسليم.", "body_en": "Reviewing the completed works, listing the remaining notes, resolving them as agreed, then completing the handover procedures.", "tag_ar": "", "tag_en": "", "loc_ar": "", "loc_en": "", "image_url": null, "published": true}, {"kind": "project", "sort": 1, "icon": "tower", "title_ar": "برج ماروتا A12", "title_en": "Marota Tower A12", "body_ar": "مشروع ضمن بيئة عمرانية متعددة الاستخدامات، ويُعرض من خلاله تنظيم تفاصيل المشروع ومراحله ونطاق الأعمال المرتبطة به.", "body_en": "A project within a mixed-use urban setting, through which the organisation of the project's details, stages and associated scope of works is shown.", "tag_ar": "برج سكني وتجاري", "tag_en": "Residential and commercial tower", "loc_ar": "مدينة ماروتا، دمشق", "loc_en": "Marota City, Damascus", "image_url": null, "published": true}, {"kind": "project", "sort": 2, "icon": "complex", "title_ar": "مجمع البوليفارد B04", "title_en": "Boulevard Complex B04", "body_ar": "مشروع يعكس أهمية التنسيق بين مختلف الأعمال والمراحل، مع تنظيم تفاصيل التنفيذ ومتابعة البنود المرتبطة بالمشروع.", "body_en": "A project that reflects the importance of coordinating the different works and stages, with execution details organised and the project's items tracked.", "tag_ar": "مجمع", "tag_en": "Complex", "loc_ar": "مدينة ماروتا، دمشق", "loc_en": "Marota City, Damascus", "image_url": null, "published": true}, {"kind": "faq", "sort": 1, "icon": "building", "title_ar": "ما الخدمات التي تقدمها MAD Group؟", "title_en": "What services does MAD Group provide?", "body_ar": "نقدم خدمات التطوير العقاري والتشطيبات وإدارة المشاريع، وفق نطاق العمل ومتطلبات كل مشروع.", "body_en": "We provide real estate development, finishing and project management services, according to the scope of work and requirements of each project.", "tag_ar": "", "tag_en": "", "loc_ar": "", "loc_en": "", "image_url": null, "published": true}, {"kind": "faq", "sort": 2, "icon": "building", "title_ar": "ماذا يتضمن عرض السعر؟", "title_en": "What does a price proposal include?", "body_ar": "يتضمن العرض تفاصيل الأعمال والكميات والمواد المقترحة والتكاليف، وفق طبيعة المشروع ونطاقه.", "body_en": "The proposal includes the details of the works, quantities, proposed materials and costs, according to the nature and scope of the project.", "tag_ar": "", "tag_en": "", "loc_ar": "", "loc_en": "", "image_url": null, "published": true}, {"kind": "faq", "sort": 3, "icon": "building", "title_ar": "كيف يتم تنظيم الدفعات؟", "title_en": "How are payments organised?", "body_ar": "يتم تحديد جدول الدفعات بالاتفاق مع العميل وربطه بمراحل العمل وفق الشروط المتفق عليها.", "body_en": "The payment schedule is set by agreement with the client and linked to the stages of work according to the agreed terms.", "tag_ar": "", "tag_en": "", "loc_ar": "", "loc_en": "", "image_url": null, "published": true}, {"kind": "faq", "sort": 4, "icon": "building", "title_ar": "هل يمكن متابعة تقدم المشروع؟", "title_en": "Can I follow the progress of the project?", "body_ar": "تعتمد آلية المتابعة على تنظيم مراحل التنفيذ والتحديثات المتعلقة بالأعمال، وتعرض بوابة العملاء تصوراً لهذه التجربة.", "body_en": "Follow-up relies on organising the stages of execution and the updates about the works, and the client portal presents a view of this experience.", "tag_ar": "", "tag_en": "", "loc_ar": "", "loc_en": "", "image_url": null, "published": true}, {"kind": "faq", "sort": 5, "icon": "building", "title_ar": "ماذا يحدث عند طلب تعديلات أثناء التنفيذ؟", "title_en": "What happens if changes are requested during execution?", "body_ar": "تتم مراجعة التعديل وتوضيح تأثيره على نطاق الأعمال والتكلفة والمدة قبل اعتماده.", "body_en": "The change is reviewed and its effect on the scope of works, cost and duration is explained before it is approved.", "tag_ar": "", "tag_en": "", "loc_ar": "", "loc_en": "", "image_url": null, "published": true}];</script>
+<script>window.__SEED=[{"kind": "service", "sort": 1, "icon": "building", "title_ar": "التطوير العقاري", "title_en": "Real estate development", "body_ar": "نعمل على تحديد متطلبات المشروع ونطاقه، وتنظيم تفاصيله بما يراعي طبيعة الاستخدام واحتياجات التنفيذ.", "body_en": "We define the requirements and scope of a project and organise its details around the intended use and the needs of construction.", "tag_ar": "من تصور المشروع إلى تنظيم متطلباته.", "tag_en": "From project concept to organised requirements.", "loc_ar": "", "loc_en": "", "image_url": null, "published": true}, {"kind": "service", "sort": 2, "icon": "tools", "title_ar": "التشطيبات", "title_en": "Finishing", "body_ar": "تنظيم وتنفيذ أعمال التشطيب وفق المواد والمواصفات المعتمدة، مع تنسيق البنود ومتابعتها حتى اكتمال الأعمال.", "body_en": "We organise and carry out finishing works to approved materials and specifications, coordinating each item and following it through to completion.", "tag_ar": "عناية بالتفاصيل التي تصنع المساحة.", "tag_en": "Care for the details that shape a space.", "loc_ar": "", "loc_en": "", "image_url": null, "published": true}, {"kind": "service", "sort": 3, "icon": "clipboard", "title_ar": "إدارة المشاريع", "title_en": "Project management", "body_ar": "تنظيم المهام والجدول والتكاليف والتغييرات، ومتابعة تقدم الأعمال وتوثيق الملاحظات حتى التسليم.", "body_en": "We organise tasks, schedule, costs and changes, follow the progress of the works and document notes through to handover.", "tag_ar": "رؤية واحدة لكل مرحلة.", "tag_en": "One view of every stage.", "loc_ar": "", "loc_en": "", "image_url": null, "published": true}, {"kind": "why", "sort": 1, "icon": "building", "title_ar": "نطاق العمل", "title_en": "Scope", "body_ar": "تحديد ما يشمله المشروع، وما يتطلبه من أعمال وكميات.", "body_en": "What the project includes, and the works and quantities it requires.", "tag_ar": "", "tag_en": "", "loc_ar": "", "loc_en": "", "image_url": null, "published": true}, {"kind": "why", "sort": 2, "icon": "building", "title_ar": "التكلفة", "title_en": "Cost", "body_ar": "تفاصيل مالية مفهومة تساعد على معرفة قيمة كل بند وخياراته.", "body_en": "Financial detail you can read: the value of each item and its options.", "tag_ar": "", "tag_en": "", "loc_ar": "", "loc_en": "", "image_url": null, "published": true}, {"kind": "why", "sort": 3, "icon": "building", "title_ar": "التنفيذ", "title_en": "Execution", "body_ar": "مراحل عمل مترابطة يمكن معرفة تقدمها ومراجعة تفاصيلها.", "body_en": "Connected stages whose progress can be followed and whose details can be reviewed.", "tag_ar": "", "tag_en": "", "loc_ar": "", "loc_en": "", "image_url": null, "published": true}, {"kind": "why", "sort": 4, "icon": "building", "title_ar": "التغييرات", "title_en": "Changes", "body_ar": "توثيق التعديلات ومراجعة أثرها على التكلفة والمدة قبل اعتمادها.", "body_en": "Amendments are documented, and their effect on cost and time is reviewed before approval.", "tag_ar": "", "tag_en": "", "loc_ar": "", "loc_en": "", "image_url": null, "published": true}, {"kind": "step", "sort": 1, "icon": "building", "title_ar": "دراسة الاحتياج", "title_en": "Needs study", "body_ar": "فهم متطلبات المشروع، ومعاينة الموقع، وتحديد الأعمال المطلوبة والأولويات.", "body_en": "Understanding the project's requirements, visiting the site, and defining the required works and priorities.", "tag_ar": "", "tag_en": "", "loc_ar": "", "loc_en": "", "image_url": null, "published": true}, {"kind": "step", "sort": 2, "icon": "building", "title_ar": "إعداد العرض", "title_en": "Proposal", "body_ar": "تحديد نطاق الأعمال والكميات والمواد المقترحة والتكاليف ضمن عرض فني ومالي.", "body_en": "Setting out the scope, quantities, proposed materials and costs in a technical and financial proposal.", "tag_ar": "", "tag_en": "", "loc_ar": "", "loc_en": "", "image_url": null, "published": true}, {"kind": "step", "sort": 3, "icon": "building", "title_ar": "اعتماد الخطة", "title_en": "Plan approval", "body_ar": "الاتفاق على نطاق التنفيذ والتكلفة والجدول الزمني وآلية الدفعات.", "body_en": "Agreeing the scope of execution, cost, schedule and payment mechanism.", "tag_ar": "", "tag_en": "", "loc_ar": "", "loc_en": "", "image_url": null, "published": true}, {"kind": "step", "sort": 4, "icon": "building", "title_ar": "التنفيذ والمتابعة", "title_en": "Execution and follow-up", "body_ar": "تنفيذ الأعمال وفق الخطة المعتمدة، ومتابعة تقدم المراحل وتوثيق التحديثات والملاحظات.", "body_en": "Carrying out the works to the approved plan, following the progress of each stage and documenting updates and notes.", "tag_ar": "", "tag_en": "", "loc_ar": "", "loc_en": "", "image_url": null, "published": true}, {"kind": "step", "sort": 5, "icon": "building", "title_ar": "المراجعة والتسليم", "title_en": "Review and handover", "body_ar": "مراجعة الأعمال المنفذة، واستكمال الملاحظات المتفق عليها، ثم تسليم المشروع.", "body_en": "Reviewing the completed works, closing the agreed notes, then handing the project over.", "tag_ar": "", "tag_en": "", "loc_ar": "", "loc_en": "", "image_url": null, "published": true}, {"kind": "project", "sort": 1, "icon": "tower", "title_ar": "برج ماروتا A12", "title_en": "Marota Tower A12", "body_ar": "مشروع ضمن بيئة عمرانية متعددة الاستخدامات، ويُعرض من خلاله تنظيم تفاصيل المشروع ومراحله ونطاق الأعمال المرتبطة به.", "body_en": "A project within a mixed-use urban setting, through which the organisation of the project's details, stages and associated scope of works is shown.", "tag_ar": "برج سكني وتجاري", "tag_en": "Residential and commercial tower", "loc_ar": "مدينة ماروتا، دمشق", "loc_en": "Marota City, Damascus", "image_url": null, "published": true}, {"kind": "project", "sort": 2, "icon": "complex", "title_ar": "مجمع البوليفارد B04", "title_en": "Boulevard Complex B04", "body_ar": "مشروع يعكس أهمية التنسيق بين مختلف الأعمال والمراحل، مع تنظيم تفاصيل التنفيذ ومتابعة البنود المرتبطة بالمشروع.", "body_en": "A project that reflects the importance of coordinating the different works and stages, with execution details organised and the project's items tracked.", "tag_ar": "مجمع", "tag_en": "Complex", "loc_ar": "مدينة ماروتا، دمشق", "loc_en": "Marota City, Damascus", "image_url": null, "published": true}, {"kind": "faq", "sort": 1, "icon": "building", "title_ar": "من أين نبدأ إذا كان لدي مشروع؟", "title_en": "Where do we start if I have a project?", "body_ar": "بمحادثة نفهم فيها فكرة المشروع ومتطلباته، ثم نعاين الموقع ونحدد الأعمال المطلوبة والأولويات.", "body_en": "With a conversation about the idea and requirements, followed by a site visit to define the works needed and the priorities.", "tag_ar": "", "tag_en": "", "loc_ar": "", "loc_en": "", "image_url": null, "published": true}, {"kind": "faq", "sort": 2, "icon": "building", "title_ar": "ما الذي يحدده العرض الفني والمالي؟", "title_en": "What does the technical and financial proposal set out?", "body_ar": "نطاق الأعمال، والكميات، والمواد المقترحة، وتكلفة كل بند، بحسب طبيعة المشروع.", "body_en": "The scope of works, quantities, proposed materials and the cost of each item, according to the nature of the project.", "tag_ar": "", "tag_en": "", "loc_ar": "", "loc_en": "", "image_url": null, "published": true}, {"kind": "faq", "sort": 3, "icon": "building", "title_ar": "كيف تُحدَّد الدفعات؟", "title_en": "How are payments determined?", "body_ar": "تُتفق مع العميل قبل البدء، وترتبط بمراحل التنفيذ المعتمدة.", "body_en": "They are agreed with the client before work begins and tied to the approved stages of execution.", "tag_ar": "", "tag_en": "", "loc_ar": "", "loc_en": "", "image_url": null, "published": true}, {"kind": "faq", "sort": 4, "icon": "building", "title_ar": "ماذا لو تغيّر نطاق العمل أثناء التنفيذ؟", "title_en": "What if the scope changes during execution?", "body_ar": "يُوثَّق التعديل، ويُوضَّح أثره على التكلفة والمدة، ولا يُنفَّذ قبل الموافقة عليه.", "body_en": "The change is documented, its effect on cost and time is explained, and it is not carried out until approved.", "tag_ar": "", "tag_en": "", "loc_ar": "", "loc_en": "", "image_url": null, "published": true}, {"kind": "faq", "sort": 5, "icon": "building", "title_ar": "كيف أتابع تقدم الأعمال؟", "title_en": "How do I follow the progress of the works?", "body_ar": "عبر تحديثات موثقة لكل مرحلة. وتعرض بوابة العملاء تصوراً لهذه التجربة، وهي حالياً نسخة تجريبية.", "body_en": "Through documented updates for each stage. The client portal shows how this experience works, and is currently a demo.", "tag_ar": "", "tag_en": "", "loc_ar": "", "loc_en": "", "image_url": null, "published": true}];</script>
 <script>
 (function(){
 var d=document,root=d.documentElement,rm=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -546,7 +717,7 @@ var BL={
  complex:[{x:14,y:400,w:372,h:30,c:14,f:'#1A1F23'},{x:22,y:254,w:176,h:146,c:7,f:'#232A2F'},{x:206,y:170,w:172,h:230,c:7,f:'#262D32'},{x:150,y:120,w:64,h:280,c:3,f:'#1D2327'}],
  slab:[{x:18,y:404,w:364,h:26,c:14,f:'#1A1F23'},{x:30,y:150,w:130,h:254,c:5,f:'#262D32'},{x:170,y:230,w:200,h:174,c:8,f:'#232A2F'}]
 };
-function facade(v,seed,slice){
+function facade(v,seed,slice,dim){
  var r=rng(seed),b=BL[v]||BL.tower,o='<svg class="facade" viewBox="0 0 400 460" preserveAspectRatio="xMidYMax '+(slice?'slice':'meet')+'" aria-hidden="true">',lit=0;
  o+='<path d="M0 430H400" stroke="rgba(255,255,255,.28)" stroke-width="1.5"/>';
  b.forEach(function(k){
@@ -560,9 +731,10 @@ function facade(v,seed,slice){
    else o+='<rect x="'+wx+'" y="'+wy+'" width="'+ww+'" height="'+wh+'" rx="1" fill="#fff" opacity="'+(.05+r()*.12).toFixed(3)+'"/>';
   }
  });
+ if(dim){var m=b[b.length-1],x0=m.x,x1=m.x+m.w;o+='<g class="dim"><path d="M'+x0+' 447H'+x1+'M'+x0+' 441v12M'+x1+' 441v12M'+(x0-3)+' 450l6-6M'+(x1-3)+' 450l6-6"/><path d="M394 '+m.y+'V430M388 '+m.y+'h12M388 430h12M391 '+(m.y+3)+'l6-6M391 433l6-6"/></g><path class="axisln" d="M'+(x0+m.w/2)+' 20V440"/>'}
  return o+'</svg>';
 }
-function fillFacades(){$$('[data-facade]').forEach(function(e){if(!e.firstChild)e.innerHTML=facade(e.dataset.facade,+e.dataset.seed||1,!!e.dataset.slice)})}
+function fillFacades(){$$('[data-facade]').forEach(function(e){if(!e.firstChild)e.innerHTML=facade(e.dataset.facade,+e.dataset.seed||1,!!e.dataset.slice,!!e.dataset.dim)})}
 
 /* ---------- language ---------- */
 function applyLang(){
@@ -582,7 +754,7 @@ var SVC=['dev','fin','pm'];
 function of(items,k){return items.filter(function(i){return i.kind===k}).sort(function(a,b){return a.sort-b.sort})}
 function wire(scope){
  $$('.reveal',scope).forEach(function(e){if(io)io.observe(e);else e.classList.add('in')});
- $$('.card',scope).forEach(function(c){c.addEventListener('pointermove',function(ev){var r=c.getBoundingClientRect();c.style.setProperty('--mx',(ev.clientX-r.left)+'px');c.style.setProperty('--my',(ev.clientY-r.top)+'px')})});
+ $$('.card,.s',scope).forEach(function(c){c.addEventListener('pointermove',function(ev){var r=c.getBoundingClientRect();c.style.setProperty('--mx',(ev.clientX-r.left)+'px');c.style.setProperty('--my',(ev.clientY-r.top)+'px')})});
 }
 var io=null;
 if('IntersectionObserver' in window&&!rm){io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}})},{threshold:.14,rootMargin:'0px 0px -4% 0px'})}
@@ -590,16 +762,20 @@ var PROJ=[];
 function fill(sel,html){var c=$(sel);if(c){c.innerHTML=html;wire(c)}}
 function render(items){
  var sv=of(items,'service'),wy=of(items,'why'),st=of(items,'step'),pj=of(items,'project'),fq=of(items,'faq');
- if(sv.length)fill('#listServices',sv.map(function(i,n){return '<article class="card reveal" style="--d:'+(n*.08).toFixed(2)+'s">'+svg(ICO[i.icon]||ICO.building,'ico')+'<h3>'+P(i.title_ar,i.title_en)+'</h3><p>'+P(i.body_ar,i.body_en)+'</p><a class="more" href="#contact" data-svc="'+(SVC[n]||'gen')+'">'+P('اكتشف المزيد','Learn more')+ARROW+'</a></article>'}).join(''));
- if(wy.length)fill('#listWhy',wy.map(function(i,n){return '<div class="why-item reveal" style="--d:'+(n*.06).toFixed(2)+'s"><span class="n">0'+(n+1)+'</span><h3>'+P(i.title_ar,i.title_en)+'</h3><p>'+P(i.body_ar,i.body_en)+'</p></div>'}).join(''));
- if(st.length)fill('#listSteps',st.map(function(i,n){return '<div class="step reveal" style="--d:'+(n*.1).toFixed(2)+'s"><b>'+(n<9?'0':'')+(n+1)+'</b><h3>'+P(i.title_ar,i.title_en)+'</h3><p>'+P(i.body_ar,i.body_en)+'</p></div>'}).join(''));
- if(pj.length){PROJ=pj;fill('#listProjects',pj.map(function(i,n){var art=i.image_url?'<img src="'+esc(i.image_url)+'" alt="" loading="lazy">':facade(n%2?'complex':'tower',3+n*6,true);return '<article class="proj reveal" style="--d:'+(n*.1).toFixed(2)+'s"><div class="art">'+art+'</div><div class="body">'+(i.tag_ar||i.tag_en?'<span class="tag">'+P(i.tag_ar,i.tag_en)+'</span>':'')+'<h3>'+P(i.title_ar,i.title_en)+'</h3><span class="loc">'+svg('<path d="M12 21s7-6.2 7-11.5A7 7 0 005 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>')+P(i.loc_ar,i.loc_en)+'</span><p class="d">'+P(i.body_ar,i.body_en)+'</p><button class="btn btn-line btn-sm" type="button" data-proj="'+n+'">'+P('استكشف المشروع','Explore the project')+ARROW+'</button></div></article>'}).join(''))}
+ var num=function(n){return (n<9?'0':'')+(n+1)};
+ if(sv.length)fill('#listServices',sv.map(function(i,n){return '<article class="s reveal" style="--d:'+(n*.08).toFixed(2)+'s"><span class="big-n" aria-hidden="true">'+num(n)+'</span>'+svg(ICO[i.icon]||ICO.building,'ico')+(i.tag_ar||i.tag_en?'<div class="sub">'+P(i.tag_ar,i.tag_en)+'</div>':'')+'<h3>'+P(i.title_ar,i.title_en)+'</h3><p>'+P(i.body_ar,i.body_en)+'</p><a class="more" href="#contact" data-svc="'+(SVC[n]||'gen')+'">'+P('ناقش هذه الخدمة','Discuss this service')+ARROW+'</a></article>'}).join(''));
+ if(wy.length)fill('#listWhy',wy.map(function(i,n){return '<div class="why-row reveal" style="--d:'+(n*.06).toFixed(2)+'s"><span class="big-n" aria-hidden="true">'+num(n)+'</span><h3>'+P(i.title_ar,i.title_en)+'</h3><p>'+P(i.body_ar,i.body_en)+'</p></div>'}).join(''));
+ if(st.length)fill('#listSteps',st.map(function(i,n){return '<div class="step reveal" style="--d:'+(n*.1).toFixed(2)+'s"><span class="big-n" aria-hidden="true">'+num(n)+'</span><i class="node"></i><h3>'+P(i.title_ar,i.title_en)+'</h3><p>'+P(i.body_ar,i.body_en)+'</p></div>'}).join(''));
+ if(pj.length){PROJ=pj;fill('#listProjects',pj.map(function(i,n){var art=i.image_url?'<img src="'+esc(i.image_url)+'" alt="">':facade(n%2?'complex':'tower',3+n*6,true,true)+'<span class="cap">'+P('تصور معماري توضيحي','Architectural illustration')+'</span>';return '<article class="pe reveal"><div class="pe-art" data-proj="'+n+'" role="button" tabindex="0" aria-label="Open">'+art+'</div><div class="pe-body"><span class="big-n" aria-hidden="true">'+num(n)+'</span><div class="pe-meta">'+(i.tag_ar||i.tag_en?'<span class="tag">'+P(i.tag_ar,i.tag_en)+'</span>':'')+'<span class="loc">'+svg('<path d="M12 21s7-6.2 7-11.5A7 7 0 005 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>')+P(i.loc_ar,i.loc_en)+'</span></div><h3>'+P(i.title_ar,i.title_en)+'</h3><p class="d">'+P(i.body_ar,i.body_en)+'</p><button class="btn btn-line" type="button" data-proj="'+n+'">'+P('استكشف المشروع','Explore the project')+ARROW+'</button></div></article>'}).join(''))}
  if(fq.length)fill('#listFaq',fq.map(function(i,n){return '<div class="q" data-open="false"><button type="button" aria-expanded="false" aria-controls="a'+n+'"><span>'+P(i.title_ar,i.title_en)+'</span><span class="pm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></button><div class="a" id="a'+n+'"><div><p>'+P(i.body_ar,i.body_en)+'</p></div></div></div>'}).join(''));
 }
 function get(t,q){return fetch(U+"/rest/v1/"+t+"?"+q,H).then(function(r){return r.ok?r.json():[]}).catch(function(){return[]})}
 fillFacades();render(window.__SEED||[]);wire(d);
 get('site_items','select=*&published=eq.true&order=sort.asc').then(function(rows){if(rows&&rows.length)render(rows)});
-get('site_content','select=key,ar,en&published=eq.true').then(function(rows){rows.forEach(function(r){$$('[data-k="'+r.key+'"]').forEach(function(el){var v=el.classList.contains('ar')?r.ar:r.en;if(el.dataset.both){v=r.ar;if(v)el.classList.remove('todo')}if(v!=null&&v!=='')el.textContent=v});$$('[data-k-copy="'+r.key+'"]').forEach(function(el){if(r.ar)el.textContent=r.ar})})});
+get('site_content','select=key,ar,en&published=eq.true').then(function(rows){var any=false;rows.forEach(function(r){
+ if(/^c_/.test(r.key)){var v=(r.ar||'').trim();if(!v||v.charAt(0)==='[')return;any=true;var row=$('[data-row="'+r.key+'"]');if(row)row.hidden=false;$$('[data-k="'+r.key+'"]').forEach(function(el){el.textContent=el.classList.contains('en')?(r.en||v):v});$$('[data-k-copy="'+r.key+'"]').forEach(function(el){el.textContent=v;el.hidden=false});return}
+ $$('[data-k="'+r.key+'"]').forEach(function(el){var v=el.classList.contains('ar')?r.ar:r.en;if(v!=null&&v!=='')el.textContent=v})});
+ var ci=$('#cinfo');if(ci)ci.hidden=!any})
 
 /* ---------- header, nav, scroll state ---------- */
 var bar=$('#bar'),links=$$('.nav a[data-s]'),secs=links.map(function(a){return d.getElementById(a.dataset.s)}),tk=false;
@@ -630,27 +806,25 @@ function dt(s){return '<span class="num" dir="ltr">'+s+'</span>'}
 function prog(p){return '<div class="prog"><i style="--w:'+p+'%"></i><b dir="ltr">'+p+'%</b></div>'}
 var DEMO_FLAG='<span class="demo-flag">'+P('بيانات توضيحية','Illustrative data')+'</span>';
 
+var ROUTE=[['دراسة الاحتياج','Needs study'],['إعداد العرض','Proposal'],['اعتماد الخطة','Plan approval'],['التنفيذ والمتابعة','Execution and follow-up'],['المراجعة والتسليم','Review and handover']];
 function openProject(n){
  var i=PROJ[n];if(!i)return;
- var pr=n%2?[100,100,60,25,0]:[100,70,40,10,0];
  $('#projTitle').innerHTML=P(i.title_ar,i.title_en);
- var rows=STAGES.map(function(s,k){return '<tr><td>'+P(s[0],s[1])+'</td><td>'+prog(pr[k])+'</td><td>'+stTag(stat(pr[k]))+'</td></tr>'}).join('');
- var gal=[0,1,2].map(function(k){return '<div>'+(k===0&&i.image_url?'<img src="'+esc(i.image_url)+'" alt="">':facade(k%2?'complex':(n%2?'slab':'tower'),11+k*5+n,true))+'</div>'}).join('');
+ var gal=[0,1,2].map(function(k){return '<div>'+(k===0&&i.image_url?'<img src="'+esc(i.image_url)+'" alt="">':facade(k%2?'complex':(n%2?'slab':'tower'),11+k*5+n,true,k===0))+'</div>'}).join('');
  $('#projBody').innerHTML=
-  '<div><p style="color:var(--soft);max-width:70ch">'+P(i.body_ar,i.body_en)+'</p><p style="margin-top:12px">'+DEMO_FLAG+' <span style="font-size:13.5px;color:var(--soft)">'+P('النسب والحالات والصور المعروضة هنا توضيحية وليست تحديثات فعلية للمشروع.','The percentages, statuses and images shown here are illustrative and are not actual project updates.')+'</span></p></div>'+
-  '<div><h4>'+P('المعلومات الأساسية','Key information')+'</h4><div class="kv"><div><small>'+P('اسم المشروع','Project')+'</small><b>'+P(i.title_ar,i.title_en)+'</b></div><div><small>'+P('التصنيف','Category')+'</small><b>'+P(i.tag_ar,i.tag_en)+'</b></div><div><small>'+P('الموقع','Location')+'</small><b>'+P(i.loc_ar,i.loc_en)+'</b></div></div></div>'+
-  '<div><h4>'+P('نطاق الأعمال','Scope of work')+'</h4><div class="chips"><span>'+P('العزل','Insulation')+'</span><span>'+P('التبليط','Tiling')+'</span><span>'+P('الأعمال الكهربائية','Electrical works')+'</span><span>'+P('الأعمال الميكانيكية','Mechanical works')+'</span><span>'+P('الواجهات','Facades')+'</span></div></div>'+
-  '<div><h4>'+P('مراحل العمل وتقدمها','Stages of work and progress')+' '+DEMO_FLAG+'</h4><div class="tw"><table class="tbl"><thead><tr><th>'+P('المرحلة','Stage')+'</th><th>'+P('التقدم','Progress')+'</th><th>'+P('الحالة','Status')+'</th></tr></thead><tbody>'+rows+'</tbody></table></div></div>'+
-  '<div><h4>'+P('معرض الصور','Gallery')+' '+DEMO_FLAG+'</h4><div class="gal">'+gal+'</div></div>'+
-  '<div><button class="btn btn-primary" type="button" data-goto-contact data-svc="gen">'+P('اطلب عرضاً لهذا المشروع','Request a proposal for this project')+'</button></div>';
+  '<div><p style="color:var(--soft);max-width:68ch;font-size:17px">'+P(i.body_ar,i.body_en)+'</p></div>'+
+  '<div><h4>'+P('المعلومات المعتمدة','Confirmed information')+'</h4><div class="kv" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div><small>'+P('التصنيف','Category')+'</small><b>'+P(i.tag_ar,i.tag_en)+'</b></div><div><small>'+P('الموقع','Location')+'</small><b>'+P(i.loc_ar,i.loc_en)+'</b></div></div></div>'+
+  '<div><h4>'+P('مسار العمل في مشاريعنا','How work runs on our projects')+'</h4><ol class="path">'+ROUTE.map(function(r,k){return '<li><b>0'+(k+1)+'</b>'+P(r[0],r[1])+'</li>'}).join('')+'</ol></div>'+
+  '<div><h4>'+P('معرض الصور','Gallery')+'</h4><div class="gal">'+gal+'</div><p style="margin-top:10px;font-size:13px;color:var(--soft)">'+P('التصورات المعروضة معمارية توضيحية، وليست صوراً فعلية للمشروع.','The images shown are architectural illustrations, not photographs of the actual project.')+'</p></div>'+
+  '<div><button class="btn btn-primary" type="button" data-goto-contact data-svc="gen">'+P('ناقش مشروعك معنا','Discuss your project with us')+'</button></div>';
  openDlg('projDlg');
 }
 
 /* ---------- client portal demo ---------- */
 var PD=[
  ['overview','نظرة عامة','Overview','<rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/>'],
- ['stages','مراحل التنفيذ','Stages','<path d="M4 6h16M4 12h10M4 18h6"/>'],
- ['finance','السجل المالي','Financial record','<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/>'],
+ ['stages','تتبّع التقدم','Progress tracking','<path d="M4 6h16M4 12h10M4 18h6"/>'],
+ ['finance','سجل الدفعات','Payment records','<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/>'],
  ['docs','المستندات','Documents','<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/>'],
  ['updates','تحديثات المشروع','Project updates','<path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/>'],
  ['snags','الملاحظات والطلبات','Notes and requests','<path d="M5 4h14v12H9l-4 4z"/>']
@@ -658,21 +832,21 @@ var PD=[
 var PSTAGE=[100,70,40,10,0],TOTAL=90000,PAY=[[ 'الدفعة الأولى','First payment',18000,'2026-03-05','ok'],['الدفعة الثانية','Second payment',18000,'2026-04-20','ok'],['الدفعة الثالثة','Third payment',18000,'2026-06-12','ok'],['الدفعة الرابعة','Fourth payment',22500,'2026-08-30','go'],['الدفعة الخامسة','Fifth payment',13500,'2026-11-15','wait']];
 var PAIDSUM=PAY.filter(function(p){return p[4]==='ok'}).reduce(function(a,p){return a+p[2]},0);
 function box(t1,t2,inner){return '<div class="box"><h5>'+P(t1,t2)+'</h5>'+inner+'</div>'}
-function panel(id,head,body){return '<div class="pd-panel" id="pd-'+id+'" role="tabpanel"><div class="pd-head"><h4>'+head+'</h4>'+DEMO_FLAG+'</div>'+body+'</div>'}
+function panel(id,head,body){return '<div class="pd-panel" id="pd-'+id+'" role="tabpanel"><div class="pd-head"><h4>'+head+'</h4></div>'+body+'</div>'}
 function buildPortal(){
  var tabs=PD.map(function(t,k){return '<button type="button" role="tab" aria-selected="'+(k===0)+'" data-pd="'+t[0]+'">'+svg(t[3])+P(t[1],t[2])+'</button>'}).join('');
- $('#pdTabs').innerHTML='<div class="who">'+P('مشروع تجريبي','Sample project')+'<small>'+P('عميل تجريبي','Sample client')+'</small></div>'+tabs;
+ $('#pdTabs').innerHTML='<div class="who"><img src="/brand/icon.svg" alt="" width="26" height="26" style="display:block;margin-bottom:10px">'+P('مشروع تجريبي','Sample project')+'<small>'+P('عميل تجريبي','Sample client')+'</small></div>'+tabs;
  var avg=Math.round(PSTAGE.reduce(function(a,b){return a+b},0)/PSTAGE.length);
  var p1=panel('overview',P('نظرة عامة على المشروع','Project overview'),
-  '<div class="stats"><div class="stat"><small>'+P('اسم المشروع','Project')+'</small><b style="font-family:inherit;font-size:17px">'+P('وحدة سكنية نموذجية','Sample residential unit')+'</b></div><div class="stat"><small>'+P('الحالة','Status')+'</small><b style="font-family:inherit;font-size:17px">'+stTag(['go','قيد التنفيذ','In progress'])+'</b></div><div class="stat"><small>'+P('نسبة الإنجاز','Progress')+'</small><b dir="ltr">'+avg+'%</b></div><div class="stat"><small>'+P('تاريخ البداية','Start date')+'</small><b dir="ltr" style="font-size:18px">2026-03-01</b></div></div>'+
+  '<div class="box ovr"><svg class="ringbig" viewBox="0 0 44 44"><circle cx="22" cy="22" r="18" fill="none" stroke="#DDE0E4" stroke-width="4.5"/><circle cx="22" cy="22" r="18" fill="none" stroke="#1F2428" stroke-width="4.5" stroke-linecap="round" stroke-dasharray="'+(avg*1.131).toFixed(1)+' 113.1" transform="rotate(-90 22 22)"/></svg><div><b class="pct" dir="ltr">'+avg+'%</b><small style="color:var(--soft);font-weight:600">'+P('نسبة الإنجاز (توضيحية)','Progress (illustrative)')+'</small></div></div><div class="stats"><div class="stat"><small>'+P('اسم المشروع','Project')+'</small><b style="font-family:inherit;font-size:17px">'+P('وحدة سكنية نموذجية','Sample residential unit')+'</b></div><div class="stat"><small>'+P('الحالة','Status')+'</small><b style="font-family:inherit;font-size:17px">'+stTag(['go','قيد التنفيذ','In progress'])+'</b></div><div class="stat"><small>'+P('نسبة الإنجاز','Progress')+'</small><b dir="ltr">'+avg+'%</b></div><div class="stat"><small>'+P('تاريخ البداية','Start date')+'</small><b dir="ltr" style="font-size:18px">2026-03-01</b></div></div>'+
   '<div class="two">'+box('نسبة الإنجاز العامة','Overall progress',prog(avg)+'<p style="margin-top:14px;color:var(--soft);font-size:14px">'+P('موعد التسليم الافتراضي: ','Illustrative delivery date: ')+'<span dir="ltr" class="num">2027-02-15</span></p>')+
   box('آخر تحديث','Latest update','<p style="font-weight:600">'+P('اكتمال أعمال العزل في الطابق الأول','Insulation works completed on the first floor')+'</p><p style="color:var(--soft);font-size:14px;margin-top:4px" dir="ltr">2026-09-14</p>')+'</div>');
- var p2=panel('stages',P('متابعة مراحل التنفيذ','Stage tracking'),'<div class="tw"><table class="tbl"><thead><tr><th>'+P('المرحلة','Stage')+'</th><th>'+P('التقدم','Progress')+'</th><th>'+P('الحالة','Status')+'</th></tr></thead><tbody>'+STAGES.map(function(s,k){return '<tr><td>'+P(s[0],s[1])+'</td><td>'+prog(PSTAGE[k])+'</td><td>'+stTag(stat(PSTAGE[k]))+'</td></tr>'}).join('')+'</tbody></table></div>');
- var p3=panel('finance',P('السجل المالي','Financial record'),
+ var p2=panel('stages',P('تتبّع التقدم','Progress tracking'),'<div class="tw"><table class="tbl"><thead><tr><th>'+P('المرحلة','Stage')+'</th><th>'+P('التقدم','Progress')+'</th><th>'+P('الحالة','Status')+'</th></tr></thead><tbody>'+STAGES.map(function(s,k){return '<tr><td>'+P(s[0],s[1])+'</td><td>'+prog(PSTAGE[k])+'</td><td>'+stTag(stat(PSTAGE[k]))+'</td></tr>'}).join('')+'</tbody></table></div>');
+ var p3=panel('finance',P('سجل الدفعات','Payment records'),
   '<div class="stats" style="grid-template-columns:repeat(3,minmax(0,1fr))"><div class="stat"><small>'+P('القيمة الإجمالية (افتراضية)','Total value (illustrative)')+'</small><b>'+money(TOTAL)+'</b></div><div class="stat"><small>'+P('الدفعات المسجلة','Recorded payments')+'</small><b>'+money(PAIDSUM)+'</b></div><div class="stat"><small>'+P('المتبقي','Remaining')+'</small><b>'+money(TOTAL-PAIDSUM)+'</b></div></div>'+
-  '<div class="tw"><table class="tbl"><thead><tr><th>'+P('الدفعة','Payment')+'</th><th>'+P('التاريخ','Date')+'</th><th>'+P('المبلغ','Amount')+'</th><th>'+P('الحالة','Status')+'</th></tr></thead><tbody>'+PAY.map(function(p){var s={ok:['ok','مسجلة','Recorded'],go:['go','مستحقة','Due'],wait:['wait','قادمة','Upcoming']}[p[4]];return '<tr><td>'+P(p[0],p[1])+'</td><td>'+dt(p[3])+'</td><td>'+money(p[2])+'</td><td>'+stTag(s)+'</td></tr>'}).join('')+'</tbody></table></div><p style="font-size:13px;color:var(--soft)">'+P('جميع المبالغ بالدولار الأمريكي وهي أرقام توضيحية، ولا تُجرى أي عمليات دفع فعلية من هذه الواجهة.','All amounts are in US dollars and are illustrative. No real payments are made from this interface.')+'</p>');
- var DOCS=[['العرض الفني والمالي','Technical and financial proposal'],['جدول الكميات','Bill of quantities'],['المستندات التعاقدية','Contract documents'],['تقارير المتابعة','Progress reports'],['مستندات التسليم','Handover documents']];
- var p4=panel('docs',P('المستندات','Documents'),'<ul class="docs">'+DOCS.map(function(x){return '<li>'+svg('<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/>')+P(x[0],x[1])+'<em>'+T('نموذج','SAMPLE')+'</em></li>'}).join('')+'</ul>');
+  '<div class="box"><h5>'+P('الدفعات حسب المرحلة','Payments by stage')+'</h5><div class="bars">'+PAY.map(function(p,k){return '<div><i class="'+(p[4]==='ok'?'':'dim')+'" style="height:'+Math.round(p[2]/22500*100)+'%"></i><span dir="ltr">0'+(k+1)+'</span></div>'}).join('')+'</div></div><div class="tw"><table class="tbl"><thead><tr><th>'+P('الدفعة','Payment')+'</th><th>'+P('التاريخ','Date')+'</th><th>'+P('المبلغ','Amount')+'</th><th>'+P('الحالة','Status')+'</th></tr></thead><tbody>'+PAY.map(function(p){var s={ok:['ok','مسجلة','Recorded'],go:['go','مستحقة','Due'],wait:['wait','قادمة','Upcoming']}[p[4]];return '<tr><td>'+P(p[0],p[1])+'</td><td>'+dt(p[3])+'</td><td>'+money(p[2])+'</td><td>'+stTag(s)+'</td></tr>'}).join('')+'</tbody></table></div><p style="font-size:13px;color:var(--soft)">'+P('جميع المبالغ بالدولار الأمريكي وهي أرقام توضيحية، ولا تُجرى أي عمليات دفع فعلية من هذه الواجهة.','All amounts are in US dollars and are illustrative. No real payments are made from this interface.')+'</p>');
+ var DOCS=[['العرض الفني والمالي','Technical and financial proposal','PDF'],['جدول الكميات','Bill of quantities','XLSX'],['المستندات التعاقدية','Contract documents','PDF'],['تقارير المتابعة','Progress reports','PDF'],['مستندات التسليم','Handover documents','PDF']];
+ var p4=panel('docs',P('المستندات','Documents'),'<ul class="docs">'+DOCS.map(function(x){return '<li>'+svg('<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/>')+P(x[0],x[1])+'<em class="ft">'+(x[2])+'</em></li>'}).join('')+'</ul>');
  var p5=panel('updates',P('تحديثات المشروع','Project updates'),
   '<div class="two">'+box('سجل التحديثات','Update log','<ul class="tl"><li><b>'+P('اكتمال أعمال العزل في الطابق الأول','Insulation completed on the first floor')+'</b><small dir="ltr">2026-09-14</small></li><li><b>'+P('بدء أعمال التبليط','Tiling works started')+'</b><small dir="ltr">2026-09-02</small></li><li><b>'+P('اعتماد مواد التشطيب','Finishing materials approved')+'</b><small dir="ltr">2026-08-20</small></li></ul>')+
   box('الأعمال','Works','<p style="font-weight:700;font-size:14px">'+P('تم إنجازها','Completed')+'</p><p style="color:var(--soft);font-size:14.5px;margin-bottom:10px">'+P('الهيكل، التمديدات الأساسية','Structure, primary services')+'</p><p style="font-weight:700;font-size:14px">'+P('جارٍ العمل عليها','In progress')+'</p><p style="color:var(--soft);font-size:14.5px">'+P('العزل، التبليط','Insulation, tiling')+'</p>')+'</div>'+
@@ -687,7 +861,7 @@ d.addEventListener('click',function(e){var b=e.target.closest('[data-pd]');if(b)
 buildPortal();
 
 /* ---------- contact form (demo) ---------- */
-var ERR={req:['هذا الحقل مطلوب','This field is required'],phone:['أدخل رقم هاتف صحيحاً','Enter a valid phone number'],email:['أدخل بريداً إلكترونياً صحيحاً','Enter a valid email address'],short:['اكتب تفاصيل أكثر قليلاً','Please write a little more detail'],service:['اختر نوع الخدمة','Select a service']};
+var ERR={req:['يرجى تعبئة هذا الحقل','Please fill in this field'],phone:['يبدو رقم الهاتف غير مكتمل','This phone number looks incomplete'],email:['تحقق من صيغة البريد الإلكتروني','Check the format of the email address'],short:['أضف بضع كلمات عن المشروع','Add a few words about the project'],service:['اختر الخدمة المطلوبة','Choose a service']};
 function check(f,v){
  if(f==='name')return v.trim().length<3?'req':'';
  if(f==='phone')return !/^\+?[\d\s\-()]{7,}$/.test(v.trim())?(v.trim()?'phone':'req'):'';
