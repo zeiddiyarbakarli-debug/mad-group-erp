@@ -38,6 +38,7 @@ import { Route as AuthenticatedAdminPaymentsRouteImport } from './routes/_authen
 import { Route as AuthenticatedAdminPhotosRouteImport } from './routes/_authenticated/admin/photos'
 import { Route as AuthenticatedAdminProjectsRouteImport } from './routes/_authenticated/admin/projects'
 import { Route as AuthenticatedAdminSettingsRouteImport } from './routes/_authenticated/admin/settings'
+import { Route as AuthenticatedAdminSiteRouteImport } from './routes/_authenticated/admin/site'
 import { Route as AuthenticatedAdminSnagsRouteImport } from './routes/_authenticated/admin/snags'
 import { Route as AuthenticatedAdminStagesRouteImport } from './routes/_authenticated/admin/stages'
 import { Route as AuthenticatedAdminUnitsRouteImport } from './routes/_authenticated/admin/units'
@@ -196,6 +197,11 @@ const AuthenticatedAdminSettingsRoute =
     path: '/settings',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
+const AuthenticatedAdminSiteRoute = AuthenticatedAdminSiteRouteImport.update({
+  id: '/site',
+  path: '/site',
+  getParentRoute: () => AuthenticatedAdminRoute,
+} as any)
 const AuthenticatedAdminSnagsRoute = AuthenticatedAdminSnagsRouteImport.update({
   id: '/snags',
   path: '/snags',
@@ -252,6 +258,7 @@ export interface FileRoutesByFullPath {
   '/admin/photos': typeof AuthenticatedAdminPhotosRoute
   '/admin/projects': typeof AuthenticatedAdminProjectsRoute
   '/admin/settings': typeof AuthenticatedAdminSettingsRoute
+  '/admin/site': typeof AuthenticatedAdminSiteRoute
   '/admin/snags': typeof AuthenticatedAdminSnagsRoute
   '/admin/stages': typeof AuthenticatedAdminStagesRoute
   '/admin/units': typeof AuthenticatedAdminUnitsRoute
@@ -286,6 +293,7 @@ export interface FileRoutesByTo {
   '/admin/photos': typeof AuthenticatedAdminPhotosRoute
   '/admin/projects': typeof AuthenticatedAdminProjectsRoute
   '/admin/settings': typeof AuthenticatedAdminSettingsRoute
+  '/admin/site': typeof AuthenticatedAdminSiteRoute
   '/admin/snags': typeof AuthenticatedAdminSnagsRoute
   '/admin/stages': typeof AuthenticatedAdminStagesRoute
   '/admin/units': typeof AuthenticatedAdminUnitsRoute
@@ -323,6 +331,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/photos': typeof AuthenticatedAdminPhotosRoute
   '/_authenticated/admin/projects': typeof AuthenticatedAdminProjectsRoute
   '/_authenticated/admin/settings': typeof AuthenticatedAdminSettingsRoute
+  '/_authenticated/admin/site': typeof AuthenticatedAdminSiteRoute
   '/_authenticated/admin/snags': typeof AuthenticatedAdminSnagsRoute
   '/_authenticated/admin/stages': typeof AuthenticatedAdminStagesRoute
   '/_authenticated/admin/units': typeof AuthenticatedAdminUnitsRoute
@@ -360,6 +369,7 @@ export interface FileRouteTypes {
     | '/admin/photos'
     | '/admin/projects'
     | '/admin/settings'
+    | '/admin/site'
     | '/admin/snags'
     | '/admin/stages'
     | '/admin/units'
@@ -394,6 +404,7 @@ export interface FileRouteTypes {
     | '/admin/photos'
     | '/admin/projects'
     | '/admin/settings'
+    | '/admin/site'
     | '/admin/snags'
     | '/admin/stages'
     | '/admin/units'
@@ -430,6 +441,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/photos'
     | '/_authenticated/admin/projects'
     | '/_authenticated/admin/settings'
+    | '/_authenticated/admin/site'
     | '/_authenticated/admin/snags'
     | '/_authenticated/admin/stages'
     | '/_authenticated/admin/units'
@@ -650,6 +662,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminSettingsRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
+    '/_authenticated/admin/site': {
+      id: '/_authenticated/admin/site'
+      path: '/site'
+      fullPath: '/admin/site'
+      preLoaderRoute: typeof AuthenticatedAdminSiteRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
     '/_authenticated/admin/snags': {
       id: '/_authenticated/admin/snags'
       path: '/snags'
@@ -696,6 +715,7 @@ interface AuthenticatedAdminRouteChildren {
   AuthenticatedAdminPhotosRoute: typeof AuthenticatedAdminPhotosRoute
   AuthenticatedAdminProjectsRoute: typeof AuthenticatedAdminProjectsRoute
   AuthenticatedAdminSettingsRoute: typeof AuthenticatedAdminSettingsRoute
+  AuthenticatedAdminSiteRoute: typeof AuthenticatedAdminSiteRoute
   AuthenticatedAdminSnagsRoute: typeof AuthenticatedAdminSnagsRoute
   AuthenticatedAdminStagesRoute: typeof AuthenticatedAdminStagesRoute
   AuthenticatedAdminUnitsRoute: typeof AuthenticatedAdminUnitsRoute
@@ -711,6 +731,7 @@ const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
   AuthenticatedAdminPhotosRoute: AuthenticatedAdminPhotosRoute,
   AuthenticatedAdminProjectsRoute: AuthenticatedAdminProjectsRoute,
   AuthenticatedAdminSettingsRoute: AuthenticatedAdminSettingsRoute,
+  AuthenticatedAdminSiteRoute: AuthenticatedAdminSiteRoute,
   AuthenticatedAdminSnagsRoute: AuthenticatedAdminSnagsRoute,
   AuthenticatedAdminStagesRoute: AuthenticatedAdminStagesRoute,
   AuthenticatedAdminUnitsRoute: AuthenticatedAdminUnitsRoute,

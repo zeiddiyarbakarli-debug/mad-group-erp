@@ -7,6 +7,7 @@ import {
   FileText,
   History,
   Layers3,
+  Globe,
   Link2,
   ListChecks,
   Settings,
@@ -48,6 +49,7 @@ const tabs: { to: string; label: TranslationKey; icon: LucideIcon }[] = [
   { to: "/admin/links", label: "links", icon: Link2 },
   { to: "/admin/users", label: "users_", icon: UsersRound },
   { to: "/admin/photos", label: "photos_", icon: Camera },
+  { to: "/admin/site", label: "websiteContent", icon: Globe },
   { to: "/admin/settings", label: "settings_", icon: Settings },
   { to: "/admin/audit", label: "auditLog", icon: History },
 ];

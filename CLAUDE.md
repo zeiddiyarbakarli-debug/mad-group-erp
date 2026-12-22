@@ -37,3 +37,5 @@
 - Progress bars use anthracite on a `bg-muted` track and skeletons use `bg-muted`: orange is never used for fills or loading states.
 - Mobile: stat cards are 2-up and compact (icon hidden below `sm`); an odd last card spans both columns. Data tables use `min-w-full` with tighter cell padding below `sm`; key columns (date, description, amount) stay visible and secondary ones use `hideOnMobile`.
 - Admin tabs are one horizontally scrollable row (never wrap to a second line). Task rows stack vertically on mobile.
+
+- Website management: public marketing site is `public/site.html` (served at `/site.html`); texts are `[data-k]` spans filled from table `public.site_content` (anon SELECT of published rows only; writes super_admin only; SQL in `database/site_content.sql`). Edited from Admin > Website (`admin/site.tsx`). Never give anon a policy that calls `has_role` (anon cannot execute it).
