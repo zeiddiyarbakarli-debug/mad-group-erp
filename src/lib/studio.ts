@@ -754,6 +754,12 @@ const D: Record<string, [string, string]> = {
     "أضف غرفاً بطول وعرض وارتفاع لعرض النموذج.",
     "Add rooms with length, width and height to see the model.",
   ],
+  uploadImages: ["رفع صور المنتجات", "Upload product images"],
+  imagesUploaded: ["صور مرفوعة", "Images uploaded"],
+  imagesHint: [
+    "اسم كل ملف = SKU المنتج. تُضغط تلقائياً (WebP، 800 بكسل) وتُحفظ في مخزن خاص.",
+    "Each file is named after the product SKU. Compressed automatically (WebP, 800 px) and kept in a private bucket.",
+  ],
   deleteHint: ["لا يمكن التراجع عن الحذف.", "This cannot be undone."],
 };
 export type StudioKey = keyof typeof D;

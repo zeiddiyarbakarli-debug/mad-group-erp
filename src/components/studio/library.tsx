@@ -21,6 +21,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { toast } from "sonner";
+import { uploadCatalogImage, useThumbUrls } from "@/lib/studio-images";
 import { CsvImport } from "./csv-import";
 import { VariantsDialog } from "./variants";
 import { Empty, Pick, TextIn, useRun } from "./kit";
@@ -110,6 +112,39 @@ export function LibraryTab({ canWrite, canPrice }: { canWrite: boolean; canPrice
   const [varOf, setVarOf] = useState<FsProduct | null>(null);
   const categories = (cats.data ?? []).filter((c) => c.active);
   const list = (prods.data ?? []).filter((p) => !filter || p.category_id === filter);
+  const thumbOf = useThumbUrls(list.map((p) => p.image_url));
+  const [imgBusy, setImgBusy] = useState(false);
+  /** Files are matched to products by SKU (file name without extension, case-insensitive). */
+  const uploadImages = async (files: FileList | null) => {
+    if (!files?.length) return;
+    setImgBusy(true);
+    let ok = 0;
+    let missed = 0;
+    try {
+      for (const f of Array.from(files)) {
+        const sku = f.name.replace(/\.[^.]+$/, "");
+        const p = (prods.data ?? []).find((x) => x.sku?.toLowerCase() === sku.toLowerCase());
+        if (!p?.sku) {
+          missed++;
+          continue;
+        }
+        try {
+          const path = await uploadCatalogImage(p.sku, f);
+          const { error } = await fs.from("fs_products").update({ image_url: path }).eq("id", p.id);
+          if (error) throw error;
+          ok++;
+        } catch {
+          missed++;
+        }
+      }
+    } finally {
+      setImgBusy(false);
+      void prods.refetch();
+      toast[ok > 0 ? "success" : "error"](
+        `${s("imagesUploaded")}: ${ok} · ${s("csvSkipped")}: ${missed}`,
+      );
+    }
+  };
   const catOf = (id: string) => cats.data?.find((c) => c.id === id);
   const d = prod?.d;
   const set = (k: string) => (v: string) =>
@@ -254,6 +289,26 @@ export function LibraryTab({ canWrite, canPrice }: { canWrite: boolean; canPrice
         )}
       </div>
       {canWrite && <CsvImport categories={categories} />}
+      {canWrite && (
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="text-xs text-muted-foreground" htmlFor="fs-img-batch">
+            {s("uploadImages")}
+          </label>
+          <input
+            id="fs-img-batch"
+            type="file"
+            multiple
+            accept="image/webp,image/jpeg,image/png"
+            disabled={imgBusy}
+            className="h-9 max-w-xs text-xs"
+            onChange={(e) => {
+              void uploadImages(e.target.files);
+              e.target.value = "";
+            }}
+          />
+          <span className="text-xs text-muted-foreground">{s("imagesHint")}</span>
+        </div>
+      )}
       {list.length === 0 ? (
         <Empty text={s("noProducts")} />
       ) : (
@@ -283,9 +338,9 @@ export function LibraryTab({ canWrite, canPrice }: { canWrite: boolean; canPrice
                   <tr key={p.id} className="border-b last:border-0">
                     <td className="px-3 py-2 font-medium">
                       <span className="flex items-center gap-3">
-                        {p.image_url ? (
+                        {thumbOf(p.image_url) ? (
                           <img
-                            src={p.image_url}
+                            src={thumbOf(p.image_url)}
                             alt=""
                             loading="lazy"
                             className="size-10 shrink-0 rounded-md border bg-muted object-contain"

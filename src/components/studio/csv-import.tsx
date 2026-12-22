@@ -143,7 +143,7 @@ export function CsvImport({ categories }: { categories: FsCategory[] }) {
           !priceOk ||
           !["USD", "SYP"].includes(currency) ||
           (url && !/^https?:\/\//.test(url)) ||
-          (image && !/^(https:\/\/|\/[^/])/.test(image)) ||
+          (image && !/^(https:\/\/|\/[^/]|studio-catalog\/)/.test(image)) ||
           (sku && known.has(sku))
         ) {
           skipped++;
@@ -198,7 +198,7 @@ export function CsvImport({ categories }: { categories: FsCategory[] }) {
       <Input
         ref={ref}
         type="file"
-        accept=".csv,text/csv"
+        accept=".csv,.json,text/csv,application/json"
         className="h-9 max-w-xs"
         disabled={busy}
         aria-label={s("importCsv")}
