@@ -737,6 +737,23 @@ const D: Record<string, [string, string]> = {
   pf_finish_level: ["مستوى التشطيب الحالي", "Current finish level"],
   pf_orientation: ["الاتجاه", "Orientation"],
   pf_notes: ["ملاحظات الوحدة", "Unit notes"],
+  feedUrl: ["رابط ملف المورّد", "Supplier feed address"],
+  importFeed: ["استيراد من الرابط", "Import from address"],
+  feedHint: [
+    "رابط https عام لملف CSV أو JSON بنفس أعمدة القالب. تُطبَّق نفس القواعد: فئة موجودة، وسعر بمصدر وتاريخ.",
+    "A public https address to a CSV or JSON file using the template columns. Same rules apply: existing category, price with source and date.",
+  ],
+  downloadPdf: ["تنزيل PDF", "Download PDF"],
+  pdfFailed: ["تعذّر إنشاء ملف PDF", "The PDF could not be created"],
+  tab3d: ["نموذج 3D", "3D model"],
+  model3dHint: [
+    "أحجام الغرف من قياساتها المخزّنة (طول × عرض × ارتفاع)، مرتّبة جنباً إلى جنب للمعاينة فقط. ليست مخططاً ولا يعكس مواضع الغرف الحقيقية. اسحب للتدوير، وعجلة الفأرة للتقريب.",
+    "Room volumes from their stored measurements (length x width x height), laid side by side for preview only. Not a plan and not the real room positions. Drag to rotate, wheel to zoom.",
+  ],
+  model3dEmpty: [
+    "أضف غرفاً بطول وعرض وارتفاع لعرض النموذج.",
+    "Add rooms with length, width and height to see the model.",
+  ],
   deleteHint: ["لا يمكن التراجع عن الحذف.", "This cannot be undone."],
 };
 export type StudioKey = keyof typeof D;
@@ -778,4 +795,40 @@ export function printNode(node: HTMLElement, language: "ar" | "en") {
   win.document.close();
   win.onload = () => setTimeout(() => win.print(), 400);
   return true;
+}
+
+/** Renders a DOM node into a multi-page A4 PDF file (image based, so Arabic and brand layout are preserved). */
+export async function downloadNodePdf(node: HTMLElement, filename: string) {
+  const [{ toCanvas }, { jsPDF }] = await Promise.all([import("html-to-image"), import("jspdf")]);
+  const canvas = await toCanvas(node, {
+    pixelRatio: 2,
+    backgroundColor: "#ffffff",
+    cacheBust: true,
+  });
+  const pdf = new jsPDF({ unit: "mm", format: "a4" });
+  const pageW = pdf.internal.pageSize.getWidth();
+  const pageH = pdf.internal.pageSize.getHeight();
+  const margin = 10;
+  const w = pageW - margin * 2;
+  const h = pageH - margin * 2;
+  const pxPerMm = canvas.width / w;
+  const slice = Math.floor(h * pxPerMm);
+  for (let y = 0, page = 0; y < canvas.height; y += slice, page++) {
+    const part = document.createElement("canvas");
+    part.width = canvas.width;
+    part.height = Math.min(slice, canvas.height - y);
+    part
+      .getContext("2d")
+      ?.drawImage(canvas, 0, y, canvas.width, part.height, 0, 0, canvas.width, part.height);
+    if (page > 0) pdf.addPage();
+    pdf.addImage(
+      part.toDataURL("image/jpeg", 0.92),
+      "JPEG",
+      margin,
+      margin,
+      w,
+      part.height / pxPerMm,
+    );
+  }
+  pdf.save(filename);
 }

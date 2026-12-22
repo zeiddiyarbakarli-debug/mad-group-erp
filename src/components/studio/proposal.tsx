@@ -8,6 +8,7 @@ import {
   fs,
   money,
   printNode,
+  downloadNodePdf,
   tierTotals,
   TIERS,
   useStudio,
@@ -297,6 +298,20 @@ export function ProposalTab({
               onClick={() => docRef.current && printNode(docRef.current, language)}
             >
               <Printer className="size-4" /> {s("printPdf")}
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              className="ms-2"
+              onClick={() =>
+                docRef.current &&
+                void downloadNodePdf(
+                  docRef.current,
+                  `${project.code}-R${current.revision}.pdf`,
+                ).catch(() => toast.error(s("pdfFailed")))
+              }
+            >
+              {s("downloadPdf")}
             </Button>
           </div>
           <div ref={docRef}>

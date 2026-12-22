@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { Check, Plus } from "lucide-react";
 import { z } from "zod";
 import { useAuth } from "@/lib/auth";
@@ -24,6 +24,8 @@ import { RoomsTab, useRooms } from "@/components/studio/rooms";
 import { ScheduleTab } from "@/components/studio/schedule";
 import { SelectionsTab } from "@/components/studio/selections";
 import { VisualsTab } from "@/components/studio/visuals";
+
+const Model3D = lazy(() => import("@/components/studio/model3d"));
 
 export const Route = createFileRoute("/_authenticated/studio")({
   head: pageHead("Finishing Studio"),
@@ -240,6 +242,7 @@ function Detail({ id }: { id: string }) {
             ["schedule", "tabSchedule"],
             ["visuals", "tabVisuals"],
             ["proposal", "tabProposal"],
+            ["model3d", "tab3d"],
             ["history", "history"],
           ].map(([v, k]) => (
             <TabsTrigger key={v} value={v!}>
@@ -280,6 +283,11 @@ function Detail({ id }: { id: string }) {
         </TabsContent>
         <TabsContent value="boq">
           <BoqTab project={p} rooms={rooms.data ?? []} canWrite={canWrite} canPrice={canPrice} />
+        </TabsContent>
+        <TabsContent value="model3d">
+          <Suspense fallback={<LoadingState />}>
+            {tab === "model3d" && <Model3D rooms={rooms.data ?? []} />}
+          </Suspense>
         </TabsContent>
         <TabsContent value="history">
           <HistoryTab fsId={id} allowed={role === "super_admin"} />
