@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import {
+  PencilRuler,
   BookOpenText,
   Boxes,
   Building2,
@@ -108,6 +109,14 @@ export const navItems: NavItem[] = [
     roles: ["super_admin", "accountant"],
     section: "navFinance",
     resource: "quotations",
+  },
+  {
+    to: "/studio",
+    label: "studioNav",
+    icon: PencilRuler,
+    roles: ["super_admin", "accountant", "engineering_supervisor"],
+    section: "navOperations",
+    resource: "finishing_studio",
   },
   {
     to: "/payouts",

@@ -10,6 +10,7 @@ export const RESOURCES = [
   "ledger",
   "change_orders",
   "quotations",
+  "finishing_studio",
   "payouts",
   "crm",
   "suppliers",

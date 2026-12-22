@@ -28,6 +28,7 @@ import { Route as AuthenticatedPayoutsRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedPettyCashRouteImport } from './routes/_authenticated/petty-cash'
 import { Route as AuthenticatedPortalRouteImport } from './routes/_authenticated/portal'
 import { Route as AuthenticatedQuotationsRouteImport } from './routes/_authenticated/quotations'
+import { Route as AuthenticatedStudioRouteImport } from './routes/_authenticated/studio'
 import { Route as AuthenticatedSuppliersRouteImport } from './routes/_authenticated/suppliers'
 import { Route as AuthenticatedUsersRouteImport } from './routes/_authenticated/users'
 import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated/admin/index'
@@ -142,6 +143,11 @@ const AuthenticatedQuotationsRoute = AuthenticatedQuotationsRouteImport.update({
   path: '/quotations',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
+const AuthenticatedStudioRoute = AuthenticatedStudioRouteImport.update({
+  id: '/studio',
+  path: '/studio',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
 const AuthenticatedSuppliersRoute = AuthenticatedSuppliersRouteImport.update({
   id: '/suppliers',
   path: '/suppliers',
@@ -249,6 +255,7 @@ export interface FileRoutesByFullPath {
   '/petty-cash': typeof AuthenticatedPettyCashRoute
   '/portal': typeof AuthenticatedPortalRoute
   '/quotations': typeof AuthenticatedQuotationsRoute
+  '/studio': typeof AuthenticatedStudioRoute
   '/suppliers': typeof AuthenticatedSuppliersRoute
   '/users': typeof AuthenticatedUsersRoute
   '/admin/audit': typeof AuthenticatedAdminAuditRoute
@@ -284,6 +291,7 @@ export interface FileRoutesByTo {
   '/petty-cash': typeof AuthenticatedPettyCashRoute
   '/portal': typeof AuthenticatedPortalRoute
   '/quotations': typeof AuthenticatedQuotationsRoute
+  '/studio': typeof AuthenticatedStudioRoute
   '/suppliers': typeof AuthenticatedSuppliersRoute
   '/users': typeof AuthenticatedUsersRoute
   '/admin/audit': typeof AuthenticatedAdminAuditRoute
@@ -322,6 +330,7 @@ export interface FileRoutesById {
   '/_authenticated/petty-cash': typeof AuthenticatedPettyCashRoute
   '/_authenticated/portal': typeof AuthenticatedPortalRoute
   '/_authenticated/quotations': typeof AuthenticatedQuotationsRoute
+  '/_authenticated/studio': typeof AuthenticatedStudioRoute
   '/_authenticated/suppliers': typeof AuthenticatedSuppliersRoute
   '/_authenticated/users': typeof AuthenticatedUsersRoute
   '/_authenticated/admin/audit': typeof AuthenticatedAdminAuditRoute
@@ -360,6 +369,7 @@ export interface FileRouteTypes {
     | '/petty-cash'
     | '/portal'
     | '/quotations'
+    | '/studio'
     | '/suppliers'
     | '/users'
     | '/admin/audit'
@@ -395,6 +405,7 @@ export interface FileRouteTypes {
     | '/petty-cash'
     | '/portal'
     | '/quotations'
+    | '/studio'
     | '/suppliers'
     | '/users'
     | '/admin/audit'
@@ -432,6 +443,7 @@ export interface FileRouteTypes {
     | '/_authenticated/petty-cash'
     | '/_authenticated/portal'
     | '/_authenticated/quotations'
+    | '/_authenticated/studio'
     | '/_authenticated/suppliers'
     | '/_authenticated/users'
     | '/_authenticated/admin/audit'
@@ -590,6 +602,13 @@ declare module '@tanstack/react-router' {
       path: '/quotations'
       fullPath: '/quotations'
       preLoaderRoute: typeof AuthenticatedQuotationsRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/studio': {
+      id: '/_authenticated/studio'
+      path: '/studio'
+      fullPath: '/studio'
+      preLoaderRoute: typeof AuthenticatedStudioRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/suppliers': {
@@ -759,6 +778,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedPettyCashRoute: typeof AuthenticatedPettyCashRoute
   AuthenticatedPortalRoute: typeof AuthenticatedPortalRoute
   AuthenticatedQuotationsRoute: typeof AuthenticatedQuotationsRoute
+  AuthenticatedStudioRoute: typeof AuthenticatedStudioRoute
   AuthenticatedSuppliersRoute: typeof AuthenticatedSuppliersRoute
   AuthenticatedUsersRoute: typeof AuthenticatedUsersRoute
 }
@@ -780,6 +800,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedPettyCashRoute: AuthenticatedPettyCashRoute,
   AuthenticatedPortalRoute: AuthenticatedPortalRoute,
   AuthenticatedQuotationsRoute: AuthenticatedQuotationsRoute,
+  AuthenticatedStudioRoute: AuthenticatedStudioRoute,
   AuthenticatedSuppliersRoute: AuthenticatedSuppliersRoute,
   AuthenticatedUsersRoute: AuthenticatedUsersRoute,
 }
