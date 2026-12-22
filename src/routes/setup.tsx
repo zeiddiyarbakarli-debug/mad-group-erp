@@ -34,13 +34,14 @@ function SetupPage() {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [setupToken, setSetupToken] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setSubmitting(true);
     try {
-      await setup({ data: { fullName, email, password } });
+      await setup({ data: { fullName, email, password, setupToken } });
       toast.success(t("setupComplete"));
       await navigate({ to: "/" });
     } catch {
@@ -101,6 +102,20 @@ function SetupPage() {
               dir="ltr"
             />
             <p className="text-[11px] text-muted-foreground">10+ characters · 10 أحرف على الأقل</p>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="setupToken">Setup key · مفتاح الإعداد</Label>
+            <Input
+              id="setupToken"
+              type="password"
+              required
+              maxLength={256}
+              value={setupToken}
+              onChange={(e) => setSetupToken(e.target.value)}
+              className="h-12"
+              dir="ltr"
+              autoComplete="off"
+            />
           </div>
           <Button type="submit" disabled={submitting} className="h-12 w-full">
             {submitting ? t("saving") : t("createAdmin")}

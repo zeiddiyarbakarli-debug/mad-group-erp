@@ -28,7 +28,24 @@ const profileSchema = z.object({
 });
 const BAN_FOREVER = "876000h";
 
+/**
+ * First-administrator setup is closed unless the operator opted in by setting BOOTSTRAP_SETUP_TOKEN
+ * (a long random string kept in the project secrets). Without it, nobody can claim the first admin
+ * account just by finding the setup page on a fresh or reset database.
+ */
+function setupTokenMatches(supplied: string): boolean {
+  const expected = process.env["BOOTSTRAP_SETUP_TOKEN"] ?? "";
+  if (expected.length < 16) return false;
+  const a = new TextEncoder().encode(supplied);
+  const b = new TextEncoder().encode(expected);
+  let diff = a.length ^ b.length;
+  for (let i = 0; i < b.length; i += 1) diff |= (a[i] ?? 0) ^ (b[i] ?? 0);
+  return diff === 0;
+}
+
 export const getBootstrapStatus = createServerFn({ method: "GET" }).handler(async () => {
+  const tokenConfigured = (process.env["BOOTSTRAP_SETUP_TOKEN"] ?? "").length >= 16;
+  if (!tokenConfigured) return { available: false };
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { count, error } = await supabaseAdmin
     .from("user_roles")
@@ -39,8 +56,11 @@ export const getBootstrapStatus = createServerFn({ method: "GET" }).handler(asyn
 });
 
 export const bootstrapSuperAdmin = createServerFn({ method: "POST" })
-  .inputValidator((data) => credentialsSchema.parse(data))
+  .inputValidator((data) =>
+    credentialsSchema.extend({ setupToken: z.string().max(256) }).parse(data),
+  )
   .handler(async ({ data }) => {
+    if (!setupTokenMatches(data.setupToken)) throw new Error("Initial setup is not available");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { count, error: statusError } = await supabaseAdmin
       .from("user_roles")

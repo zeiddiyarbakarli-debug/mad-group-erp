@@ -26,12 +26,12 @@ export function FilePreview({ file, onClose }: { file: PreviewFile | null; onClo
   const query = useQuery({
     queryKey: ["signed-url", file?.bucket, file?.path],
     enabled: !!file,
-    staleTime: 4 * 60_000,
+    staleTime: 90_000,
     retry: false,
     queryFn: async () => {
       const { data, error } = await supabase.storage
         .from(file!.bucket)
-        .createSignedUrl(file!.path, 300);
+        .createSignedUrl(file!.path, 120);
       if (error) throw error;
       return data.signedUrl;
     },

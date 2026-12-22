@@ -18,3 +18,10 @@ Do not open a public issue for a security problem. Contact the project owner dir
 ## Automated checks
 - `database/tests/run.sh` rebuilds a scratch Postgres from every migration and runs ~380 role-based probes (7 roles, a second client, a signed-in user with no role). Run it against a scratch database only, never production.
 - `src/test/security-headers.test.ts` covers the HTTP security headers.
+
+## Round 2 (Lovable scanner findings)
+
+- **First-admin setup is closed by default.** `/setup` works only when the secret `BOOTSTRAP_SETUP_TOKEN` (16+ random characters) is set in Lovable Secrets, and the setup key is typed on the page. Remove the secret once the first Super Admin exists.
+- **Signed file/photo links** now last 2 minutes (they were 5-10).
+- **Database:** run `database/security_followup.sql` again (it is safe to re-run). It limits role lookups to the caller (staff excepted), makes the `project-files` storage rule self-contained, stops deactivated users editing their profile, removes dynamic SQL from `attachment_access`, and makes petty-cash expenses wait for approval when no limit is configured.
+- Still manual in Lovable Cloud: turn off public sign-ups and turn on leaked-password protection.

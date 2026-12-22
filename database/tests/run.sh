@@ -10,3 +10,4 @@ for f in "$root"/drizzle/migrations/0*.sql; do psql -q -d madtest -v ON_ERROR_ST
 psql -q -d madtest -v ON_ERROR_STOP=1 -f "$here/00_seed.sql"
 psql -q -d madtest -v ON_ERROR_STOP=1 -f "$here/01_probe_fn.sql"
 psql -d madtest -v ON_ERROR_STOP=0 -f "$here/10_rls_tests.sql"
+psql -d madtest -v ON_ERROR_STOP=1 -f "$here/20_round2.sql"

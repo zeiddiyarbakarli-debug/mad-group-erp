@@ -20,11 +20,11 @@ export function usePhotoUrls(paths: string[]) {
   return useQuery({
     queryKey: ["photo-urls", paths.join("|")],
     enabled: paths.length > 0,
-    staleTime: 8 * 60_000,
+    staleTime: 90_000,
     queryFn: async () => {
       const { data, error } = await supabase.storage
         .from("site-photos")
-        .createSignedUrls(paths, 600);
+        .createSignedUrls(paths, 120);
       if (error) throw error;
       return Object.fromEntries(
         data.flatMap((item) =>
