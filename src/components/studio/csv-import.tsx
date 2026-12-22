@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { fetchCatalogFeed } from "@/lib/studio.functions";
 import { downloadCsv } from "@/lib/csv";
-import { fs, num, txt, useStudio, type FsCategory } from "@/lib/studio";
+import { AVAILABILITY, fs, num, txt, useStudio, type FsCategory } from "@/lib/studio";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useRun } from "./kit";
@@ -77,7 +77,9 @@ export function CsvImport({ categories }: { categories: FsCategory[] }) {
         : [];
     const objs = list.filter((x): x is Record<string, unknown> => !!x && typeof x === "object");
     const keys = Array.from(new Set(objs.flatMap((o) => Object.keys(o))));
-    return [keys, ...objs.map((o) => keys.map((k) => String(o[k] ?? "")))];
+    const cell = (v: unknown) =>
+      v == null ? "" : typeof v === "object" ? JSON.stringify(v) : String(v);
+    return [keys, ...objs.map((o) => keys.map((k) => cell(o[k])))];
   };
 
   const onFeed = async () => {
@@ -112,27 +114,44 @@ export function CsvImport({ categories }: { categories: FsCategory[] }) {
         toast.error(s("csvHint"));
         return;
       }
+      const existing = await fs.from("fs_products").select("sku").not("sku", "is", null);
+      const known = new Set(((existing.data ?? []) as { sku: string }[]).map((x) => x.sku));
       const good: Record<string, unknown>[] = [];
       let skipped = 0;
       for (const r of rows.slice(1)) {
         const get = (k: string) => (idx(k) >= 0 ? (r[idx(k)] ?? "").trim() : "");
         const cat = categories.find((c) => c.code === get("category_code"));
-        const price = num(get("selling_price"));
+        const sell = num(get("selling_price"));
+        const buy = num(get("purchase_price"));
         const currency = get("currency").toUpperCase() || "USD";
         const url = get("source_url");
+        const image = get("image_url");
         const named = get("name_ar") || get("name_en") || get("model") || get("sku");
+        const priced = sell != null || buy != null;
         const priceOk =
-          price == null || (!!get("price_source") && /^\d{4}-\d{2}-\d{2}$/.test(get("price_date")));
+          !priced || (!!get("price_source") && /^\d{4}-\d{2}-\d{2}$/.test(get("price_date")));
+        let specs: Record<string, unknown> = {};
+        try {
+          if (get("specs")) specs = JSON.parse(get("specs")) as Record<string, unknown>;
+        } catch {
+          specs = {};
+        }
+        const sku = get("sku");
         if (
           !cat ||
           !named ||
           !priceOk ||
           !["USD", "SYP"].includes(currency) ||
-          (url && !/^https?:\/\//.test(url))
+          (url && !/^https?:\/\//.test(url)) ||
+          (image && !/^(https:\/\/|\/[^/])/.test(image)) ||
+          (sku && known.has(sku))
         ) {
           skipped++;
           continue;
         }
+        if (sku) known.add(sku);
+        const rights = get("image_rights");
+        const avail = get("availability");
         good.push({
           category_id: cat.id,
           name_ar: txt(get("name_ar")),
@@ -140,14 +159,25 @@ export function CsvImport({ categories }: { categories: FsCategory[] }) {
           manufacturer: txt(get("manufacturer")),
           brand: txt(get("brand")),
           model: txt(get("model")),
-          sku: txt(get("sku")),
-          selling_price: price,
+          sku: txt(sku),
+          color: txt(get("color")),
+          specs,
+          selling_price: sell,
+          purchase_price: buy,
           currency,
-          price_source: price == null ? null : get("price_source"),
-          price_date: price == null ? null : get("price_date"),
+          price_source: priced ? get("price_source") : null,
+          price_date: priced ? get("price_date") : null,
           source_url: txt(url),
           source_name: txt(get("price_source")),
-          availability: "global_reference",
+          image_url: txt(image),
+          image_rights: ["own", "licensed", "manufacturer_permitted", "unknown"].includes(rights)
+            ? rights
+            : image
+              ? "unknown"
+              : null,
+          availability: (AVAILABILITY as readonly string[]).includes(avail)
+            ? avail
+            : "global_reference",
         });
       }
       if (good.length > 0 && (await run(() => fs.from("fs_products").insert(good), false)))

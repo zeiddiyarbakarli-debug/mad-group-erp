@@ -281,13 +281,30 @@ export function LibraryTab({ canWrite, canPrice }: { canWrite: boolean; canPrice
                 const c = catOf(p.category_id);
                 return (
                   <tr key={p.id} className="border-b last:border-0">
-                    <td className="px-3 py-2 font-medium">{productName(p, language)}</td>
+                    <td className="px-3 py-2 font-medium">
+                      <span className="flex items-center gap-3">
+                        {p.image_url ? (
+                          <img
+                            src={p.image_url}
+                            alt=""
+                            loading="lazy"
+                            className="size-10 shrink-0 rounded-md border bg-muted object-contain"
+                          />
+                        ) : null}
+                        {productName(p, language)}
+                      </span>
+                    </td>
                     <td className="px-3 py-2">{c ? localize(c.name_ar, c.name_en) : "—"}</td>
                     <td className="px-3 py-2">{p.brand || p.manufacturer || "—"}</td>
                     <td className="px-3 py-2 text-xs">{s(`av_${p.availability}`)}</td>
                     <td className="numeric px-3 py-2" dir="ltr">
                       {p.selling_price != null ? (
                         money(Number(p.selling_price), p.currency, language)
+                      ) : p.purchase_price != null ? (
+                        <span className="text-muted-foreground">
+                          {s("purchasePrice")}:{" "}
+                          {money(Number(p.purchase_price), p.currency, language)}
+                        </span>
                       ) : (
                         <span className="text-muted-foreground">{s("noPriceYet")}</span>
                       )}
