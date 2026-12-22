@@ -6,7 +6,7 @@ Date: 2026-12-22. Status: **proposed, needs the owner**.
 
 - `AGENTS.md` (written by Lovable) says schema changes must be made in Lovable, and `SECURITY.md` describes settings in Lovable Cloud.
 - Production runs on a separate Supabase project. Request logs show `app.madgroup.tech` using it, and `scripts/site/site.js` points to it.
-- The committed `.env` and `supabase/config.toml` still point to the Lovable backend. A fresh checkout run with `bun run dev` therefore uses a different database from production. The production build presumably gets its values from Cloudflare build variables; this was not verified.
+- The committed `.env` and `supabase/config.toml` still point to the Lovable backend. A fresh checkout run with `bun run dev` therefore uses a different database from production. The live site's code contains the Supabase project, so its values must come from outside the repository, most likely Cloudflare build variables (not verified).
 - Later SQL was applied straight to production, and some of those migrations are not saved in the repository.
 
 The risk: a change made in Lovable goes to the wrong database, or a deploy without the build variables connects the live site to the old one.

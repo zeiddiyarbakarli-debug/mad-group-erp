@@ -34,17 +34,18 @@ TanStack Start on one Cloudflare Worker, Supabase behind it with access rules in
 
 ## Technical risks
 
-| Risk                                                   | Level  | Action                                                        |
-| ------------------------------------------------------ | ------ | ------------------------------------------------------------- |
-| Two backends: committed `.env` differs from production | high   | Decide [0002](../decisions/0002-database-source-of-truth.md)  |
-| A push to `main` goes live with no protection or CI    | high   | Branch rule and CI                                            |
-| Some production migrations exist only in production    | medium | Export them once 0002 is decided                              |
-| Studio access rules have no probes                     | medium | Extend the access suite                                       |
-| Public repository for an internal ERP                  | medium | Owner to confirm it should stay public                        |
-| Studio code is not covered by generated types          | medium | Regenerate `types.ts` after 0002                              |
-| Full content security policy is report-only            | low    | Review reports, then enforce                                  |
-| Two BOQ systems (Studio and quotations)                | low    | Decide whether to merge them before extending either          |
-| Formatting backlog of about 3,200 lint problems        | low    | One formatting-only pull request, leaving out generated files |
+| Risk                                                                                              | Level  | Action                                                        |
+| ------------------------------------------------------------------------------------------------- | ------ | ------------------------------------------------------------- |
+| Two backends: committed `.env` differs from production                                            | high   | Decide [0002](../decisions/0002-database-source-of-truth.md)  |
+| A push to `main` goes live with no protection or CI                                               | high   | Branch rule and CI                                            |
+| Cloudflare build fails on branches, cause unknown (a clean local build and a dry-run deploy pass) | medium | Read the log in Cloudflare before the next merge              |
+| Some production migrations exist only in production                                               | medium | Export them once 0002 is decided                              |
+| Studio access rules have no probes                                                                | medium | Extend the access suite                                       |
+| Public repository for an internal ERP                                                             | medium | Owner to confirm it should stay public                        |
+| Studio code is not covered by generated types                                                     | medium | Regenerate `types.ts` after 0002                              |
+| Full content security policy is report-only                                                       | low    | Review reports, then enforce                                  |
+| Two BOQ systems (Studio and quotations)                                                           | low    | Decide whether to merge them before extending either          |
+| Formatting backlog of about 3,200 lint problems                                                   | low    | One formatting-only pull request, leaving out generated files |
 
 ## Dependencies
 
@@ -67,4 +68,4 @@ See [ROADMAP.md](ROADMAP.md). First: decision 0002, branch protection, CI.
 
 ## Integration status
 
-See [integrations](../integrations/README.md). Working: GitHub, Supabase, browser, web research, DXF and IFC reading. Missing: Cloudflare access, live-site checks.
+See [integrations](../integrations/README.md). Working: GitHub, Supabase, browser, web research, DXF and IFC reading. Missing: Cloudflare access.

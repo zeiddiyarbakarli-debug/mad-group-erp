@@ -20,7 +20,8 @@ State on 2026-12-22, from a Claude Code cloud session. "Tested" means a real cal
 | Filesystem                                                | Built in                      | Tested                                                                                                                     |
 | Web search                                                | `WebSearch`                   | Tested                                                                                                                     |
 | Reading web pages                                         | `web-fetch` agent             | Tested                                                                                                                     |
-| Browser                                                   | Playwright with Chromium      | Tested on the local app. The live site is blocked by the session's network policy                                          |
+| Browser                                                   | Playwright with Chromium      | Tested on the local app                                                                                                    |
+| Live site                                                 | `curl` or browser             | Tested: `madgroup.tech` and `app.madgroup.tech` answer. Both are allowed in the cloud environment                          |
 | Database                                                  | Supabase connector            | Tested: schema, migrations, advisors, logs, read-only SQL, documentation search. Has write access to production: ask first |
 | CAD/BIM files                                             | Local scripts for DXF and IFC | Tested with generated files, not yet with a real project file                                                              |
 | Figma, Linear, Notion                                     | Connectors                    | Tested: identity or context read only                                                                                      |
@@ -31,7 +32,6 @@ State on 2026-12-22, from a Claude Code cloud session. "Tested" means a real cal
 | Service                    | Why                                            | What to do                                                                                         |
 | -------------------------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------------- |
 | Cloudflare                 | Read deploys, build variables, DNS and logs    | Add the Cloudflare connector in Claude's connector settings and sign in                            |
-| Session network access     | Check the live site after a deploy             | Allow `madgroup.tech` and `app.madgroup.tech` in the cloud environment                             |
 | Library documentation      | Current docs for TanStack, Supabase and others | Optional: add the Context7 connector                                                               |
 | Autodesk Product Help      | Help articles only, no file access             | Optional                                                                                           |
 | Autodesk Platform Services | View or convert DWG and RVT                    | Needs an account, credentials and a decision. No connector for it was found in the registry search |
