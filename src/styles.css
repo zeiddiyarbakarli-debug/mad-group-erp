@@ -237,3 +237,48 @@ body[data-language="en"] {
     content: counter(page);
   }
 }
+
+/* App shell: the sidebar is fixed-width and only changes when the user presses the toggle.
+   State lives on <html data-sidebar> (set before first paint), so there is no jump on load and no hover/route-driven movement. */
+.app-aside {
+  width: 250px;
+}
+.app-main {
+  margin-inline-start: 0;
+}
+@media (min-width: 1024px) {
+  .app-main {
+    margin-inline-start: 250px;
+  }
+  html[data-sidebar="collapsed"] .app-main {
+    margin-inline-start: 72px;
+  }
+}
+html[data-sidebar="collapsed"] .app-aside {
+  width: 72px;
+}
+html[data-sidebar="collapsed"] .app-aside .nav-text,
+html[data-sidebar="collapsed"] .app-aside .nav-section {
+  display: none;
+}
+html[data-sidebar="collapsed"] .app-aside .nav-link {
+  justify-content: center;
+  padding-inline: 0;
+}
+html[data-sidebar="collapsed"] .app-aside .nav-head,
+html[data-sidebar="collapsed"] .app-aside .nav-profile {
+  justify-content: center;
+  padding-inline: 0.5rem;
+}
+html[data-sidebar="collapsed"] .app-aside .nav-logo {
+  display: none;
+}
+html:not([data-sidebar="collapsed"]) .app-aside .nav-mark {
+  display: none;
+}
+.nav-sep {
+  display: none;
+}
+html[data-sidebar="collapsed"] .app-aside .nav-sep {
+  display: block;
+}

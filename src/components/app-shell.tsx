@@ -44,6 +44,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 
 type NavItem = {
@@ -202,10 +203,14 @@ export function canOpen(role: AppRole | null, pathname: string) {
 
 function Navigation({
   onNavigate,
-  collapsed = false,
+  tooltips = false,
+  drawer = false,
 }: {
   onNavigate?: () => void;
-  collapsed?: boolean;
+  /** Show a tooltip with the page name (used while the desktop sidebar is collapsed). */
+  tooltips?: boolean;
+  /** The mobile drawer is always expanded, whatever the desktop toggle says. */
+  drawer?: boolean;
 }) {
   const { t, language } = useLanguage();
   const { role, profile } = useAuth();
@@ -217,64 +222,66 @@ function Navigation({
   const sections = [...new Set(visible.map((item) => item.section))];
   return (
     <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
-      <div
-        className={cn(
-          "flex h-16 items-center border-b border-sidebar-border",
-          collapsed ? "justify-center px-2" : "px-6",
-        )}
-      >
-        {collapsed ? <BrandMark /> : <BrandLogo tone="inverse" className="h-7" />}
+      <div className="nav-head flex h-16 shrink-0 items-center border-b border-sidebar-border px-6">
+        <BrandLogo tone="inverse" className={cn("h-7", !drawer && "nav-logo")} />
+        {!drawer && <BrandMark className="nav-mark" />}
       </div>
-      <nav
-        className={cn("flex-1 overflow-y-auto py-5", collapsed ? "px-2" : "px-3")}
-        aria-label={t("menu")}
-      >
-        {sections.map((section) => (
-          <div key={section} className="mb-5">
-            {!collapsed && (
-              <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-sidebar-foreground/75">
-                {t(section)}
-              </p>
+      <nav className="flex-1 overflow-y-auto px-3 py-4" aria-label={t("menu")}>
+        {sections.map((section, sectionIndex) => (
+          <div key={section} className="mb-4">
+            {sectionIndex > 0 && (
+              <div className="nav-sep mx-3 mb-3 border-t border-sidebar-border" />
             )}
-            <ul className="space-y-1">
+            <p className="nav-section mb-1.5 px-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-sidebar-foreground/60">
+              {t(section)}
+            </p>
+            <ul className="space-y-0.5">
               {visible
                 .filter((item) => item.section === section)
                 .map((item) => {
                   const Icon = item.icon;
                   const active = pathname === item.to || pathname.startsWith(`${item.to}/`);
+                  const link = (
+                    <Link
+                      to={item.to}
+                      onClick={onNavigate}
+                      aria-label={t(item.label)}
+                      aria-current={active ? "page" : undefined}
+                      className={cn(
+                        "nav-link group relative flex h-10 items-center gap-3 rounded-md px-3 text-[13px] font-medium",
+                        active
+                          ? "bg-sidebar-accent text-white"
+                          : "text-sidebar-foreground hover:bg-sidebar-accent/60 hover:text-white",
+                      )}
+                    >
+                      {active && (
+                        <span
+                          className="absolute inset-y-2 start-0 w-0.5 rounded-full bg-brass"
+                          aria-hidden
+                        />
+                      )}
+                      <Icon
+                        className={cn(
+                          "size-[18px] shrink-0",
+                          active ? "text-brass" : "text-sidebar-foreground/60",
+                        )}
+                        strokeWidth={1.7}
+                      />
+                      <span className="nav-text truncate">{t(item.label)}</span>
+                    </Link>
+                  );
                   return (
                     <li key={item.to}>
-                      <Link
-                        to={item.to}
-                        onClick={onNavigate}
-                        title={collapsed ? t(item.label) : undefined}
-                        aria-label={collapsed ? t(item.label) : undefined}
-                        aria-current={active ? "page" : undefined}
-                        className={cn(
-                          "group relative flex min-h-11 items-center gap-3 rounded-md text-xs font-medium transition-colors",
-                          collapsed ? "justify-center px-0" : "px-3",
-                          active
-                            ? "bg-sidebar-accent text-white"
-                            : "text-sidebar-foreground hover:bg-sidebar-accent/60 hover:text-white",
-                        )}
-                      >
-                        {active && (
-                          <span
-                            className="absolute inset-y-2 start-0 w-0.5 rounded-full bg-brass"
-                            aria-hidden
-                          />
-                        )}
-                        <Icon
-                          className={cn(
-                            "size-[18px] shrink-0",
-                            active
-                              ? "text-brass"
-                              : "text-sidebar-foreground/60 group-hover:text-sidebar-foreground",
-                          )}
-                          strokeWidth={1.7}
-                        />
-                        {!collapsed && <span className="truncate">{t(item.label)}</span>}
-                      </Link>
+                      {tooltips ? (
+                        <Tooltip>
+                          <TooltipTrigger asChild>{link}</TooltipTrigger>
+                          <TooltipContent side={language === "ar" ? "left" : "right"}>
+                            {t(item.label)}
+                          </TooltipContent>
+                        </Tooltip>
+                      ) : (
+                        link
+                      )}
                     </li>
                   );
                 })}
@@ -282,12 +289,12 @@ function Navigation({
           </div>
         ))}
       </nav>
-      {!collapsed && (
-        <div className="border-t border-sidebar-border p-4">
-          <div className="flex items-center gap-3 rounded-md bg-white/[0.04] p-3">
-            <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-xs font-semibold text-white">
-              {profile?.full_name?.slice(0, 1) ?? "M"}
-            </div>
+      <div className="border-t border-sidebar-border p-3">
+        <div className="nav-profile flex items-center gap-3 rounded-md px-2 py-2">
+          <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-xs font-semibold text-white">
+            {profile?.full_name?.slice(0, 1) ?? "M"}
+          </div>
+          <div className="nav-text min-w-0">
             <div className="min-w-0">
               <p className="truncate text-xs font-medium text-white">
                 {language === "ar"
@@ -300,7 +307,7 @@ function Navigation({
             </div>
           </div>
         </div>
-      )}
+      </div>
     </div>
   );
 }
@@ -336,39 +343,37 @@ export function AppShell({ children }: { children: ReactNode }) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const [open, setOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  // The visual state lives on <html data-sidebar> (set by an inline script before first paint);
+  // React only mirrors it for the toggle icon and tooltips.
   const [collapsed, setCollapsed] = useState(false);
   useEffect(() => {
-    setCollapsed(window.localStorage.getItem("mad-sidebar") === "collapsed");
+    setCollapsed(document.documentElement.getAttribute("data-sidebar") === "collapsed");
   }, []);
-  const toggleCollapsed = () =>
-    setCollapsed((value) => {
-      window.localStorage.setItem("mad-sidebar", value ? "open" : "collapsed");
-      return !value;
-    });
+  const toggleCollapsed = () => {
+    const next = !collapsed;
+    if (next) document.documentElement.setAttribute("data-sidebar", "collapsed");
+    else document.documentElement.removeAttribute("data-sidebar");
+    try {
+      window.localStorage.setItem("mad-sidebar", next ? "collapsed" : "open");
+    } catch {
+      /* storage unavailable: the toggle still works for this visit */
+    }
+    setCollapsed(next);
+  };
   useRealtimeSync(user?.id, role);
   usePublicSettings();
-  const current = navItems.find(
-    (item) => pathname === item.to || pathname.startsWith(`${item.to}/`),
-  );
-  const title =
-    pathname === "/notifications" ? t("notifications") : current ? t(current.label) : "MAD Group";
   const links = navItems
     .filter((item) => role && item.roles.includes(role))
     .map((item) => ({ to: item.to, label: item.label, icon: item.icon }));
   return (
     <div className="min-h-screen bg-background">
-      <aside
-        className={cn(
-          "fixed inset-y-0 start-0 z-40 hidden transition-[width] lg:block",
-          collapsed ? "w-[68px]" : "w-64",
-        )}
-      >
-        <Navigation collapsed={collapsed} />
+      <aside className="app-aside fixed inset-y-0 start-0 z-40 hidden lg:block">
+        <TooltipProvider delayDuration={150}>
+          <Navigation tooltips={collapsed} />
+        </TooltipProvider>
       </aside>
-      <div
-        className={cn("min-h-screen transition-[margin]", collapsed ? "lg:ms-[68px]" : "lg:ms-64")}
-      >
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-2 border-b bg-card/95 px-3 backdrop-blur sm:px-6">
+      <div className="app-main min-h-screen">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-2 border-b bg-card px-3 sm:px-6">
           <div className="flex min-w-0 items-center gap-2">
             <Sheet open={open} onOpenChange={setOpen}>
               <SheetTrigger asChild>
@@ -381,7 +386,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 className="w-72 border-sidebar-border bg-sidebar p-0 text-sidebar-foreground"
               >
                 <SheetTitle className="sr-only">{t("menu")}</SheetTitle>
-                <Navigation onNavigate={() => setOpen(false)} />
+                <Navigation drawer onNavigate={() => setOpen(false)} />
               </SheetContent>
             </Sheet>
             <Button
@@ -393,27 +398,25 @@ export function AppShell({ children }: { children: ReactNode }) {
               title={t(collapsed ? "expandMenu" : "collapseMenu")}
             >
               <ChevronsLeft
-                className={cn(
-                  "size-4 transition-transform rtl:rotate-180",
-                  collapsed && "rotate-180 rtl:rotate-0",
-                )}
+                className={cn("size-4 rtl:rotate-180", collapsed && "rotate-180 rtl:rotate-0")}
               />
             </Button>
-            <p className="truncate text-sm font-semibold">{title}</p>
-          </div>
-          <div className="flex shrink-0 items-center gap-1">
             <Button
               variant="outline"
               size="sm"
               onClick={() => setSearchOpen(true)}
-              className="hidden gap-2 text-xs text-muted-foreground md:inline-flex"
+              className="ms-2 hidden w-64 justify-between gap-2 text-xs font-normal text-muted-foreground md:inline-flex"
             >
-              <Search className="size-3.5" />
-              <span>{t("search")}</span>
+              <span className="flex items-center gap-2">
+                <Search className="size-3.5" />
+                {t("search")}
+              </span>
               <kbd className="numeric rounded border bg-muted px-1.5 text-[10px]" dir="ltr">
                 Ctrl K
               </kbd>
             </Button>
+          </div>
+          <div className="flex shrink-0 items-center gap-1">
             <Button
               variant="ghost"
               size="icon"

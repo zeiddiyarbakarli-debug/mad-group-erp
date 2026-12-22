@@ -320,31 +320,39 @@ function DashboardPage() {
       </section>
 
       {role === "super_admin" && (
-        <section className="mt-3 grid grid-cols-2 gap-3 sm:mt-4 sm:grid-cols-3 sm:gap-4 [&>*:last-child:nth-child(odd)]:col-span-2 sm:[&>*:last-child:nth-child(odd)]:col-span-1">
-          <StatCard label={t("pendingApprovals")} icon={FileClock}>
-            <p className="numeric text-3xl font-semibold">
-              {formatNumber(data.pendingBlueprints + data.pendingChanges, language)}
-            </p>
-            <p className="mt-2 text-[11px] text-muted-foreground">
-              {formatNumber(data.pendingBlueprints, language)} {t("blueprints_")} ·{" "}
-              {formatNumber(data.pendingChanges, language)} {t("changeOrders")}
-            </p>
-          </StatCard>
-          <StatCard label={t("delayedTasks")} icon={AlarmClock}>
-            <p
-              className={cn(
-                "numeric text-3xl font-semibold",
-                lateTasks.length > 0 && "text-destructive",
+        <section className="card-surface mt-4 grid grid-cols-3 divide-x divide-border rtl:divide-x-reverse">
+          {[
+            {
+              label: t("pendingApprovals"),
+              value: data.pendingBlueprints + data.pendingChanges,
+              note: `${formatNumber(data.pendingBlueprints, language)} ${t("blueprints_")} · ${formatNumber(data.pendingChanges, language)} ${t("changeOrders")}`,
+              alert: false,
+            },
+            {
+              label: t("delayedTasks"),
+              value: lateTasks.length,
+              note: "",
+              alert: lateTasks.length > 0,
+            },
+            { label: t("openSnags"), value: data.openSnags, note: "", alert: false },
+          ].map((item) => (
+            <div key={item.label} className="min-w-0 px-3 py-3.5 sm:px-5 sm:py-4">
+              <p className="truncate text-xs font-medium text-muted-foreground">{item.label}</p>
+              <p
+                className={cn(
+                  "numeric mt-1.5 text-2xl font-semibold",
+                  item.alert && "text-destructive",
+                )}
+              >
+                {formatNumber(item.value, language)}
+              </p>
+              {item.note && (
+                <p className="mt-1 hidden truncate text-[11px] text-muted-foreground sm:block">
+                  {item.note}
+                </p>
               )}
-            >
-              {formatNumber(lateTasks.length, language)}
-            </p>
-          </StatCard>
-          <StatCard label={t("openSnags")} icon={TriangleAlert}>
-            <p className="numeric text-3xl font-semibold">
-              {formatNumber(data.openSnags, language)}
-            </p>
-          </StatCard>
+            </div>
+          ))}
         </section>
       )}
 

@@ -1,10 +1,12 @@
 import type { ReactNode } from "react";
+import { useRouterState } from "@tanstack/react-router";
 import {
   AlertCircle,
   Archive,
   Ban,
   CheckCircle2,
   CircleDashed,
+  ChevronRight,
   CircleDot,
   Clock3,
   Inbox,
@@ -18,35 +20,52 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useLanguage, type TranslationKey } from "@/lib/i18n";
+import { navItems } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
+/** Section › page trail shown above every page title (the admin area draws its own). */
+function Trail() {
+  const { t } = useLanguage();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  if (pathname.startsWith("/admin")) return null;
+  const item = navItems.find(
+    (entry) => pathname === entry.to || pathname.startsWith(`${entry.to}/`),
+  );
+  if (!item) return null;
+  return (
+    <nav
+      aria-label={t("breadcrumb")}
+      className="mb-2 flex items-center gap-1.5 text-xs text-muted-foreground"
+    >
+      <span>{t(item.section)}</span>
+      <ChevronRight className="size-3 rtl:rotate-180" aria-hidden />
+      <span className="text-foreground/80">{t(item.label)}</span>
+    </nav>
+  );
+}
+
+/** One header for every page: trail, title, short description, then the page actions. */
 export function PageHeader({
-  eyebrow,
   title,
   description,
   actions,
 }: {
+  /** Kept for existing callers; the trail above the title replaces it. */
   eyebrow?: string;
   title: string;
   description?: string;
   actions?: ReactNode;
 }) {
   return (
-    <div className="mb-7 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
-        {eyebrow && (
-          <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-            {eyebrow}
-          </p>
-        )}
-        <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-[28px]">
-          {title}
-        </h1>
+        <Trail />
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">{title}</h1>
         {description && (
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">{description}</p>
+          <p className="mt-1.5 max-w-2xl text-sm leading-6 text-muted-foreground">{description}</p>
         )}
       </div>
       {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}

@@ -65,7 +65,7 @@ export function PhotoGallery({ photos }: { photos: Photo[] }) {
                       src={url}
                       alt={caption}
                       loading="lazy"
-                      className="size-full object-cover transition-transform group-hover:scale-[1.02]"
+                      className="size-full object-cover"
                     />
                   ) : (
                     <div className="flex size-full items-center justify-center">
