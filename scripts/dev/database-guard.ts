@@ -19,17 +19,21 @@ export function applyDevelopmentDatabase(env: Env, file = ".env.development"): v
   }
 }
 
+/** The owner's limit for the agent's trial, approved on 2026-12-22. Live needs its own value in the hosting settings. */
+export const TRIAL_MONTHLY_USD = "20";
+
 /**
  * Settings of the Cloudflare preview Worker. Previews inherit nothing from the live Worker, and server code
  * reads the database address when it runs. Only public values: this file and the build log are public.
  */
 export function previewWorker(env: Env) {
-  const vars = Object.fromEntries(
+  const vars: Record<string, string> = Object.fromEntries(
     ["PROJECT_ID", "URL", "PUBLISHABLE_KEY"].map((name) => [
       `SUPABASE_${name}`,
       env[`SUPABASE_${name}`] ?? "",
     ]),
   );
+  vars["MAD_AGENT_MONTHLY_USD"] = TRIAL_MONTHLY_USD;
   return { cloudflare: { deployConfig: true, wrangler: { previews: { vars } } } };
 }
 

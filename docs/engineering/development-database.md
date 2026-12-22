@@ -20,7 +20,9 @@ The check is `scripts/dev/database-guard.ts`, called by `vite.config.ts` and tes
 
 ## Cloudflare previews
 
-A push to any branch other than `main` runs `npx wrangler preview` in Cloudflare. That command needs a `previews` block, which `vite.config.ts` adds only to those builds: the live Worker's settings do not change. The block holds the three public development values. Previews inherit no variables or secrets from the live Worker.
+A push to any branch other than `main` runs `npx wrangler preview` in Cloudflare. That command needs a `previews` block, which `vite.config.ts` adds only to those builds: the live Worker's settings do not change. The block holds the three public development values and the agent's trial limit (20 USD a month). Previews inherit no variables or secrets from the live Worker.
+
+The agent needs one secret, `ANTHROPIC_API_KEY`: in Cloudflare open the Worker, Settings, Variables and secrets, switch to **Previews Base** and add it as a secret. Only previews created after that receive it, so an existing branch needs a new branch name.
 
 Preview links are public by default. Creating users inside a preview does not work, because it has no secret key.
 

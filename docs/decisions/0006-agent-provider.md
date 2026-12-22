@@ -1,6 +1,6 @@
 # 0006: The agent runs on Claude, inside our own server
 
-Date: 2026-12-22. Status: accepted provisionally by the owner. Open: the provider's confirmation about users in Damascus, the monthly limit, and consent to send drawings.
+Date: 2026-12-22. Status: accepted by the owner, who also agreed to send drawings and apartment information to Anthropic, with a trial limit of 20 USD a month. Open: the provider's confirmation about users in Damascus.
 
 ## Context
 
@@ -17,6 +17,7 @@ The owner wants an agent that does the work from a drawing and a description. It
 Option C, with the official SDK and Claude Opus 5.6. This is an exception to the gateway rule in `AGENTS.md`.
 
 - Without `ANTHROPIC_API_KEY` and `MAD_AGENT_MONTHLY_USD` the agent is off. `MAD_AGENT_RUN_USD` (default 5) limits one task.
+- The trial runs on a Cloudflare preview with the development database. Its limit is in `scripts/dev/database-guard.ts`; only the key is entered by hand.
 - The limit is checked before each call, so one call can pass it by its own cost.
 - The model receives drawings, the owner's text, measurements, budget and style. It does not receive the client's name, address, tower, file title or notes. A drawing is sent as it is, including its title block.
 - This model requires the provider to keep requests for 30 days. If its safety filter declines a request, the provider answers with another Claude model.
