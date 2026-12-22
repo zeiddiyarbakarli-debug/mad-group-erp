@@ -4,6 +4,8 @@ export type Language = "ar" | "en";
 
 const dictionary = {
   ar: {
+    expired: "منتهي الصلاحية",
+    remove: "إزالة",
     qTitle: "عروض الأسعار",
     qDocument: "عرض سعر رسمي",
     qVersion: "الإصدار",
@@ -642,6 +644,8 @@ const dictionary = {
     errConfigInvalid: "ملف الإعدادات غير صالح.",
   },
   en: {
+    expired: "Expired",
+    remove: "Remove",
     qTitle: "Quotations",
     qDocument: "Official quotation",
     qVersion: "Version",
