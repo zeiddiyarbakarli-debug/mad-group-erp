@@ -20,6 +20,9 @@ import { LibraryTab } from "@/components/studio/library";
 import { PropertyForm } from "@/components/studio/property";
 import { ProposalTab } from "@/components/studio/proposal";
 import { RoomsTab, useRooms } from "@/components/studio/rooms";
+import { ScheduleTab } from "@/components/studio/schedule";
+import { SelectionsTab } from "@/components/studio/selections";
+import { VisualsTab } from "@/components/studio/visuals";
 
 export const Route = createFileRoute("/_authenticated/studio")({
   head: pageHead("Finishing Studio"),
@@ -32,9 +35,9 @@ const STAGE_TAB: Record<Stage, string> = {
   design: "drawings",
   engineering: "assemblies",
   products: "library",
-  specs: "assemblies",
+  specs: "selections",
   boq: "boq",
-  visuals: "proposal",
+  visuals: "visuals",
   proposal: "proposal",
 };
 
@@ -252,6 +255,20 @@ function Detail({ id }: { id: string }) {
         </TabsContent>
         <TabsContent value="library">
           <LibraryTab canWrite={canWrite} canPrice={canPrice} />
+        </TabsContent>
+        <TabsContent value="selections">
+          <SelectionsTab project={p} rooms={rooms.data ?? []} canWrite={canWrite} />
+        </TabsContent>
+        <TabsContent value="schedule">
+          <ScheduleTab project={p} canWrite={canWrite} />
+        </TabsContent>
+        <TabsContent value="visuals">
+          <VisualsTab
+            fsId={id}
+            rooms={rooms.data ?? []}
+            canWrite={canWrite}
+            locked={p.status === "converted"}
+          />
         </TabsContent>
         <TabsContent value="assemblies">
           <AssembliesTab canWrite={canWrite} />

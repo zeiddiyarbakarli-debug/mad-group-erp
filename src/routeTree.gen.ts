@@ -31,6 +31,7 @@ import { Route as AuthenticatedQuotationsRouteImport } from './routes/_authentic
 import { Route as AuthenticatedStudioRouteImport } from './routes/_authenticated/studio'
 import { Route as AuthenticatedSuppliersRouteImport } from './routes/_authenticated/suppliers'
 import { Route as AuthenticatedUsersRouteImport } from './routes/_authenticated/users'
+import { Route as ProposalTokenRouteImport } from './routes/proposal.$token'
 import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated/admin/index'
 import { Route as AuthenticatedAdminAuditRouteImport } from './routes/_authenticated/admin/audit'
 import { Route as AuthenticatedAdminBlueprintsRouteImport } from './routes/_authenticated/admin/blueprints'
@@ -158,6 +159,11 @@ const AuthenticatedUsersRoute = AuthenticatedUsersRouteImport.update({
   path: '/users',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
+const ProposalTokenRoute = ProposalTokenRouteImport.update({
+  id: '/proposal/$token',
+  path: '/proposal/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedAdminIndexRoute = AuthenticatedAdminIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -258,6 +264,7 @@ export interface FileRoutesByFullPath {
   '/studio': typeof AuthenticatedStudioRoute
   '/suppliers': typeof AuthenticatedSuppliersRoute
   '/users': typeof AuthenticatedUsersRoute
+  '/proposal/$token': typeof ProposalTokenRoute
   '/admin/audit': typeof AuthenticatedAdminAuditRoute
   '/admin/blueprints': typeof AuthenticatedAdminBlueprintsRoute
   '/admin/links': typeof AuthenticatedAdminLinksRoute
@@ -294,6 +301,7 @@ export interface FileRoutesByTo {
   '/studio': typeof AuthenticatedStudioRoute
   '/suppliers': typeof AuthenticatedSuppliersRoute
   '/users': typeof AuthenticatedUsersRoute
+  '/proposal/$token': typeof ProposalTokenRoute
   '/admin/audit': typeof AuthenticatedAdminAuditRoute
   '/admin/blueprints': typeof AuthenticatedAdminBlueprintsRoute
   '/admin/links': typeof AuthenticatedAdminLinksRoute
@@ -333,6 +341,7 @@ export interface FileRoutesById {
   '/_authenticated/studio': typeof AuthenticatedStudioRoute
   '/_authenticated/suppliers': typeof AuthenticatedSuppliersRoute
   '/_authenticated/users': typeof AuthenticatedUsersRoute
+  '/proposal/$token': typeof ProposalTokenRoute
   '/_authenticated/admin/audit': typeof AuthenticatedAdminAuditRoute
   '/_authenticated/admin/blueprints': typeof AuthenticatedAdminBlueprintsRoute
   '/_authenticated/admin/links': typeof AuthenticatedAdminLinksRoute
@@ -372,6 +381,7 @@ export interface FileRouteTypes {
     | '/studio'
     | '/suppliers'
     | '/users'
+    | '/proposal/$token'
     | '/admin/audit'
     | '/admin/blueprints'
     | '/admin/links'
@@ -408,6 +418,7 @@ export interface FileRouteTypes {
     | '/studio'
     | '/suppliers'
     | '/users'
+    | '/proposal/$token'
     | '/admin/audit'
     | '/admin/blueprints'
     | '/admin/links'
@@ -446,6 +457,7 @@ export interface FileRouteTypes {
     | '/_authenticated/studio'
     | '/_authenticated/suppliers'
     | '/_authenticated/users'
+    | '/proposal/$token'
     | '/_authenticated/admin/audit'
     | '/_authenticated/admin/blueprints'
     | '/_authenticated/admin/links'
@@ -466,6 +478,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRoute: typeof AuthenticatedRouteWithChildren
   SetupRoute: typeof SetupRoute
+  ProposalTokenRoute: typeof ProposalTokenRoute
   LovableEmailTransactionalPreviewRoute: typeof LovableEmailTransactionalPreviewRoute
 }
 
@@ -624,6 +637,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/users'
       preLoaderRoute: typeof AuthenticatedUsersRouteImport
       parentRoute: typeof AuthenticatedRoute
+    }
+    '/proposal/$token': {
+      id: '/proposal/$token'
+      path: '/proposal/$token'
+      fullPath: '/proposal/$token'
+      preLoaderRoute: typeof ProposalTokenRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/_authenticated/admin/': {
       id: '/_authenticated/admin/'
@@ -813,6 +833,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRoute: AuthenticatedRouteWithChildren,
   SetupRoute: SetupRoute,
+  ProposalTokenRoute: ProposalTokenRoute,
   LovableEmailTransactionalPreviewRoute: LovableEmailTransactionalPreviewRoute,
 }
 export const routeTree = rootRouteImport

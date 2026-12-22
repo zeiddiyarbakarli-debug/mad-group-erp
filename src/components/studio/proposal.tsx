@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CheckCircle2, Circle, Printer } from "lucide-react";
 import { toast } from "sonner";
@@ -7,6 +7,7 @@ import {
   boqTotals,
   fs,
   money,
+  printNode,
   useStudio,
   type FsBoq,
   type FsDrawing,
@@ -19,6 +20,7 @@ import { BrandLogo } from "@/components/brand-logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Empty, useRun } from "./kit";
+import { SharePanel } from "./share";
 
 export function useVersions(fsId: string) {
   return useQuery({
@@ -58,6 +60,7 @@ export function ProposalTab({
   ]);
   const [selected, setSelected] = useState<string | null>(null);
   const [note, setNote] = useState("");
+  const docRef = useRef<HTMLDivElement>(null);
   const list = versions.data ?? [];
   const current = list.find((v) => v.id === selected) ?? list[0];
   const flags = boqFlags(boq);
@@ -113,6 +116,11 @@ export function ProposalTab({
         .from("fs_projects")
         .update({ status: status === "issued" ? "proposal_issued" : "approved" })
         .eq("id", project.id);
+  };
+
+  const convert = async () => {
+    const ok = await run(() => fs.rpc("fs_convert_to_project", { _fs: project.id }));
+    if (ok) toast.success(s("converted"));
   };
 
   const newRevision = async () => {
@@ -173,6 +181,35 @@ export function ProposalTab({
           {s("immutable")} {s("phase5")}
         </p>
       </section>
+
+      {(project.status === "approved" || project.status === "converted") && (
+        <section className="card-surface no-print p-5">
+          {project.status === "converted" ? (
+            <p className="text-sm">
+              {s("converted")} ·{" "}
+              <span className="numeric" dir="ltr">
+                {project.converted_at?.slice(0, 10)}
+              </span>
+            </p>
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-xs text-muted-foreground">
+                {project.unit_id && project.project_id ? s("convertHint") : s("convertNeeds")}
+              </p>
+              {canWrite && (
+                <Button
+                  disabled={!project.unit_id || !project.project_id}
+                  onClick={() => void convert()}
+                >
+                  {s("convert")}
+                </Button>
+              )}
+            </div>
+          )}
+        </section>
+      )}
+
+      <SharePanel fsId={project.id} versions={list} canWrite={canWrite} />
 
       <section className="no-print">
         <h3 className="mb-3 text-sm font-semibold">{s("versions")}</h3>
@@ -243,16 +280,22 @@ export function ProposalTab({
       {current && (
         <section>
           <div className="no-print mb-3 flex justify-end">
-            <Button size="sm" variant="outline" onClick={() => window.print()}>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => docRef.current && printNode(docRef.current, language)}
+            >
               <Printer className="size-4" /> {s("printPdf")}
             </Button>
           </div>
-          <ProposalDocument
-            snap={current.snapshot}
-            revision={current.revision}
-            language={language}
-            s={s}
-          />
+          <div ref={docRef}>
+            <ProposalDocument
+              snap={current.snapshot}
+              revision={current.revision}
+              language={language}
+              s={s}
+            />
+          </div>
         </section>
       )}
     </div>
@@ -280,7 +323,7 @@ export function ProposalDocument({
       className="print-sheet card-surface mx-auto max-w-[210mm] bg-white p-10 text-foreground"
       dir={language === "ar" ? "rtl" : "ltr"}
     >
-      <header className="print-header flex items-start justify-between border-b pb-6">
+      <div className="print-header flex items-start justify-between border-b pb-6">
         <BrandLogo tone="color" className="h-8 w-auto" />
         <div className="text-end text-xs text-muted-foreground">
           <p className="numeric" dir="ltr">
@@ -290,7 +333,7 @@ export function ProposalDocument({
             {snap.generated_at.slice(0, 10)}
           </p>
         </div>
-      </header>
+      </div>
       <h2 className="mt-8 text-2xl font-semibold tracking-tight">
         {s("proposalFor")} {p.client_name || p.title}
       </h2>
@@ -413,9 +456,9 @@ export function ProposalDocument({
           </ul>
         </section>
       )}
-      <footer className="print-footer mt-10 border-t pt-4 text-[11px] text-muted-foreground">
+      <div className="print-footer mt-10 border-t pt-4 text-[11px] text-muted-foreground">
         {s("illustrationNote")}
-      </footer>
+      </div>
     </article>
   );
 }

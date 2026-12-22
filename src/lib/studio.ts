@@ -100,6 +100,8 @@ export type FsProject = {
   duration_days: number | null;
   source_ref: string | null;
   source_note: string | null;
+  converted_stage_id: string | null;
+  converted_at: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -587,6 +589,98 @@ const D: Record<string, [string, string]> = {
   r_specs: ["كل المواصفات معتمدة", "All specifications approved"],
   needsInput: ["بيانات ناقصة", "Missing data"],
   confirmDelete: ["تأكيد الحذف", "Confirm delete"],
+
+  // phases 2-5
+  tabVisuals: ["المرئيات", "Visuals"],
+  tabSchedule: ["الجدول الزمني", "Schedule"],
+  tabSelections: ["اختيارات الغرف", "Room selections"],
+  addVisual: ["إضافة صورة", "Add image"],
+  visualTitle: ["العنوان", "Title"],
+  caption: ["وصف", "Caption"],
+  visualKind: ["النوع", "Kind"],
+  vk_mood_board: ["لوحة مزاج", "Mood board"],
+  vk_reference: ["مرجع", "Reference"],
+  vk_render: ["تصور", "Render"],
+  vk_material_sample: ["عينة مادة", "Material sample"],
+  vk_photo: ["صورة", "Photo"],
+  isGenerated: ["صورة مولّدة بالذكاء الاصطناعي (توضيحية)", "AI-generated image (illustrative)"],
+  illustrative: ["توضيحي", "Illustrative"],
+  clientVisible: ["تظهر للعميل", "Visible to the client"],
+  visualsHint: [
+    "الصور المولّدة تُعرض دائماً كتوضيحية، وليست صور منتجات حقيقية ولا مخططات تنفيذ.",
+    "Generated images are always labelled illustrative: they are not real product photos or construction drawings.",
+  ],
+  noVisuals: ["لا توجد صور بعد.", "No images yet."],
+  badImage: [
+    "الصورة يجب أن تكون JPG أو PNG أو WebP حتى 10 MB",
+    "The image must be JPG, PNG or WebP up to 10 MB",
+  ],
+  addTask: ["إضافة نشاط", "Add activity"],
+  startDay: ["يوم البداية", "Start day"],
+  durationDays: ["المدة بالأيام", "Duration (days)"],
+  scheduleSpan: ["مجموع الجدول", "Schedule span"],
+  days: ["يوم", "days"],
+  scheduleOver: [
+    "الجدول أطول من المدة المعلنة للملف",
+    "The schedule is longer than the file duration",
+  ],
+  scheduleHint: [
+    "الأيام نسبية من بداية التنفيذ. لا توجد مدد افتراضية: أدخلها من خبرتك أو من المقاول.",
+    "Days are relative to the execution start. There are no default durations: enter them from experience or from the contractor.",
+  ],
+  noSchedule: ["لا توجد أنشطة بعد.", "No activities yet."],
+  slot: ["البند (أرضية، جدار...)", "Slot (floor, wall...)"],
+  roleSel: ["الدور", "Role"],
+  role_selected: ["مختار", "Selected"],
+  role_alternative: ["بديل", "Alternative"],
+  addSelection: ["إضافة اختيار", "Add selection"],
+  noSelections: ["لا توجد اختيارات بعد.", "No selections yet."],
+  compare: ["مقارنة", "Comparison"],
+  share: ["رابط العميل", "Client link"],
+  createLink: ["إنشاء رابط", "Create link"],
+  copyLink: ["نسخ الرابط", "Copy link"],
+  linkCopied: ["تم نسخ الرابط", "Link copied"],
+  revoke: ["إلغاء الرابط", "Revoke"],
+  revoked: ["ملغى", "Revoked"],
+  responses: ["ردود العميل", "Client responses"],
+  noResponses: ["لا توجد ردود بعد.", "No responses yet."],
+  dec_approved: ["موافق", "Approved"],
+  dec_rejected: ["مرفوض", "Rejected"],
+  dec_alternative_requested: ["يطلب بديلاً", "Alternative requested"],
+  shareHint: [
+    "الرابط يعرض نسخة صادرة فقط، بأسعار البيع دون أي تكاليف داخلية. من يملك الرابط يستطيع الرد.",
+    "The link shows an issued version only, with selling prices and no internal costs. Anyone with the link can respond.",
+  ],
+  convert: ["تحويل إلى مشروع تنفيذ", "Convert to execution project"],
+  converted: ["تم التحويل إلى مرحلة تنفيذ", "Converted to an execution stage"],
+  convertHint: [
+    "ينشئ مرحلة إكساء للوحدة بمهمة لكل حرفة في جدول الكميات.",
+    "Creates a finishing stage for the unit with one task per trade in the BOQ.",
+  ],
+  convertNeeds: [
+    "يتطلب عرضاً معتمداً وربط الملف بمشروع ووحدة",
+    "Needs an approved proposal and a linked project and unit",
+  ],
+  importCsv: ["استيراد CSV", "Import CSV"],
+  csvTemplate: ["قالب CSV", "CSV template"],
+  csvHint: [
+    "كل صف يحتاج رمز فئة موجود؛ الأسعار تُقبل فقط مع مصدر وتاريخ.",
+    "Each row needs an existing category code; prices are accepted only with a source and a date.",
+  ],
+  csvResult: ["تم استيراد", "Imported"],
+  csvSkipped: ["صفوف مرفوضة", "Rows skipped"],
+  print: ["طباعة", "Print"],
+  yourDecision: ["قرارك", "Your decision"],
+  yourName: ["اسمك", "Your name"],
+  yourComment: ["ملاحظة", "Comment"],
+  approveAll: ["الموافقة على العرض كاملاً", "Approve the whole proposal"],
+  sent: ["تم إرسال ردك", "Your response was sent"],
+  linkInvalid: ["هذا الرابط غير صالح أو منتهي.", "This link is invalid or expired."],
+  readOnly: ["هذه النسخة لم تعد تستقبل ردوداً.", "This version no longer accepts responses."],
+  publicNote: [
+    "المبالغ بالأسعار المعروضة في هذه النسخة. أي صور توليدية توضيحية فقط.",
+    "Amounts are as priced in this version. Any generated images are illustrative only.",
+  ],
   deleteHint: ["لا يمكن التراجع عن الحذف.", "This cannot be undone."],
 };
 export type StudioKey = keyof typeof D;
@@ -613,4 +707,19 @@ export async function checkDrawingFile(file: File): Promise<string | null> {
   return mime && ["application/pdf", "image/png", "image/jpeg", "image/webp"].includes(mime)
     ? mime
     : null;
+}
+
+/** Opens the node in a clean window with the app's stylesheets and prints it, so the page chrome never leaks into the sheet. */
+export function printNode(node: HTMLElement, language: "ar" | "en") {
+  const win = window.open("", "_blank");
+  if (!win) return false;
+  const styles = Array.from(document.querySelectorAll('link[rel="stylesheet"], style'))
+    .map((el) => el.outerHTML)
+    .join("");
+  win.document.write(
+    `<!doctype html><html lang="${language}" dir="${language === "ar" ? "rtl" : "ltr"}"><head><meta charset="utf-8"><title>MAD Group</title>${styles}<style>@page{size:A4;margin:14mm}body{background:#fff}article{border:0!important;box-shadow:none!important;max-width:none!important;padding:0!important}</style></head><body>${node.outerHTML}</body></html>`,
+  );
+  win.document.close();
+  win.onload = () => setTimeout(() => win.print(), 400);
+  return true;
 }

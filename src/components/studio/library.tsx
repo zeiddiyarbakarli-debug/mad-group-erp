@@ -21,6 +21,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { CsvImport } from "./csv-import";
 import { Empty, Pick, TextIn, useRun } from "./kit";
 
 export function useCategories() {
@@ -250,6 +251,7 @@ export function LibraryTab({ canWrite, canPrice }: { canWrite: boolean; canPrice
           </>
         )}
       </div>
+      {canWrite && <CsvImport categories={categories} />}
       {list.length === 0 ? (
         <Empty text={s("noProducts")} />
       ) : (
