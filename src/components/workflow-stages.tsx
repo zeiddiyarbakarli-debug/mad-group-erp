@@ -211,9 +211,9 @@ export function WorkflowStages({
                       const mayUpdate = canManage || task.assignee_id === user?.id;
                       return (
                         <div key={task.id} className="rounded-md border bg-background/60 p-3">
-                          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 sm:flex sm:gap-4">
+                          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
                             <div className="min-w-0 flex-1">
-                              <p className="truncate text-xs font-medium">
+                              <p className="text-xs font-medium sm:truncate">
                                 {localize(task.title_ar, task.title_en)}
                               </p>
                               <div className="mt-1.5 flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
@@ -231,7 +231,7 @@ export function WorkflowStages({
                                 </span>
                               </div>
                             </div>
-                            <div className="flex flex-wrap items-center justify-end gap-1.5">
+                            <div className="flex flex-wrap items-center gap-1.5 sm:justify-end">
                               {mayUpdate ? (
                                 <Select
                                   value={waiting?.status ?? task.status}

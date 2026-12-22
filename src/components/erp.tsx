@@ -214,14 +214,14 @@ export function StatCard({
   to?: ReactNode;
 }) {
   return (
-    <article className="card-surface relative overflow-hidden p-5">
+    <article className="card-surface relative overflow-hidden p-3.5 sm:p-5">
       <div className="flex items-start justify-between gap-3">
         <p className="text-xs font-medium text-muted-foreground">{label}</p>
-        <div className="flex size-9 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
+        <div className="hidden size-9 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground sm:flex">
           <Icon className="size-4" strokeWidth={1.7} />
         </div>
       </div>
-      <div className="mt-4">{children}</div>
+      <div className="mt-3 sm:mt-4">{children}</div>
       {to}
     </article>
   );

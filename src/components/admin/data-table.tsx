@@ -98,7 +98,7 @@ export function DataTable<T>({
     setPage(0);
   }, [text, rows.length]);
   const slice = visible.slice(safePage * pageSize, safePage * pageSize + pageSize);
-  const cellPad = density === "compact" ? "px-3 py-1.5" : "px-4 py-3";
+  const cellPad = density === "compact" ? "px-3 py-1.5" : "px-2.5 py-3 sm:px-4";
 
   return (
     <div className="card-surface overflow-hidden">
@@ -138,7 +138,7 @@ export function DataTable<T>({
         <EmptyState title={emptyTitle ?? t("empty")} />
       ) : (
         <div className="max-h-[68vh] overflow-auto">
-          <table className="w-full min-w-max border-collapse text-xs sm:min-w-full">
+          <table className="w-full min-w-full border-collapse text-xs">
             <thead className="sticky top-0 z-10 bg-card shadow-[0_1px_0_var(--border)]">
               <tr>
                 {columns.map((column) => {

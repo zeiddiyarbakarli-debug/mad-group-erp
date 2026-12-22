@@ -232,7 +232,7 @@ function Navigation({
         {sections.map((section) => (
           <div key={section} className="mb-5">
             {!collapsed && (
-              <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-sidebar-foreground/60">
+              <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-sidebar-foreground/75">
                 {t(section)}
               </p>
             )}

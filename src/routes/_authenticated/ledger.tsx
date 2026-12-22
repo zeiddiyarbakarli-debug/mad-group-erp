@@ -65,7 +65,18 @@ function LedgerPage() {
   const exportCsv = (currency: "USD" | "SYP") =>
     downloadCsv(
       `ledger-${currency}-${todayIso()}.csv`,
-      ["date", "direction", "category", "description", "amount", "currency", "fx_rate", "project", "unit", "reversal_of"],
+      [
+        "date",
+        "direction",
+        "category",
+        "description",
+        "amount",
+        "currency",
+        "fx_rate",
+        "project",
+        "unit",
+        "reversal_of",
+      ],
       rows
         .filter((row) => row.currency === currency)
         .map((row) => [
@@ -110,9 +121,17 @@ function LedgerPage() {
         canCreate={finance}
         canEdit={() => false}
         canDelete={() => false}
-        search={(row) => `${row.description_ar} ${row.description_en} ${row.counterparty_name ?? ""}`}
+        search={(row) =>
+          `${row.description_ar} ${row.description_en} ${row.counterparty_name ?? ""}`
+        }
         columns={[
-          { key: "date", header: t("date"), cell: (row) => formatDate(row.transaction_date, language), sort: (row) => row.transaction_date },
+          {
+            key: "date",
+            header: t("date"),
+            className: "max-w-28 sm:max-w-none",
+            cell: (row) => formatDate(row.transaction_date, language),
+            sort: (row) => row.transaction_date,
+          },
           {
             key: "desc",
             header: t("description"),
@@ -121,27 +140,70 @@ function LedgerPage() {
                 <p className="truncate">{localize(row.description_ar, row.description_en)}</p>
                 <p className="text-[11px] text-muted-foreground">
                   {t(categoryKey(row.category))}
-                  {row.reverses_id ? ` · ${t("reversal")}` : reversed.has(row.id) ? ` · ${t("reversed")}` : ""}
+                  {row.reverses_id
+                    ? ` · ${t("reversal")}`
+                    : reversed.has(row.id)
+                      ? ` · ${t("reversed")}`
+                      : ""}
                 </p>
               </div>
             ),
           },
-          { key: "dir", header: t("direction"), cell: (row) => t(row.direction === "in" ? "cashIn" : "cashOut"), hideOnMobile: true },
+          {
+            key: "dir",
+            header: t("direction"),
+            cell: (row) => t(row.direction === "in" ? "cashIn" : "cashOut"),
+            hideOnMobile: true,
+          },
           {
             key: "amount",
             header: t("amount"),
-            className: "text-end",
-            cell: (row) => <span className="numeric font-semibold">{formatMoney(row.amount, row.currency, language)}</span>,
+            className: "whitespace-nowrap text-end",
+            cell: (row) => (
+              <span className="numeric font-semibold">
+                {formatMoney(row.amount, row.currency, language)}
+              </span>
+            ),
             sort: (row) => Number(row.amount),
           },
-          { key: "fx", header: t("fxRate"), cell: (row) => <span className="numeric">{row.manual_fx_rate ?? "—"}</span>, hideOnMobile: true },
-          { key: "project", header: t("project"), cell: (row) => projectLabel(row.project_id), hideOnMobile: true },
+          {
+            key: "fx",
+            header: t("fxRate"),
+            cell: (row) => <span className="numeric">{row.manual_fx_rate ?? "—"}</span>,
+            hideOnMobile: true,
+          },
+          {
+            key: "project",
+            header: t("project"),
+            cell: (row) => projectLabel(row.project_id),
+            hideOnMobile: true,
+          },
         ]}
         filters={[
-          { key: "currency", label: "currency", options: currencyOptions, match: (row, value) => row.currency === value },
-          { key: "direction", label: "direction", options: dirs, match: (row, value) => row.direction === value },
-          { key: "category", label: "category", options: cats, match: (row, value) => row.category === value },
-          { key: "project", label: "project", options: projectOptions, match: (row, value) => row.project_id === value },
+          {
+            key: "currency",
+            label: "currency",
+            options: currencyOptions,
+            match: (row, value) => row.currency === value,
+          },
+          {
+            key: "direction",
+            label: "direction",
+            options: dirs,
+            match: (row, value) => row.direction === value,
+          },
+          {
+            key: "category",
+            label: "category",
+            options: cats,
+            match: (row, value) => row.category === value,
+          },
+          {
+            key: "project",
+            label: "project",
+            options: projectOptions,
+            match: (row, value) => row.project_id === value,
+          },
         ]}
         fields={[
           { name: "transaction_date", label: "date", type: "date", half: true },
@@ -150,19 +212,60 @@ function LedgerPage() {
           { name: "description_ar", label: "descriptionAr", dir: "rtl" },
           { name: "description_en", label: "descriptionEn", dir: "ltr" },
           { name: "amount", label: "amount", type: "number", half: true },
-          { name: "currency", label: "currency", type: "select", options: currencyOptions, half: true },
-          { name: "manual_fx_rate", label: "fxRate", type: "number", optional: true, hint: "fxHint" },
-          { name: "project_id", label: "project", type: "select", options: projectOptions, optional: true, half: true },
-          { name: "unit_id", label: "unit", type: "select", options: unitOptions, optional: true, half: true },
+          {
+            name: "currency",
+            label: "currency",
+            type: "select",
+            options: currencyOptions,
+            half: true,
+          },
+          {
+            name: "manual_fx_rate",
+            label: "fxRate",
+            type: "number",
+            optional: true,
+            hint: "fxHint",
+          },
+          {
+            name: "project_id",
+            label: "project",
+            type: "select",
+            options: projectOptions,
+            optional: true,
+            half: true,
+          },
+          {
+            name: "unit_id",
+            label: "unit",
+            type: "select",
+            options: unitOptions,
+            optional: true,
+            half: true,
+          },
         ]}
         schema={schema}
-        defaults={() => ({ transaction_date: todayIso(), direction: "out", category: "other", description_ar: "", description_en: "", amount: "", currency: "USD", manual_fx_rate: "", project_id: "_none", unit_id: "_none" })}
+        defaults={() => ({
+          transaction_date: todayIso(),
+          direction: "out",
+          category: "other",
+          description_ar: "",
+          description_en: "",
+          amount: "",
+          currency: "USD",
+          manual_fx_rate: "",
+          project_id: "_none",
+          unit_id: "_none",
+        })}
         menu={[
           {
             label: t("reverseEntry"),
             icon: Undo2,
             onSelect: setReversing,
-            show: (row) => finance && !row.reverses_id && !reversed.has(row.id) && (row.reference_type ?? "manual") === "manual",
+            show: (row) =>
+              finance &&
+              !row.reverses_id &&
+              !reversed.has(row.id) &&
+              (row.reference_type ?? "manual") === "manual",
           },
         ]}
       />
@@ -176,7 +279,10 @@ function LedgerPage() {
         defaults={{ reason: "" }}
         onSubmit={async (values) => {
           try {
-            await rpc("reverse_ledger_entry", { _entry_id: reversing!.id, _reason: values["reason"] });
+            await rpc("reverse_ledger_entry", {
+              _entry_id: reversing!.id,
+              _reason: values["reason"],
+            });
             setReversing(null);
           } catch {
             /* toast shown */

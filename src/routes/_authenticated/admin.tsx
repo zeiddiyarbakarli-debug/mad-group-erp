@@ -89,7 +89,7 @@ function AdminLayout() {
         <div
           role="tablist"
           aria-label={t("contentManagement")}
-          className="flex flex-wrap gap-x-1 border-b"
+          className="flex gap-x-0.5 overflow-x-auto border-b [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {tabs.map((tab) => {
             const Icon = tab.icon;
@@ -101,7 +101,7 @@ function AdminLayout() {
                 role="tab"
                 aria-selected={active}
                 className={cn(
-                  "-mb-px flex min-h-11 items-center gap-2 whitespace-nowrap border-b-2 px-3 text-xs font-medium transition-colors",
+                  "-mb-px flex min-h-11 items-center gap-2 whitespace-nowrap border-b-2 px-2.5 text-xs font-medium transition-colors",
                   active
                     ? "border-brass-deep text-foreground"
                     : "border-transparent text-muted-foreground hover:text-foreground",

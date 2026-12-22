@@ -34,3 +34,6 @@
 - Nested groups inside forms/sheets: `rounded-md border bg-muted/40 p-4`; forms use `gap-5`.
 - Super Admin dashboard: max 4 cards in the first row, 3 in the second.
 - Run `npx prettier --write` only on files you changed (never on `src/integrations/**`, which are generated).
+- Progress bars use anthracite on a `bg-muted` track and skeletons use `bg-muted`: orange is never used for fills or loading states.
+- Mobile: stat cards are 2-up and compact (icon hidden below `sm`); an odd last card spans both columns. Data tables use `min-w-full` with tighter cell padding below `sm`; key columns (date, description, amount) stay visible and secondary ones use `hideOnMobile`.
+- Admin tabs are one horizontally scrollable row (never wrap to a second line). Task rows stack vertically on mobile.
