@@ -35,7 +35,11 @@ function facade(v,seed,slice,dim){
  if(dim){var m=b[b.length-1],x0=m.x,x1=m.x+m.w;o+='<g class="dim"><path d="M'+x0+' 447H'+x1+'M'+x0+' 441v12M'+x1+' 441v12M'+(x0-3)+' 450l6-6M'+(x1-3)+' 450l6-6"/><path d="M394 '+m.y+'V430M388 '+m.y+'h12M388 430h12M391 '+(m.y+3)+'l6-6M391 433l6-6"/></g><path class="axisln" d="M'+(x0+m.w/2)+' 20V440"/>'}
  return o+'</svg>';
 }
-function fillFacades(){$$('[data-facade]').forEach(function(e){if(!e.firstChild)e.innerHTML=facade(e.dataset.facade,+e.dataset.seed||1,!!e.dataset.slice,!!e.dataset.dim)})}
+var IMG_ALT={hero:['برج سكني وتجاري حديث، تصور معماري توضيحي','Contemporary mixed-use tower, architectural illustration'],about:['مكتب تطوير ومخططات معمارية ونماذج مواد','Development desk with architectural drawings, model and material samples'],project1:['تصور معماري توضيحي لبرج ماروتا A12، وليس صورة للمشروع','Architectural concept visual for Marota Tower A12, not a photograph of the project'],project2:['تصور معماري توضيحي لمجمع البوليفارد B04، وليس صورة للمشروع','Architectural concept visual for Boulevard Complex B04, not a photograph of the project']};
+/* Drop-in photography: if /site-img/<name>.webp exists it replaces the drawn elevation; otherwise the drawing stays. */
+function useImg(box,name){if(!box||box.querySelector('img.ph'))return;var im=new Image(),a=IMG_ALT[name]||['',''];im.className='ph';im.loading='lazy';im.decoding='async';im.alt=a[document.documentElement.lang==='en'?1:0];im.onload=function(){if(box.querySelector('img.ph'))return;var f=box.querySelector('svg.facade');if(f)f.remove();box.insertBefore(im,box.firstChild)};im.src='/site-img/'+name+'.webp'}
+function fillPhotos(){useImg(document.querySelector('.hero-art'),'hero');useImg(document.querySelector('.about-art'),'about');$$('#listProjects .pe-art').forEach(function(e,n){if(!e.querySelector('img'))useImg(e,'project'+(n+1))})}
+function fillFacades(){$$('[data-facade]').forEach(function(e){if(!e.firstChild)e.innerHTML=facade(e.dataset.facade,+e.dataset.seed||1,!!e.dataset.slice,!!e.dataset.dim)});fillPhotos()}
 
 /* ---------- language ---------- */
 function applyLang(){
@@ -71,8 +75,8 @@ function render(items){
  if(fq.length)fill('#listFaq',fq.map(function(i,n){return '<div class="q" data-open="false"><button type="button" aria-expanded="false" aria-controls="a'+n+'"><span>'+P(i.title_ar,i.title_en)+'</span><span class="pm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></button><div class="a" id="a'+n+'"><div><p>'+P(i.body_ar,i.body_en)+'</p></div></div></div>'}).join(''));
 }
 function get(t,q){return fetch(U+"/rest/v1/"+t+"?"+q,H).then(function(r){return r.ok?r.json():[]}).catch(function(){return[]})}
-fillFacades();render(window.__SEED||[]);wire(d);
-get('site_items','select=*&published=eq.true&order=sort.asc').then(function(rows){if(rows&&rows.length)render(rows)});
+fillFacades();render(window.__SEED||[]);fillPhotos();wire(d);
+get('site_items','select=*&published=eq.true&order=sort.asc').then(function(rows){if(rows&&rows.length){render(rows);fillPhotos()}});
 get('site_content','select=key,ar,en&published=eq.true').then(function(rows){var any=false;rows.forEach(function(r){
  if(/^c_/.test(r.key)){var v=(r.ar||'').trim();if(!v||v.charAt(0)==='[')return;any=true;var row=$('[data-row="'+r.key+'"]');if(row)row.hidden=false;$$('[data-k="'+r.key+'"]').forEach(function(el){el.textContent=el.classList.contains('en')?(r.en||v):v});$$('[data-k-copy="'+r.key+'"]').forEach(function(el){el.textContent=v;el.hidden=false});return}
  $$('[data-k="'+r.key+'"]').forEach(function(el){var v=el.classList.contains('ar')?r.ar:r.en;if(v!=null&&v!=='')el.textContent=v})});
