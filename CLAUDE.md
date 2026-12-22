@@ -40,3 +40,5 @@
 
 - Website management: public marketing site is `public/site.html` (served at `/site.html`); texts are `[data-k]` spans filled from table `public.site_content` (anon SELECT of published rows only; writes super_admin only; SQL in `database/site_content.sql`). Edited from Admin > Website (`admin/site.tsx`). Never give anon a policy that calls `has_role` (anon cannot execute it).
 - Website lists (services, process steps, projects with images) live in `public.site_items` (+ public bucket `site-media`, super_admin writes); `site.html` renders them client-side and keeps the static markup as fallback. Admin > Website has Texts/Services/Steps/Projects panels with add, delete, reorder, publish toggle.
+- The public site is generated: edit `scripts/site/{site.tpl.html,site.css,site.js}` and `scripts/build-site.py`, then run `python3 scripts/build-site.py` (writes `public/site.html` and `database/site_seed.sql`). Keyed texts `{{key|ar|en}}` and lists (services, why, steps, projects, faq) are editable from Admin > Website; client portal demo and project detail data are illustrative and always labelled as such. No invented statistics, areas or contact data.
+

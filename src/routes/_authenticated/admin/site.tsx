@@ -27,14 +27,16 @@ export const Route = createFileRoute("/_authenticated/admin/site")({ component: 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const table = (name: string) => (supabase as unknown as { from: (n: string) => any }).from(name);
 
-type Kind = "service" | "step" | "project";
+type Kind = "service" | "why" | "step" | "project" | "faq";
 type Panel = "texts" | Kind;
 
 const panels: { id: Panel; label: TranslationKey }[] = [
   { id: "texts", label: "siteTexts" },
   { id: "service", label: "siteServices" },
+  { id: "why", label: "siteWhy" },
   { id: "step", label: "siteSteps" },
   { id: "project", label: "siteProjectsList" },
+  { id: "faq", label: "siteFaq" },
 ];
 
 function SiteTab() {
@@ -83,19 +85,18 @@ function SiteTab() {
 type TextRow = { key: string; section: string; sort: number; ar: string; en: string };
 
 const sectionLabels: Record<string, TranslationKey> = {
+  nav: "sectionNav",
   hero: "sectionHero",
+  about: "sectionAbout",
   services: "sectionServices",
+  why: "sectionWhy",
   process: "sectionProcess",
   projects: "sectionProjects",
+  portal: "sectionPortal",
+  faq: "sectionFaq",
   contact: "sectionContact",
+  footer: "sectionFooter",
 };
-
-// Texts that now live in the editable lists (services, steps, projects).
-const listKeys = new Set([
-  ...["t08", "t09", "t10", "t11", "t12", "t13"],
-  ...["t16", "t17", "t18", "t19", "t20", "t21", "t22", "t23"],
-  ...["t26", "t27", "t28", "t29", "t30", "t31"],
-]);
 
 function TextsPanel() {
   const { t } = useLanguage();
@@ -109,7 +110,7 @@ function TextsPanel() {
       return data as TextRow[];
     },
   });
-  const rows = (query.data ?? []).filter((r) => !listKeys.has(r.key));
+  const rows = query.data ?? [];
   const sections = Object.keys(sectionLabels).filter((s) => rows.some((r) => r.section === s));
   return (
     <div className="flex flex-col gap-6">
@@ -214,8 +215,10 @@ const projectIcons: { id: string; label: TranslationKey }[] = [
 ];
 const addLabel: Record<Kind, TranslationKey> = {
   service: "addService",
+  why: "addWhy",
   step: "addStep",
   project: "addProject",
+  faq: "addFaq",
 };
 
 function ItemsPanel({ kind }: { kind: Kind }) {
@@ -339,7 +342,7 @@ function ItemEditor({
     set("image_url", supabase.storage.from("site-media").getPublicUrl(path).data.publicUrl);
   };
   const icons = item.kind === "project" ? projectIcons : serviceIcons;
-  const isStep = item.kind === "step";
+  const isStep = item.kind === "step" || item.kind === "why" || item.kind === "faq";
   const isProject = item.kind === "project";
   const text = (
     id: string,
