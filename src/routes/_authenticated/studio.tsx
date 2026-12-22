@@ -233,8 +233,11 @@ function Detail({ id }: { id: string }) {
             ["rooms", "tabRooms"],
             ["drawings", "tabDrawings"],
             ["library", "tabLibrary"],
+            ["selections", "tabSelections"],
             ["assemblies", "tabAssemblies"],
             ["boq", "tabBoq"],
+            ["schedule", "tabSchedule"],
+            ["visuals", "tabVisuals"],
             ["proposal", "tabProposal"],
           ].map(([v, k]) => (
             <TabsTrigger key={v} value={v!}>
