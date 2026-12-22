@@ -320,7 +320,7 @@ function DashboardPage() {
       </section>
 
       {role === "super_admin" && (
-        <section className="card-surface mt-4 grid grid-cols-3 divide-x divide-border rtl:divide-x-reverse">
+        <section className="card-surface mt-4 grid grid-cols-3 [&>*+*]:border-s">
           {[
             {
               label: t("pendingApprovals"),
