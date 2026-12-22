@@ -50,6 +50,15 @@ function isH3SwallowedErrorBody(body: string): boolean {
 // twice and renders garbled.
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
+    // Public marketing site lives at the bare domain; the ERP app lives on app.<domain>.
+    const url = new URL(request.url);
+    if (url.hostname === "www.madgroup.tech") {
+      url.hostname = "madgroup.tech";
+      return Response.redirect(url.toString(), 301);
+    }
+    if (url.hostname === "madgroup.tech" && url.pathname === "/") {
+      return Response.redirect(new URL("/site.html", url).toString(), 302);
+    }
     try {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
