@@ -36,7 +36,6 @@ TanStack Start on one Cloudflare Worker, Supabase behind it with access rules in
 
 | Risk                                                                                              | Level  | Action                                                        |
 | ------------------------------------------------------------------------------------------------- | ------ | ------------------------------------------------------------- |
-| Development database loaded but has no test users                                                 | medium | Turn off sign-ups and create the test users before merging    |
 | A Lovable sync could restore the old backend in `.env`                                            | medium | Check `.env` after each sync                                  |
 | A push to `main` goes live with no protection or CI                                               | high   | Branch rule and CI                                            |
 | Cloudflare build fails on branches, cause unknown (a clean local build and a dry-run deploy pass) | medium | Read the log in Cloudflare before the next merge              |
@@ -59,7 +58,7 @@ None. This setup is waiting for the owner's review.
 
 ## Completed
 
-- 2026-12-22: development and previews can no longer use the live database ([0004](../decisions/0004-development-database.md)).
+- 2026-12-22: development and previews can no longer use the live database ([0004](../decisions/0004-development-database.md)). The project `mad-group-erp-dev` has sample data and one test user per role.
 - 2026-12-22: the Supabase project became the official database; repository and production schema match.
 - 2026-12-22: repository audit, documentation, agents, skills, checks, guard hook, repaired access suite.
 - Earlier work: see `CHANGELOG.md` and git history.

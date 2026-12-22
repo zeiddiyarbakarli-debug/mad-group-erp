@@ -2,7 +2,7 @@
 
 `bun run dev` and Cloudflare branch previews must never use the live database. Decision: [0004](../decisions/0004-development-database.md).
 
-**State on 2026-12-22:** the project `mad-group-erp-dev` (`ztmtxuiwmosyqtqzcfij`, eu-west-1, Free plan) exists and `.env.development` points to it. Its schema and sample data are loaded and match the repository and production (steps 3 and 5). The sign-up setting and test users (step 4) are still to do. A Free project pauses after about a week without use; resume it in the Supabase dashboard.
+**State on 2026-12-22:** the project `mad-group-erp-dev` (`ztmtxuiwmosyqtqzcfij`, eu-west-1, Free plan) exists and `.env.development` points to it. Setup is complete: the schema matches the repository and production, sign-ups are off, and one test user per role exists. A Free project pauses after about a week without use; resume it in the Supabase dashboard.
 
 ## How it works
 
@@ -40,8 +40,8 @@ The check is `scripts/dev/database-guard.ts`, called by `vite.config.ts` and tes
 
    Both ways refuse a database that already has tables. The script also refuses the live project and any address that does not match `.env.development`.
 
-4. In the new project, turn off public sign-ups. Create test users such as `admin@dev.example` (full list in `database/dev/test_roles.sql`), then run that file in the SQL editor.
-5. Compare the schema: run `scripts/dev/schema-fingerprint.sql` there and compare it with `bash scripts/dev/db-test.sh --fingerprint`.
+4. Done. In the new project, turn off public sign-ups. Create test users such as `admin@dev.example` (full list in `database/dev/test_roles.sql`), then run that file in the SQL editor.
+5. Done. Compare the schema: run `scripts/dev/schema-fingerprint.sql` there and compare it with `bash scripts/dev/db-test.sh --fingerprint`.
 
 Creating users from inside the app needs the development project's secret key. Put it in `.env.development.local`, which git ignores. Never put the live key there.
 

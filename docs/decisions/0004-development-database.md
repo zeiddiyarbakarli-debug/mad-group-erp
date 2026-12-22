@@ -21,6 +21,6 @@ Option A, with invented data only. The app refuses to run outside a production b
 
 ## Consequences
 
-- Until the project has test users, local runs and previews open but nobody can sign in. **Finish the setup before merging to `main`.**
+- Setup finished on 2026-12-22. Every schema change must now reach development before production.
 - `site.html` on the live Worker's `workers.dev` address no longer reads live texts or sends enquiries. The domains are unaffected.
 - Rollback: revert the commit. No database is involved.

@@ -6,7 +6,7 @@ Proposed on 2026-12-22 and not yet approved by the owner. Phases are in order; e
 
 1. ~~Decide [0002](../decisions/0002-database-source-of-truth.md)~~ Done on 2026-12-22.
 2. Protect `main`; add CI that runs `verify.sh --build --db` on pull requests.
-3. Separate development database: project created, schema loaded, test users still to do ([guide](../engineering/development-database.md)).
+3. Separate development database: done, with one test user per role ([guide](../engineering/development-database.md)).
 4. Access probes for the 15 `fs_*` tables and the two public functions.
 5. One test account per role, then open every screen as each role.
 
