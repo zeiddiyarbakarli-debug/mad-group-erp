@@ -232,7 +232,7 @@ function Navigation({
         {sections.map((section) => (
           <div key={section} className="mb-5">
             {!collapsed && (
-              <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-400">
+              <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-sidebar-foreground/60">
                 {t(section)}
               </p>
             )}
@@ -255,7 +255,7 @@ function Navigation({
                           collapsed ? "justify-center px-0" : "px-3",
                           active
                             ? "bg-sidebar-accent text-white"
-                            : "text-slate-300 hover:bg-sidebar-accent/60 hover:text-white",
+                            : "text-sidebar-foreground hover:bg-sidebar-accent/60 hover:text-white",
                         )}
                       >
                         {active && (
@@ -267,7 +267,9 @@ function Navigation({
                         <Icon
                           className={cn(
                             "size-[18px] shrink-0",
-                            active ? "text-brass" : "text-slate-400 group-hover:text-slate-200",
+                            active
+                              ? "text-brass"
+                              : "text-sidebar-foreground/60 group-hover:text-sidebar-foreground",
                           )}
                           strokeWidth={1.7}
                         />
@@ -292,7 +294,7 @@ function Navigation({
                   ? profile?.full_name_ar || profile?.full_name
                   : profile?.full_name}
               </p>
-              <p className="mt-0.5 truncate text-[10px] text-slate-400">
+              <p className="mt-0.5 truncate text-[10px] text-sidebar-foreground/60">
                 {role ? roleLabels[role]?.[language] : ""}
               </p>
             </div>

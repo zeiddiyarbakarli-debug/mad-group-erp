@@ -395,7 +395,7 @@ function QuotationsPage() {
         <SheetContent className="w-full overflow-y-auto sm:max-w-3xl">
           <SheetTitle>{t("qNew")}</SheetTitle>
           <SheetDescription>{t("qDescription")}</SheetDescription>
-          <form className="mt-5 grid gap-4" onSubmit={(e) => void save(e)}>
+          <form className="mt-5 grid gap-5" onSubmit={(e) => void save(e)}>
             <label className="grid gap-1 text-sm">
               {t("unit")}
               <Select
@@ -482,7 +482,7 @@ function QuotationsPage() {
               {t("qManualItem")}
             </Button>
             {lines.map((line, i) => (
-              <fieldset key={i} className="grid gap-3 rounded border p-3">
+              <fieldset key={i} className="grid gap-3 rounded-md border bg-muted/40 p-4">
                 <legend>
                   {t("qItem")} {i + 1}
                 </legend>

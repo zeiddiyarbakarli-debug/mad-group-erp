@@ -27,3 +27,10 @@
 ## Hard rules (unchanged)
 
 - No `alert()` / `confirm()`. USD and SYP are never mixed. Do not edit auth, permissions, RLS, `drizzle/` or `supabase/migrations/` from the app side (see AGENTS.md and SECURITY.md).
+
+## Decisions log
+
+- No decorative shapes, hover lifts, 2px status borders or hard-coded Tailwind palette colors (`slate-*` etc.): use tokens (`text-sidebar-foreground/60`, `bg-muted/40`, `border`).
+- Nested groups inside forms/sheets: `rounded-md border bg-muted/40 p-4`; forms use `gap-5`.
+- Super Admin dashboard: max 4 cards in the first row, 3 in the second.
+- Run `npx prettier --write` only on files you changed (never on `src/integrations/**`, which are generated).

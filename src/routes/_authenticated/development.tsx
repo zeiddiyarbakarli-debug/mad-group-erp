@@ -121,7 +121,6 @@ function DevelopmentPage() {
       />
       <section className="mb-5 grid gap-4 md:grid-cols-[minmax(0,1.4fr)_minmax(260px,0.6fr)]">
         <article className="card-surface relative overflow-hidden p-6">
-          <div className="absolute end-0 top-0 size-40 translate-x-1/4 rounded-full bg-muted/70" />
           <div className="relative flex items-start justify-between gap-5">
             <div>
               <span className="numeric text-[11px] font-semibold tracking-widest text-muted-foreground">
@@ -191,7 +190,7 @@ function DevelopmentPage() {
                 void navigate({ to: ".", search: { project: project.id, unit: unit.id } })
               }
               className={cn(
-                "group rounded-md border-2 bg-card p-4 text-start transition-all hover:-translate-y-0.5 hover:shadow-md",
+                "group rounded-md border bg-card p-4 text-start transition-colors",
                 unit.status === "available"
                   ? "border-success/30 hover:border-success"
                   : unit.status === "reserved"
