@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readDxf } from "@/lib/engineer/dxf";
 import { draftQuantities, factsFromFile, review, type ProjectInput } from "@/lib/engineer/engine";
 import { ENGINEER_LABELS } from "@/lib/engineer/labels";
+import type { Plan } from "@/lib/engineer/plan";
 import { TOOLS } from "@/lib/engineer/registry";
 import type { FsBoq, FsDrawing, FsProduct, FsProject, FsRoom } from "@/lib/studio";
 
@@ -234,7 +235,7 @@ describe("DXF room reader", () => {
         ],
       ),
     );
-    expect(r.rooms).toEqual([
+    expect(r.rooms).toMatchObject([
       { name: "صالون", layer: "ROOMS", area_m2: 20, perimeter_m: 18, length_m: 5, width_m: 4 },
       { name: "Kitchen", layer: "ROOMS", area_m2: 12, perimeter_m: 14, length_m: 4, width_m: 3 },
     ]);
@@ -282,4 +283,58 @@ it("has a label for every stage, status and discipline the engine can report", (
     expect(ENGINEER_LABELS[`meS_${x.status}`], x.status).toBeDefined();
   }
   for (const f of r.findings) expect(ENGINEER_LABELS[`meA_${f.agent}`], f.agent).toBeDefined();
+});
+
+describe("plan and quality in the review", () => {
+  const pts: [number, number][] = [[0, 0], [5, 0], [5, 4], [0, 4]]; // prettier-ignore
+  const plan = (o: Partial<Plan> = {}) => ({
+    version: 3,
+    plan: {
+      v: 1 as const,
+      rooms: [{ id: "11111111-room", name: "صالون", kind: "living", pts, height: 3 }],
+      openings: [],
+      points: [{ id: "p", kind: "socket" as const, x: 1, y: 1, z: null, note: "" }],
+      ...o,
+    },
+  });
+  const planCodes = (i: ProjectInput) => codes(i).filter((c) => /plan|points/.test(c));
+
+  it("accepts a plan that matches the room schedule and the BOQ", () => {
+    const i = input({
+      rooms: [room({ floor_area_m2: 20 })],
+      plan: plan(),
+      boq: [item({ item_code: "ME-PT-SOCKET", quantity: 1 })],
+    });
+    expect(planCodes(i)).toEqual([]);
+    expect(factsFromFile(i).find((f) => f.key === "plan:points:socket")).toMatchObject({
+      section: "mep",
+      value: "1",
+      source: "MAD ENGINEER plan v3",
+    });
+  });
+  it("reports a different area, a missing room and a different point count", () => {
+    const found = planCodes(
+      input({
+        rooms: [room({ floor_area_m2: 25 })],
+        plan: plan(),
+        boq: [item({ item_code: "ME-PT-SOCKET", quantity: 4 })],
+      }),
+    );
+    expect(found).toEqual(
+      expect.arrayContaining(["qa.plan_area.11111111-room", "qa.points.socket"]),
+    );
+    expect(planCodes(input({ plan: plan() }))).toEqual(["qa.plan_room.11111111-room"]);
+  });
+  it("completes the quality stage only when every check has a criterion and passed", () => {
+    const status = (checks: ProjectInput["checks"]) =>
+      review(input({ boq: [item()], ...(checks ? { checks } : {}) })).stages.find(
+        (x) => x.id === "quality",
+      )!.status;
+    const ok = { result: "pass" as const, criterion: "x" };
+    expect(status(undefined)).toBe("in_progress");
+    expect(status([ok, { result: "open", criterion: null }])).toBe("waiting_engineer");
+    expect(status([ok, { result: "open", criterion: "x" }])).toBe("in_progress");
+    expect(status([ok, { result: "fail", criterion: "x" }])).toBe("blocked");
+    expect(status([ok, { result: "withdrawn", criterion: null }])).toBe("completed");
+  });
 });

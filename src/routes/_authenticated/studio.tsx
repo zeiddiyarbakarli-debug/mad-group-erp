@@ -20,13 +20,16 @@ import { Empty, useRun } from "@/components/studio/kit";
 import { HistoryTab } from "@/components/studio/history";
 import { LibraryTab } from "@/components/studio/library";
 import { PropertyForm } from "@/components/studio/property";
+import { PlanTab, usePlan } from "@/components/studio/plan";
 import { ProposalTab } from "@/components/studio/proposal";
+import { QualityTab } from "@/components/studio/quality";
 import { RoomsTab, useRooms } from "@/components/studio/rooms";
 import { ScheduleTab } from "@/components/studio/schedule";
 import { SelectionsTab } from "@/components/studio/selections";
 import { VisualsTab } from "@/components/studio/visuals";
 
 const Model3D = lazy(() => import("@/components/studio/model3d"));
+const Plan3D = lazy(() => import("@/components/studio/plan3d"));
 
 export const Route = createFileRoute("/_authenticated/studio")({
   head: pageHead("Finishing Studio"),
@@ -175,6 +178,7 @@ function Detail({ id }: { id: string }) {
   const rooms = useRooms(id);
   const drawings = useDrawings(id);
   const boq = useBoq(id);
+  const plan = usePlan(id);
   const p = q.data;
   if (q.isLoading) return <LoadingState />;
   if (!p) return <Empty text={s("noFiles")} />;
@@ -240,12 +244,14 @@ function Detail({ id }: { id: string }) {
           {[
             ["property", "tabProperty"],
             ["rooms", "tabRooms"],
+            ["plan", "tabPlan"],
             ["drawings", "tabDrawings"],
             ["library", "tabLibrary"],
             ["selections", "tabSelections"],
             ["assemblies", "tabAssemblies"],
             ["boq", "tabBoq"],
             ["schedule", "tabSchedule"],
+            ["quality", "tabQuality"],
             ["visuals", "tabVisuals"],
             ["proposal", "tabProposal"],
             ["model3d", "tab3d"],
@@ -264,6 +270,21 @@ function Detail({ id }: { id: string }) {
         </TabsContent>
         <TabsContent value="rooms">
           <RoomsTab fsId={id} canWrite={canWrite} />
+        </TabsContent>
+        <TabsContent value="plan">
+          {rooms.data && boq.data ? (
+            <PlanTab project={p} rooms={rooms.data} boq={boq.data} canWrite={canWrite} />
+          ) : (
+            <LoadingState />
+          )}
+        </TabsContent>
+        <TabsContent value="quality">
+          <QualityTab
+            project={p}
+            rooms={rooms.data ?? []}
+            boq={boq.data ?? []}
+            canWrite={canWrite}
+          />
         </TabsContent>
         <TabsContent value="drawings">
           <DrawingsTab fsId={id} canWrite={canWrite} />
@@ -293,7 +314,12 @@ function Detail({ id }: { id: string }) {
         </TabsContent>
         <TabsContent value="model3d">
           <Suspense fallback={<LoadingState />}>
-            {tab === "model3d" && <Model3D rooms={rooms.data ?? []} />}
+            {tab === "model3d" &&
+              (plan.data?.plan.rooms.length ? (
+                <Plan3D plan={plan.data.plan} fileName={p.code} />
+              ) : (
+                <Model3D rooms={rooms.data ?? []} />
+              ))}
           </Suspense>
         </TabsContent>
         <TabsContent value="engineer">

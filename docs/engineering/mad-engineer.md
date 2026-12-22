@@ -1,18 +1,23 @@
 # MAD ENGINEER
 
-First slice built on 2026-12-22 on branch `feature/mad-engineer`. It is not in production: neither the code nor the tables. Decision: [0005](../decisions/0005-engineer-rules-first.md).
+Two slices built on 2026-12-22 on branch `feature/mad-engineer`. It is not in production: neither the code nor the tables. Decision: [0005](../decisions/0005-engineer-rules-first.md).
 
 ## What works
 
-| Part               | Where                                       | What it does                                                                                                    |
-| ------------------ | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| Engineering review | Studio file, tab MAD ENGINEER               | Reads the file, reports gaps by discipline, asks for missing data and shows 16 stages                           |
-| Quantity drafts    | same tab                                    | Net floor, wall and ceiling areas per room, with formula, source and confidence. No waste, price or product     |
-| QA audit           | same tab                                    | Recalculates independently: stale quantities, duplicates, currency, area totals, superseded drawings            |
-| Master file        | same tab, table `me_facts`                  | Each fact has source, version, confidence and a decision. An approved fact changes only by adding a new version |
-| Rooms from DXF     | Studio file, tab Rooms                      | Reads closed outlines, names and units. A person reviews before saving. Without a unit no area is shown         |
-| Knowledge base     | `/engineer`, table `me_references`          | Sourced references, full-text search, verify or withdraw with a note. It starts empty                           |
-| Tool registry      | `/engineer`, `src/lib/engineer/registry.ts` | 13 tools with their real state. Review, quantities and DXF run a self-test when the page opens                  |
+| Part               | Where                                       | What it does                                                                                                                                                                  |
+| ------------------ | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Engineering review | Studio file, tab MAD ENGINEER               | Reads the file, reports gaps by discipline, asks for missing data and shows 16 stages                                                                                         |
+| Quantity drafts    | same tab                                    | Net floor, wall and ceiling areas per room, with formula, source and confidence. No waste, price or product                                                                   |
+| QA audit           | same tab                                    | Recalculates independently: stale quantities, duplicates, currency, area totals, superseded drawings                                                                          |
+| Master file        | same tab, table `me_facts`                  | Each fact has source, version, confidence and a decision. An approved fact changes only by adding a new version                                                               |
+| Rooms from DXF     | Studio file, tab Rooms                      | Reads closed outlines, names and units. A person reviews before saving. Without a unit no area is shown                                                                       |
+| Knowledge base     | `/engineer`, table `me_references`          | Sourced references, full-text search, verify or withdraw with a note. It starts empty                                                                                         |
+| Tool registry      | `/engineer`, `src/lib/engineer/registry.ts` | Each tool with its real state. Some run a self-test when the page opens                                                                                                       |
+| 2D plan editor     | Studio file, tab 2D plan, table `me_plans`  | Draws and edits rooms, doors, windows and service points in metres; undo, snapping, measuring, tracing over a scaled image; reads and writes DXF. Every save is a new version |
+| 3D from the plan   | tabs 2D plan and 3D model                   | Floors, walls with real openings, ceilings and points, built from the same plan; layers on and off; PNG and GLB export                                                        |
+| Plan to quantities | tab 2D plan                                 | Writes areas to the room schedule after a before/after list and a stated measurement source, and point counts to the BOQ                                                      |
+| Quality plan       | tab Quality plan, table `me_checks`         | Checks written by hand or from assembly steps. None can pass before its criterion and source are stated. Results keep their history                                           |
+| As built           | tab MAD ENGINEER, master file               | Records a built value next to the approved design value and shows the difference                                                                                              |
 
 There is no AI model in it. The reviewers are rules in `src/lib/engineer/engine.ts`, not conversational agents.
 
@@ -22,26 +27,31 @@ There is no AI model in it. The reviewers are rules in `src/lib/engineer/engine.
 - A stage is "completed" only when its data and decisions exist. "Not built" is a status of its own.
 - Users cannot update or delete facts, saved reviews or references. Decisions go through `me_decide_fact` and `me_decide_reference`, new facts through `me_record_fact`.
 - Reading: general manager, accountant, engineering supervisor. Writing: general manager and engineering supervisor.
+- The plan editor saves through `me_save_plan`, which refuses to overwrite a colleague's newer version. Inspection results go through `me_set_criterion` and `me_inspect`.
+- Room outlines are the inside wall faces. The model has no wall thickness, because nobody has stated one. A room without a height shows only its floor.
+- An opening counts in both rooms only when their walls face each other closely.
 - An approval in the master file records a decision by an ERP user. It is not a licensed engineer's stamp.
 
 ## Capability matrix
 
-| Capability                                   | State                   | Note                                                                     |
-| -------------------------------------------- | ----------------------- | ------------------------------------------------------------------------ |
-| Property file, rooms, BOQ, tiers, schedule   | Existing                | Finishing Studio                                                         |
-| Client proposal, PDF, share link             | Existing                | Finishing Studio                                                         |
-| Review, QA audit, master file, tool registry | Existing                | This slice                                                               |
-| Knowledge base                               | Partially available     | The tool works; no references are entered                                |
-| Drawings                                     | Partially available     | Files and revisions are stored, DXF rooms are read; no viewer or editing |
-| 3D                                           | Partially available     | Room volumes only; no layers, openings or materials                      |
-| Product discovery                            | Partially available     | Library and import; no automatic search                                  |
-| Design against as-built                      | Partially available     | The database supports it; no screen enters as-built values               |
-| 2D drafting, IFC viewer, quality plans       | Missing                 | Requires custom development                                              |
-| Learning from finished projects              | Missing                 | The type "lesson" exists in the knowledge base; nothing fills it         |
-| AI conversation and agents                   | Requires external API   | Provider, monthly limit and data policy to be decided                    |
-| Scheduled research                           | Requires external API   | Also needs a scheduler                                                   |
-| DWG and RVT                                  | Requires license        | Autodesk account or export to DXF or IFC                                 |
-| Loads, cables, breakers, pipes               | Requires human approval | From an engineer's drawing or calculation                                |
+| Capability                                   | State                   | Note                                                                                                            |
+| -------------------------------------------- | ----------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Property file, rooms, BOQ, tiers, schedule   | Existing                | Finishing Studio                                                                                                |
+| Client proposal, PDF, share link             | Existing                | Finishing Studio                                                                                                |
+| Review, QA audit, master file, tool registry | Existing                | This slice                                                                                                      |
+| Knowledge base                               | Partially available     | The tool works; no references are entered                                                                       |
+| Drawings                                     | Partially available     | Files and revisions are stored, DXF rooms are read; no viewer for the original file                             |
+| 2D drafting                                  | Partially available     | Rooms, openings and points. No walls with thickness, dimensions on paper, sheets or routes for pipes and cables |
+| 3D                                           | Partially available     | From the plan, with openings and points; no materials, furniture or construction layers                         |
+| Product discovery                            | Partially available     | Library and import; no automatic search                                                                         |
+| Design against as-built                      | Existing                | Per master-file fact; no as-built drawing                                                                       |
+| Quality plan                                 | Existing                | Criteria come from an engineer; none are built in                                                               |
+| IFC viewer                                   | Missing                 | Requires custom development                                                                                     |
+| Learning from finished projects              | Missing                 | The type "lesson" exists in the knowledge base; nothing fills it                                                |
+| AI conversation and agents                   | Requires external API   | Provider, monthly limit and data policy to be decided                                                           |
+| Scheduled research                           | Requires external API   | Also needs a scheduler                                                                                          |
+| DWG and RVT                                  | Requires license        | Autodesk account or export to DXF or IFC                                                                        |
+| Loads, cables, breakers, pipes               | Requires human approval | From an engineer's drawing or calculation                                                                       |
 
 ## Target architecture
 
@@ -61,10 +71,14 @@ The trial project has not been run yet. A test with an empty file gives 0 of 16 
 - Labels stored with master-file facts contain both languages in one line.
 - Stage and finding texts judge what is recorded, not whether the design is good.
 - The DXF reader ignores blocks, open lines and hatches. Rooms must be closed polylines.
+- Unsaved plan work survives a change of tab, not a reload. The page warns first.
+- A tracing image is never stored. Curved walls become short straight pieces.
+- A room deleted from the plan stays in the room schedule until someone deletes it there.
 - A run stores the review as it was; there is no screen that compares two runs.
 
 ## Development log
 
-| Date       | Version | Change                                                               | Checked with                                                                                      |
-| ---------- | ------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| 2026-12-22 | 1.0.0   | Review, drafts, QA, master file, DXF rooms, knowledge base, registry | Unit tests, 203 access probes, rollback test, browser run against a local copy with invented data |
+| Date       | Version | Change                                                                         | Checked with                                                                                                                         |
+| ---------- | ------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| 2026-12-22 | 1.0.0   | Review, drafts, QA, master file, DXF rooms, knowledge base, registry           | Unit tests, 203 access probes, rollback test, browser run against a local copy with invented data                                    |
+| 2026-12-22 | 1.1.0   | 2D plan editor, 3D from the plan, points to BOQ, quality plan, as-built values | Unit tests, 266 access probes, rollback test, browser runs in Arabic and English with invented data, exported DXF checked with ezdxf |

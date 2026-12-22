@@ -7,7 +7,8 @@ Newest first. Add entries under Unreleased in the same commit as the change. Wor
 ### Added
 
 - MAD ENGINEER, first slice: engineering review, quantity drafts, QA audit and versioned master file in each Studio file, rooms from DXF, and `/engineer` with a knowledge base and tool registry (`docs/engineering/mad-engineer.md`). Needs `database/mad_engineer.sql`, applied to development only. New dependency `dxf-parser`.
-- 203 access probes for the Studio and MAD ENGINEER tables, and a rollback test, in `db-test.sh`.
+- MAD ENGINEER, second slice: 2D plan editor with DXF export, 3D model built from the plan with GLB export, room schedule and point counts from the plan, quality plan, and as-built values next to the approved design. Needs `database/mad_engineer_p2.sql`, applied to development only.
+- 266 access probes for the Studio and MAD ENGINEER tables, and a rollback test, in `db-test.sh`.
 - Project documentation in `docs/`: architecture, database, agents, decisions, integrations, testing, status and roadmap.
 - Nine engineering agents and eleven skills in `.claude/`, with tested scripts for quantities, BOQ checks, product comparison, DXF/IFC and PDF inspection, and agent handoffs.
 - `scripts/dev/verify.sh` (routine checks) and `scripts/dev/db-test.sh` (access rules in a throwaway database).

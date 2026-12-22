@@ -35,8 +35,8 @@ Done when: the proposal was sent to a client, and the list of gaps exists. This 
 
 The owner started this phase early on 2026-12-22. See [MAD ENGINEER](../engineering/mad-engineer.md).
 
-1. Rules, quantity drafts, QA audit, master file, knowledge base, tool registry: built on a branch.
+1. Rules, quantity drafts, QA audit, master file, knowledge base, tool registry, 2D plan editor with 3D, quality plan and as-built values: built on a branch.
 2. Trial with one real project: needs its plan and quotation.
 3. AI conversation that uses these tools. Decisions needed first: provider and monthly limit, which data may leave the system, who may use it, and who signs off its output.
 4. Drawing and IFC viewer, chosen by a practical test.
-5. 3D with construction layers and materials, quality plans, scheduled research.
+5. 3D with construction layers and materials, scheduled research.

@@ -1,4 +1,5 @@
 import DxfParser from "dxf-parser";
+import { DXF_METRES } from "./dxf-unit";
 
 /** Metres per drawing unit for the DXF $INSUNITS codes used in building drawings. */
 const UNIT_M: Record<number, number> = {
@@ -20,6 +21,8 @@ export type DxfRoom = {
   /** Only for true rectangles; other shapes keep area and perimeter alone. */
   length_m: number | null;
   width_m: number | null;
+  /** Corner points in metres, y up; arcs are divided into short straight pieces. */
+  outline: [number, number][];
 };
 export type DxfResult = {
   metresPerUnit: number | null;
@@ -50,6 +53,27 @@ export function measure(pts: Pt[]) {
   return { area: Math.abs(area), perimeter };
 }
 
+/** Corner points with every arc divided into steps of at most 5 degrees. */
+export function flatten(pts: Pt[]): [number, number][] {
+  return pts.flatMap((a, i): [number, number][] => {
+    const b = pts[(i + 1) % pts.length]!;
+    const k = a.bulge ?? 0;
+    const angle = 4 * Math.atan(k);
+    const steps = k ? Math.ceil(Math.abs(angle) / (Math.PI / 36)) : 1;
+    if (steps < 2) return [[a.x, a.y]];
+    // The centre lies on the chord's perpendicular; a positive bulge turns counter-clockwise.
+    const c = (1 - k * k) / (4 * k);
+    const cx = (a.x + b.x) / 2 - (b.y - a.y) * c;
+    const cy = (a.y + b.y) / 2 + (b.x - a.x) * c;
+    return Array.from({ length: steps }, (_, j) => {
+      const t = (angle * j) / steps;
+      const dx = a.x - cx;
+      const dy = a.y - cy;
+      return [cx + dx * Math.cos(t) - dy * Math.sin(t), cy + dx * Math.sin(t) + dy * Math.cos(t)];
+    });
+  });
+}
+
 function inside(p: Pt, poly: Pt[]) {
   let hit = false;
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
@@ -76,6 +100,7 @@ function rectangle(pts: Pt[]): [number, number] | null {
 
 const clean = (t: string) =>
   t
+    .replace(/\\U\+([0-9A-Fa-f]{4})/g, (_, h: string) => String.fromCharCode(parseInt(h, 16)))
     .replace(/\\P/g, " ")
     .replace(/\\[A-Za-z][^;\\]*;/g, "")
     .replace(/[{}]/g, "")
@@ -91,7 +116,7 @@ export function readDxf(text: string, opts: { layer?: string; unitM?: number } =
   const doc = new DxfParser().parseSync(text);
   if (!doc) throw new Error("DXF_UNREADABLE");
   const code = Number(doc.header?.["$INSUNITS"] ?? 0);
-  const stated = UNIT_M[code] ?? null;
+  const stated = UNIT_M[code] ?? (text.slice(0, 200).includes(DXF_METRES) ? 1 : null);
   const unit = opts.unitM ?? stated;
   const shapes: { layer: string; pts: Pt[]; area: number }[] = [];
   const labels: (Pt & { text: string })[] = [];
@@ -151,6 +176,7 @@ export function readDxf(text: string, opts: { layer?: string; unitM?: number } =
             perimeter_m: round(m.perimeter * unit),
             length_m: rect ? round(rect[0] * unit) : null,
             width_m: rect ? round(rect[1] * unit) : null,
+            outline: flatten(s.pts).map(([x, y]): [number, number] => [x * unit, y * unit]),
           };
         })
         .filter((r) => r.area_m2 > 0)

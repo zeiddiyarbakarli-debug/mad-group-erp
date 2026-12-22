@@ -19,6 +19,6 @@ Option B. Every number comes from a function with tests. A later AI layer calls 
 
 ## Consequences
 
-- Adds `dxf-parser` (MIT) and three tables, `me_runs`, `me_facts` and `me_references`.
-- The tables exist only in the development database. Production needs the owner's approval for `database/mad_engineer.sql`. Until then the MAD ENGINEER screens cannot save there, so the code must not be released before the SQL.
-- Rollback: revert the commit and run `database/rollback/mad_engineer.sql`, which deletes the facts, reviews and references.
+- Adds `dxf-parser` (MIT) and five tables, `me_runs`, `me_facts`, `me_references`, `me_plans` and `me_checks`.
+- The tables exist only in the development database. Production needs the owner's approval for `database/mad_engineer.sql` and then `mad_engineer_p2.sql`. Until then the MAD ENGINEER screens cannot save there, so the code must not be released before the SQL.
+- Rollback: revert the commit and run `database/rollback/mad_engineer_p2.sql`, then `mad_engineer.sql`. They delete the plans, checks, facts, reviews and references.

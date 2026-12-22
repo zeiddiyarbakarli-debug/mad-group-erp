@@ -1,6 +1,7 @@
 import type { Text } from "./engine";
 import { ENGINE_VERSION, draftQuantities, review } from "./engine";
 import { readDxf } from "./dxf";
+import { checkPlan, figures, planToDxf, type Plan } from "./plan";
 import type { FsProject, FsRoom } from "@/lib/studio";
 
 export type ToolStatus = "working" | "partial" | "missing" | "needs_account";
@@ -42,6 +43,26 @@ const SQUARE = [
     " ",
   ),
 ].join("\n");
+
+const SAMPLE: Plan = {
+  v: 1,
+  rooms: [
+    {
+      id: "a",
+      name: "A",
+      kind: "custom",
+      height: 3,
+      pts: [
+        [0, 0],
+        [5, 0],
+        [5, 4],
+        [0, 4],
+      ],
+    },
+  ],
+  openings: [{ id: "o", room: "a", edge: 0, at: 1, kind: "door", width: 1, height: 2, sill: null }],
+  points: [],
+};
 
 const READ = "super_admin, accountant, engineering_supervisor";
 const WRITE = "super_admin, engineering_supervisor";
@@ -184,8 +205,8 @@ export const TOOLS: Tool[] = [
     id: "model3d",
     name: ["العرض ثلاثي الأبعاد", "3D viewer"],
     purpose: [
-      "أحجام الغرف من أبعادها فقط، وليس نموذجاً هندسياً مرتبطاً بالمخطط",
-      "Room volumes from dimensions only; not an engineering model linked to the plan",
+      "جدران وفتحات ونقاط من المخطط نفسه، وتصدير GLB. دون خامات أو طبقات بناء",
+      "Walls, openings and points from the plan itself, with GLB export. No materials or construction layers",
     ],
     category: "3d",
     status: "partial",
@@ -195,8 +216,26 @@ export const TOOLS: Tool[] = [
     permissions: READ,
     credentials: "-",
     cost: "0",
-    documentation: "docs/engineering/finishing-studio.md",
-    fallback: ["جدول الغرف", "Room schedule"],
+    documentation: DOC,
+    fallback: ["المخطط ثنائي الأبعاد", "The 2D plan"],
+  },
+  {
+    id: "quality_plan",
+    name: ["خطة الجودة", "Quality plan"],
+    purpose: [
+      "فحوص بمعيار قبول ومصدر ونتيجة موثقة",
+      "Checks with an acceptance criterion, its source and a recorded result",
+    ],
+    category: "engine",
+    status: "working",
+    version: "1.0.0",
+    dependencies: "-",
+    license: "MAD Group",
+    permissions: WRITE,
+    credentials: "-",
+    cost: "0",
+    documentation: DOC,
+    fallback: ["نموذج فحص ورقي", "Paper checklist"],
   },
   {
     id: "proposal",
@@ -233,18 +272,26 @@ export const TOOLS: Tool[] = [
   },
   {
     id: "cad_editor",
-    name: ["محرر المخططات", "Drawing editor"],
-    purpose: ["رسم وتعديل ثنائي الأبعاد مرتبط بالغرف", "2D drafting linked to the rooms"],
+    name: ["محرر المخطط 2D", "2D plan editor"],
+    purpose: [
+      "رسم الغرف والفتحات ونقاط الخدمات وتعديلها، وتصدير DXF. ليس بديلاً كاملاً عن برنامج CAD",
+      "Draws and edits rooms, openings and service points, with DXF export. Not a full CAD program",
+    ],
     category: "cad_bim",
-    status: "missing",
-    version: "-",
-    dependencies: "-",
-    license: "-",
-    permissions: "-",
+    status: "partial",
+    version: "1.0.0",
+    dependencies: "dxf-parser 1.1.2",
+    license: "MIT",
+    permissions: WRITE,
     credentials: "-",
-    cost: "?",
+    cost: "0",
     documentation: DOC,
     fallback: ["التعديل في برنامج CAD ثم رفع DXF", "Edit in a CAD program, then upload DXF"],
+    selfTest: () => {
+      const back = readDxf(planToDxf(SAMPLE)).rooms;
+      const f = figures(SAMPLE, SAMPLE.rooms[0]!);
+      return !checkPlan(SAMPLE).length && back[0]?.area_m2 === 20 && f.wall === 52;
+    },
   },
   {
     id: "ifc",

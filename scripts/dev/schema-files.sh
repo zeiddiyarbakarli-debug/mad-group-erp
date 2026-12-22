@@ -4,6 +4,6 @@
 cd "$(dirname "$0")/../.." || exit 1
 [ "${1:-}" = features ] || { ls drizzle/migrations/0*.sql; echo database/security_followup.sql; }
 [ "${1:-}" = base ] || for f in platform_setup site_content site_items site_seed site_inquiries \
-  finishing_studio finishing_studio_seed finishing_studio_p2 finishing_studio_snapshot_arrays finishing_studio_p3 finishing_studio_p4 mad_engineer; do
+  finishing_studio finishing_studio_seed finishing_studio_p2 finishing_studio_snapshot_arrays finishing_studio_p3 finishing_studio_p4 mad_engineer mad_engineer_p2; do
   echo "database/$f.sql"
 done

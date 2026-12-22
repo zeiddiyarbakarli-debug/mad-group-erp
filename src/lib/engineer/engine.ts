@@ -1,4 +1,12 @@
 import { priceExpired, roomMetrics } from "@/lib/studio";
+import {
+  checkPlan,
+  countPoints,
+  figures,
+  POINT_KINDS,
+  pointItemCode,
+  type Plan,
+} from "@/lib/engineer/plan";
 import type {
   FsBoq,
   FsDrawing,
@@ -13,7 +21,7 @@ import type {
  * The review engine of MAD ENGINEER. Pure and deterministic: it reads the project file and reports what is
  * known, what is missing and what conflicts. It never fills a gap with an assumed technical value.
  */
-export const ENGINE_VERSION = "1.0.0";
+export const ENGINE_VERSION = "1.1.0";
 
 export type Text = [ar: string, en: string];
 export type AgentId =
@@ -87,6 +95,10 @@ export type Fact = {
   decided_at: string | null;
   decision_note: string | null;
 };
+export type Check = {
+  result: "open" | "pass" | "fail" | "withdrawn";
+  criterion: string | null;
+};
 export type ProjectInput = {
   project: FsProject;
   rooms: FsRoom[];
@@ -101,6 +113,9 @@ export type ProjectInput = {
   visuals: { id: string; is_generated: boolean }[];
   versions: Pick<FsVersion, "status">[];
   facts: Pick<Fact, "state">[];
+  /** The latest saved 2D plan, if the file has one. */
+  plan?: { version: number; plan: Plan } | null;
+  checks?: Check[];
 };
 export type Report = {
   engine: string;
@@ -328,6 +343,55 @@ export function qaAudit(input: ProjectInput, drafts: QuantityDraft[]): Finding[]
       ],
       "boq",
     );
+  // The saved plan, the room schedule and the BOQ must tell the same story.
+  if (input.plan) {
+    const { plan, version } = input.plan;
+    for (const pr of plan.rooms) {
+      const r = rooms.find((x) => x.id === pr.id);
+      if (!r) {
+        add(
+          `qa.plan_room.${pr.id}`,
+          "warning",
+          "engineer",
+          [
+            `${pr.name}: مرسومة في المخطط وغير موجودة في جدول الغرف`,
+            `${pr.name}: drawn in the plan but not in the room schedule`,
+          ],
+          "plan",
+        );
+        continue;
+      }
+      const drawn = figures(plan, pr).area;
+      const listed = n(r.floor_area_m2);
+      if (listed !== null && Math.abs(drawn - listed) > 0.05)
+        add(
+          `qa.plan_area.${pr.id}`,
+          "blocker",
+          "engineer",
+          [
+            `${pr.name}: المخطط (إصدار ${version}) ${drawn} م²، وجدول الغرف ${listed} م²`,
+            `${pr.name}: plan (version ${version}) ${drawn} m2, room schedule ${listed} m2`,
+          ],
+          "plan",
+        );
+    }
+    for (const kind of Object.keys(POINT_KINDS) as (keyof typeof POINT_KINDS)[]) {
+      const code = pointItemCode(kind);
+      const item = boq.find((b) => b.item_code === code);
+      const count = plan.points.filter((x) => x.kind === kind).length;
+      if (item && Number(item.quantity) !== count)
+        add(
+          `qa.points.${kind}`,
+          "blocker",
+          "engineer",
+          [
+            `البند ${code}: الكمية ${Number(item.quantity)} والمخطط (إصدار ${version}) فيه ${count}`,
+            `Item ${code}: quantity ${Number(item.quantity)}, but the plan (version ${version}) has ${count}`,
+          ],
+          "boq",
+        );
+    }
+  }
   return out;
 }
 
@@ -638,7 +702,7 @@ export function review(input: ProjectInput): Report {
       "drawings",
     );
   const solid = rooms.filter((r) => r.length_m && r.width_m && r.height_m);
-  if (rooms.length && solid.length < rooms.length)
+  if (!input.plan && rooms.length && solid.length < rooms.length)
     add(
       "visualization",
       "model.partial",
@@ -649,6 +713,44 @@ export function review(input: ProjectInput): Report {
         `The model shows ${solid.length} of ${rooms.length} rooms`,
       ],
       "model3d",
+    );
+
+  const plan = input.plan?.plan;
+  const checks = (input.checks ?? []).filter((c) => c.result !== "withdrawn");
+  const failed = checks.filter((c) => c.result === "fail").length;
+  if (plan) {
+    const issues = checkPlan(plan);
+    const bad = issues.filter((i) => i.blocking).length;
+    if (bad)
+      add(
+        "bim",
+        "plan.errors",
+        "blocker",
+        "engineer",
+        [`أخطاء في المخطط: ${bad}`, `Errors in the plan: ${bad}`],
+        "plan",
+      );
+    if (issues.length > bad)
+      add(
+        "bim",
+        "plan.gaps",
+        "warning",
+        "data",
+        [
+          `معلومات ناقصة في المخطط: ${issues.length - bad}`,
+          `Information missing in the plan: ${issues.length - bad}`,
+        ],
+        "plan",
+      );
+  }
+  if (failed)
+    add(
+      "civil",
+      "quality.failed",
+      "blocker",
+      "engineer",
+      [`فحوص غير ناجحة: ${failed}`, `Failed inspections: ${failed}`],
+      "quality",
     );
 
   findings.push(...qaAudit(input, drafts));
@@ -762,14 +864,21 @@ export function review(input: ProjectInput): Report {
             "Specifications await confirmation",
           )
         : st("specs", "completed", "المواصفات معتمدة", "Specifications are approved"),
-    solid.length
+    plan?.rooms.length
       ? st(
           "model",
           "in_progress",
-          "أحجام غرف فقط، دون عناصر أو خامات",
-          "Room volumes only, no elements or materials",
+          `نموذج من المخطط (إصدار ${input.plan!.version})، دون خامات أو طبقات`,
+          `Model from the plan (version ${input.plan!.version}), no materials or layers`,
         )
-      : needRooms("model"),
+      : solid.length
+        ? st(
+            "model",
+            "in_progress",
+            "أحجام غرف فقط، دون عناصر أو خامات",
+            "Room volumes only, no elements or materials",
+          )
+        : needRooms("model"),
     !rooms.length
       ? needRooms("quantities")
       : drafts.length || !boq.length
@@ -810,12 +919,22 @@ export function review(input: ProjectInput): Report {
       : boq.length
         ? st("schedule", "waiting_data", "لا توجد مدد مدخلة", "No durations entered")
         : needBoq("schedule"),
-    st(
-      "quality",
-      "not_built",
-      "أداة خطط الفحص لم تُبنَ بعد",
-      "The inspection-plan tool is not built yet",
-    ),
+    !checks.length
+      ? boq.length
+        ? st("quality", "in_progress", "لا توجد فحوص بعد", "No checks yet")
+        : needBoq("quality")
+      : failed
+        ? st("quality", "blocked", `فحوص غير ناجحة: ${failed}`, `Failed inspections: ${failed}`)
+        : checks.some((c) => !c.criterion)
+          ? st(
+              "quality",
+              "waiting_engineer",
+              "فحوص بلا معيار قبول",
+              "Checks without an acceptance criterion",
+            )
+          : checks.some((c) => c.result === "open")
+            ? st("quality", "in_progress", "فحوص لم تُنفذ بعد", "Checks not carried out yet")
+            : st("quality", "completed", "كل الفحوص ناجحة", "Every check passed"),
     approved || issued
       ? st("presentation", "completed", "صدر عرض للعميل", "A proposal was issued")
       : boq.length
@@ -875,7 +994,13 @@ export type FactDraft = {
 };
 
 /** What the file already states, ready for the master file. Only stored values; nothing is inferred. */
-export function factsFromFile({ project: p, rooms, drawings, boq }: ProjectInput): FactDraft[] {
+export function factsFromFile({
+  project: p,
+  rooms,
+  drawings,
+  boq,
+  plan,
+}: ProjectInput): FactDraft[] {
   const out: FactDraft[] = [];
   const file = `Property file ${p.code}`;
   const area = (key: string, label: string, v: number | null) =>
@@ -928,6 +1053,18 @@ export function factsFromFile({ project: p, rooms, drawings, boq }: ProjectInput
       ...(d.drawing_date ? { source_date: d.drawing_date } : {}),
       confidence: APPROVED.has(d.status) ? "high" : "low",
     });
+  if (plan)
+    for (const c of countPoints(plan.plan))
+      out.push({
+        section: c.system === "smart_home" ? "smart_home" : "mep",
+        key: `plan:points:${c.kind}`,
+        label: `عدد النقاط / Points: ${c.kind}`,
+        value: String(c.count),
+        unit: "pcs",
+        source: `MAD ENGINEER plan v${plan.version}`,
+        calculation: `Count of ${POINT_KINDS[c.kind].code}`,
+        confidence: "medium",
+      });
   for (const b of boq)
     if ((b.quantity_source?.trim().length ?? 0) >= 3 && Number(b.quantity) > 0)
       out.push({

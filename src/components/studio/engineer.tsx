@@ -13,6 +13,7 @@ import {
   factsFromFile,
   review,
   ENGINE_VERSION,
+  type Check,
   type Fact,
   type ProjectInput,
   type QuantityDraft,
@@ -21,6 +22,7 @@ import {
   type StageStatus,
   type Text,
 } from "@/lib/engineer/engine";
+import type { Plan } from "@/lib/engineer/plan";
 import { cn } from "@/lib/utils";
 import { LoadingState } from "@/components/erp";
 import { Button } from "@/components/ui/button";
@@ -33,7 +35,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
-import { AreaIn, Empty, useRun } from "./kit";
+import { AreaIn, Empty, TextIn, useRun } from "./kit";
 
 const TONE: Record<StageStatus, string> = {
   completed: "border-success/40 text-success",
@@ -83,23 +85,38 @@ function useExtras(id: string, boq: FsBoq[], ready: boolean) {
     refetchOnMount: "always",
     queryFn: async () => {
       const own = (t: string, cols: string) => fs.from(t).select(cols).eq("fs_project_id", id);
-      const [selections, schedule, visuals, versions, facts, steps] = await Promise.all([
-        rows<Selection>(own("fs_room_products", "id,room_id,product_id,slot,role,tier")),
-        rows<ProjectInput["schedule"][number]>(
-          own("fs_schedule_items", "id,start_day,duration_days"),
-        ),
-        rows<ProjectInput["visuals"][number]>(own("fs_visuals", "id,is_generated")),
-        rows<ProjectInput["versions"][number]>(own("fs_proposal_versions", "status")),
-        rows<Fact>(own("me_facts", "*").order("version", { ascending: false })),
-        assemblies.length
-          ? rows<FsStep>(fs.from("fs_assembly_steps").select("*").in("assembly_id", assemblies))
-          : [],
-      ]);
+      const [selections, schedule, visuals, versions, facts, plans, checks, steps] =
+        await Promise.all([
+          rows<Selection>(own("fs_room_products", "id,room_id,product_id,slot,role,tier")),
+          rows<ProjectInput["schedule"][number]>(
+            own("fs_schedule_items", "id,start_day,duration_days"),
+          ),
+          rows<ProjectInput["visuals"][number]>(own("fs_visuals", "id,is_generated")),
+          rows<ProjectInput["versions"][number]>(own("fs_proposal_versions", "status")),
+          rows<Fact>(own("me_facts", "*").order("version", { ascending: false })),
+          rows<{ version: number; plan: Plan }>(
+            own("me_plans", "version,plan").order("version", { ascending: false }).limit(1),
+          ),
+          rows<Check>(own("me_checks", "result,criterion")),
+          assemblies.length
+            ? rows<FsStep>(fs.from("fs_assembly_steps").select("*").in("assembly_id", assemblies))
+            : [],
+        ]);
       const wanted = [...new Set([...boqProducts, ...selections.map((x) => x.product_id)])];
       const products = wanted.length
         ? await rows<FsProduct>(fs.from("fs_products").select("*").in("id", wanted))
         : [];
-      return { selections, schedule, visuals, versions, facts, steps, products };
+      return {
+        selections,
+        schedule,
+        visuals,
+        versions,
+        facts,
+        plan: plans[0] ?? null,
+        checks,
+        steps,
+        products,
+      };
     },
   });
 }
@@ -133,6 +150,28 @@ function latestFacts(facts: Fact[]) {
     (a, b) =>
       SECTIONS.indexOf(a.latest.section) - SECTIONS.indexOf(b.latest.section) ||
       a.latest.label.localeCompare(b.latest.label),
+  );
+}
+
+function Compare({ fact, design }: { fact: Fact; design: Fact | null }) {
+  const { s } = useStudio();
+  if (!design) return null;
+  const [a, b] = [Number(fact.value), Number(design.value)];
+  const gap = Number.isFinite(a) && Number.isFinite(b) ? Math.round((a - b) * 100) / 100 : null;
+  return (
+    <>
+      {" · "}
+      {s("meDesign")} <span dir="ltr">{`${design.value} ${design.unit ?? ""}`}</span>
+      {gap !== null && (
+        <>
+          {" · "}
+          {s("meGap")}{" "}
+          <span dir="ltr" className={gap ? "font-semibold text-destructive" : ""}>
+            {gap > 0 ? `+${gap}` : gap}
+          </span>
+        </>
+      )}
+    </>
   );
 }
 
@@ -175,6 +214,7 @@ export function EngineerTab({
   });
   const [off, setOff] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
+  const [built, setBuilt] = useState<{ f: Fact; value: string; source: string } | null>(null);
   const [reject, setReject] = useState<{ id: string; note: string } | null>(null);
   if (extras.isError || runs.isError) return <Empty text={s("failed")} />;
   if (loading || !extras.data) return <LoadingState />;
@@ -186,6 +226,13 @@ export function EngineerTab({
   const report = review(input);
   const picked = report.drafts.filter((d) => !off.has(d.code));
   const locked = project.status === "approved" || project.status === "converted";
+
+  /** An as-built value is compared with the approved design value, not with a newer proposal. */
+  const designOf = (f: Fact) =>
+    facts.find(
+      (x) =>
+        x.latest.basis === "design" && x.latest.section === f.section && x.latest.key === f.key,
+    )?.approved ?? null;
 
   const work = async (job: () => Promise<unknown>) => {
     setBusy(true);
@@ -411,9 +458,14 @@ export function EngineerTab({
                       </>
                     )}
                     {f.decision_note && ` · ${f.decision_note}`}
+                    {f.basis === "as_built" && <Compare fact={f} design={designOf(f)} />}
                   </span>
                 </span>
-                <Chip>{s(`meC_${f.confidence}`)}</Chip>
+                {f.basis === "as_built" ? (
+                  <Chip className="border-info/40 text-info">{s("meAsBuilt")}</Chip>
+                ) : (
+                  <Chip>{s(`meC_${f.confidence}`)}</Chip>
+                )}
                 <Chip
                   className={
                     f.state === "approved"
@@ -425,6 +477,16 @@ export function EngineerTab({
                 >
                   {s(`meT_${f.state}`)}
                 </Chip>
+                {canWrite && f.basis === "design" && f.state === "approved" && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={busy}
+                    onClick={() => setBuilt({ f, value: "", source: "" })}
+                  >
+                    {s("meRecordBuilt")}
+                  </Button>
+                )}
                 {canWrite && f.state === "proposed" && (
                   <span className="flex gap-1">
                     <Button
@@ -450,6 +512,57 @@ export function EngineerTab({
           </ul>
         )}
       </section>
+
+      <Dialog open={!!built} onOpenChange={(o) => !o && setBuilt(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{s("meRecordBuilt")}</DialogTitle>
+          </DialogHeader>
+          <p className="text-sm">
+            {built?.f.label}:{" "}
+            <span dir="ltr">
+              {built?.f.value} {built?.f.unit}
+            </span>
+          </p>
+          <TextIn
+            label={`${s("meBuiltValue")}${built?.f.unit ? ` (${built.f.unit})` : ""}`}
+            value={built?.value}
+            onChange={(value) => setBuilt((b) => b && { ...b, value })}
+          />
+          <TextIn
+            label={s("meBuiltSource")}
+            value={built?.source}
+            onChange={(source) => setBuilt((b) => b && { ...b, source })}
+          />
+          <DialogFooter>
+            <Button
+              disabled={busy || !built?.value.trim() || built.source.trim().length < 3}
+              onClick={() =>
+                void work(async () => {
+                  const { f, value, source } = built!;
+                  const ok = await run(() =>
+                    fs.rpc("me_record_fact", {
+                      _fs: project.id,
+                      _section: f.section,
+                      _key: f.key,
+                      _label: f.label,
+                      _value: value.trim(),
+                      _source: source.trim(),
+                      _confidence: "medium",
+                      _origin: "person",
+                      _unit: f.unit,
+                      _basis: "as_built",
+                    }),
+                  );
+                  if (ok) setBuilt(null);
+                })
+              }
+            >
+              {s("save")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={!!reject} onOpenChange={(o) => !o && setReject(null)}>
         <DialogContent>
