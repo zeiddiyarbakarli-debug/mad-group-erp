@@ -13,6 +13,8 @@ INSERT INTO public.me_checks (id,fs_project_id,title,criterion,source,created_by
  ('f0000000-0000-0000-0000-000000000006','f0000000-0000-0000-0000-000000000001','Check','flat','drawing','a0000000-0000-0000-0000-000000000001'),
  ('f0000000-0000-0000-0000-000000000007','f0000000-0000-0000-0000-000000000001','No criterion',null,null,'a0000000-0000-0000-0000-000000000001');
 INSERT INTO public.fs_projects (id,title,status) VALUES ('f0000000-0000-0000-0000-000000000008','Locked','converted');
+INSERT INTO public.fs_projects (id,title) VALUES ('f0000000-0000-0000-0000-00000000000a','Agent');
+INSERT INTO public.me_agent_runs (id,fs_project_id,created_by) VALUES ('f0000000-0000-0000-0000-000000000009','f0000000-0000-0000-0000-00000000000a','a0000000-0000-0000-0000-000000000001');
 
 CREATE TABLE t.eng (label text, who text, mode text, stmt text, expect text);
 INSERT INTO t.eng
@@ -29,7 +31,19 @@ UNION ALL SELECT 'save plan', w.name, 'x', $$public.me_save_plan('f0000000-0000-
 UNION ALL SELECT 'inspect', w.name, 'x', $$public.me_inspect('f0000000-0000-0000-0000-000000000006','pass','seen')$$, CASE WHEN w.name IN ('admin','supervisor') THEN 'OK' ELSE 'NO' END FROM t.who w
 UNION ALL SELECT 'set criterion', w.name, 'x', $$public.me_set_criterion('f0000000-0000-0000-0000-000000000007','flat','drawing')$$, CASE WHEN w.name IN ('admin','supervisor') THEN 'OK' ELSE 'NO' END FROM t.who w
 UNION ALL SELECT 'add check', w.name, 'w', $$insert into public.me_checks (fs_project_id,title) values ('f0000000-0000-0000-0000-000000000001','New')$$, CASE WHEN w.name IN ('admin','supervisor') THEN '1' ELSE 'NO' END FROM t.who w
+UNION ALL SELECT 'agent '||x.l, w.name, 'x', x.q, CASE WHEN w.name IN ('admin','supervisor') THEN 'OK' ELSE 'NO' END FROM t.who w, (VALUES
+  ('start',$$public.me_agent_start('f0000000-0000-0000-0000-000000000001','x')$$),
+  ('claim',$$public.me_agent_claim('f0000000-0000-0000-0000-000000000009')$$),
+  ('save',$$public.me_agent_save('f0000000-0000-0000-0000-000000000009',0,'{}','[]','done','none')$$),
+  ('stop',$$public.me_agent_stop('f0000000-0000-0000-0000-000000000009')$$),
+  ('charge',$$public.me_agent_charge('f0000000-0000-0000-0000-000000000009','m',1,0,0,1,0.1)$$)) x(l,q)
 UNION ALL SELECT * FROM (VALUES
+ ('agent run on a locked file','admin','x',$$public.me_agent_start('f0000000-0000-0000-0000-000000000008','x')$$,'NO'),
+ ('agent save of an old turn','admin','x',$$public.me_agent_save('f0000000-0000-0000-0000-000000000009',5,'{}','[]','done','none')$$,'NO'),
+ ('agent without a text','admin','x',$$public.me_agent_start('f0000000-0000-0000-0000-000000000001',' ')$$,'NO'),
+ ('agent negative cost','admin','x',$$public.me_agent_charge('f0000000-0000-0000-0000-000000000009','m',1,0,0,1,-5)$$,'NO'),
+ ('edit an agent run','admin','w',$$update public.me_agent_runs set messages='{}'$$,'NO'),
+ ('delete agent costs','admin','w',$$delete from public.me_agent_calls$$,'NO'),
  ('plan over a newer one','admin','x',$$public.me_save_plan('f0000000-0000-0000-0000-000000000001','{"rooms":[],"openings":[],"points":[]}',3)$$,'NO'),
  ('plan of a locked file','admin','x',$$public.me_save_plan('f0000000-0000-0000-0000-000000000008','{"rooms":[],"openings":[],"points":[]}',0)$$,'NO'),
  ('malformed plan','admin','x',$$public.me_save_plan('f0000000-0000-0000-0000-000000000001','{}',0)$$,'NO'),
@@ -69,5 +83,17 @@ DO $$ DECLARE f constant uuid := 'f0000000-0000-0000-0000-000000000001'; p const
   PERFORM public.me_inspect(c,'fail','not flat'); PERFORM public.me_inspect(c,'pass','repaired');
   IF (SELECT jsonb_array_length(history) FROM public.me_checks WHERE id=c) <> 2 THEN RAISE EXCEPTION 'inspection history is wrong'; END IF;
   BEGIN PERFORM public.me_inspect(c,'fail','again'); RAISE EXCEPTION 'reopened'; EXCEPTION WHEN sqlstate 'P0001' THEN IF sqlerrm <> 'ALREADY_DECIDED' THEN RAISE; END IF; END;
+END $$;
+-- one step at a time, one open run per file, an answer continues the run, and costs add up
+DO $$ DECLARE f constant uuid := 'f0000000-0000-0000-0000-000000000001'; r uuid; n integer := 0; BEGIN
+  r := public.me_agent_start(f,' first ');
+  BEGIN PERFORM public.me_agent_start(f,'x'); EXCEPTION WHEN sqlstate 'P0001' THEN IF sqlerrm = 'RUN_ACTIVE' THEN n := n + 1; END IF; END;
+  PERFORM public.me_agent_claim(r);
+  BEGIN PERFORM public.me_agent_claim(r); EXCEPTION WHEN sqlstate 'P0001' THEN IF sqlerrm = 'BUSY' THEN n := n + 1; END IF; END;
+  PERFORM public.me_agent_save(r,0,array['{"z":1,"a":2}'],'[]','waiting','done');
+  PERFORM public.me_agent_say(r,'second');
+  PERFORM public.me_agent_charge(r,'m',1,0,0,1,0.25); PERFORM public.me_agent_charge(r,'m',1,0,0,1,0.5);
+  IF n <> 2 OR NOT EXISTS (SELECT 1 FROM public.me_agent_runs WHERE id=r AND messages[1]::jsonb = '{"role":"user","content":"first"}' AND messages[2] = '{"z":1,"a":2}' AND messages[3]::jsonb->>'content' = 'second' AND status='running' AND audit='none' AND turn=2 AND jsonb_array_length(log)=2)
+    OR (public.me_agent_spent(r)->>'run')::numeric <> 0.75 THEN RAISE EXCEPTION 'agent run is wrong'; END IF;
 END $$;
 SELECT 'ENGINEER VERSIONS OK';

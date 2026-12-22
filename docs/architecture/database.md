@@ -1,6 +1,6 @@
 # Database
 
-Postgres 17 on Supabase. 65 tables in `public`, all with RLS, and 237 policies. On 2026-12-22 a rebuild from the repository matched production in every table, constraint, trigger name, function, policy and API grant. The development database also has `database/mad_engineer.sql` and `mad_engineer_p2.sql` (70 tables, 245 policies), which production does not have yet.
+Postgres 17 on Supabase. 65 tables in `public`, all with RLS, and 237 policies. On 2026-12-22 a rebuild from the repository matched production in every table, constraint, trigger name, function, policy and API grant. The development database also has `database/mad_engineer.sql`, `mad_engineer_p2.sql` and `mad_engineer_p3.sql` (72 tables, 247 policies), which production does not have yet.
 
 ## Groups
 

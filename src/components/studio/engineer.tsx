@@ -25,6 +25,7 @@ import {
 import type { Plan } from "@/lib/engineer/plan";
 import { cn } from "@/lib/utils";
 import { LoadingState } from "@/components/erp";
+import { AgentPanel } from "@/components/studio/agent";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -296,6 +297,7 @@ export function EngineerTab({
 
   return (
     <div className="grid gap-5">
+      <AgentPanel project={project} drawings={drawings} canWrite={canWrite && !locked} />
       <section className="card-surface flex flex-wrap items-center justify-between gap-3 p-5">
         <div>
           <h2 className="font-semibold">{s("meTitle")}</h2>
@@ -318,7 +320,7 @@ export function EngineerTab({
           </p>
         </div>
         {canWrite && (
-          <Button onClick={() => void save()} disabled={busy}>
+          <Button variant="outline" onClick={() => void save()} disabled={busy}>
             {s("meSave")}
           </Button>
         )}

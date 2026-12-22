@@ -1,0 +1,790 @@
+import { z } from "zod";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { ROOM_KINDS } from "@/lib/studio";
+import type { FsBoq, FsDrawing, FsProduct, FsProject, FsRoom, FsStep } from "@/lib/studio";
+import { DXF_MAX_BYTES, readDxf } from "@/lib/engineer/dxf";
+import { draftQuantities, review, type ProjectInput } from "@/lib/engineer/engine";
+import {
+  checkPlan,
+  countPoints,
+  figures,
+  POINT_KINDS,
+  pointItemCode,
+  type Plan,
+  type PointKind,
+} from "@/lib/engineer/plan";
+
+/**
+ * Everything the agent can do. Each tool runs with the signed-in user's rights and is checked by the database.
+ * There is deliberately no tool that approves, prices, sizes a cable, breaker, pipe or load, or removes
+ * anything a person entered.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type Db = SupabaseClient<any, "public", any>;
+export type LogEntry = { k: string; at: string; [key: string]: unknown };
+export type Placeholder = { type: "mad_drawing"; id: string };
+export type Ctx = {
+  db: Db;
+  fsId: string;
+  log: (k: string, data?: Record<string, unknown>) => void;
+};
+type Result = { content: unknown; wrote?: boolean };
+
+export const AGENT_MARK = "MAD ENGINEER agent";
+/** The model has to receive the whole file in every step, so large files are refused. */
+export const VIEW_MAX_BYTES = 8_000_000;
+export const VIEWABLE = ["application/pdf", "image/png", "image/jpeg", "image/webp"];
+const LOCKED = new Set(["approved", "converted"]);
+
+const must = async <T>(q: PromiseLike<{ data: unknown; error: { message?: string } | null }>) => {
+  const { data, error } = await q;
+  if (error) throw new Error(error.message || "DATABASE_ERROR");
+  return data as T;
+};
+const list = async <T>(q: PromiseLike<{ data: unknown; error: { message?: string } | null }>) =>
+  (await must<T[] | null>(q)) ?? [];
+
+type LatestFact = {
+  section: string;
+  key: string;
+  basis: string;
+  state: "proposed" | "approved" | "rejected";
+};
+const sameFact = (a: LatestFact, b: LatestFact) =>
+  a.section === b.section && a.key === b.key && a.basis === b.basis;
+
+export async function loadInput(
+  db: Db,
+  fsId: string,
+): Promise<ProjectInput & { planNote: string }> {
+  const own = (t: string, cols = "*") => db.from(t).select(cols).eq("fs_project_id", fsId);
+  const [projects, rooms, drawings, boq, selections, schedule, visuals, versions, plans, checks] =
+    await Promise.all([
+      list<FsProject>(db.from("fs_projects").select("*").eq("id", fsId)),
+      list<FsRoom>(own("fs_rooms").order("sort_order")),
+      list<FsDrawing>(own("fs_drawings").order("created_at")),
+      list<FsBoq>(own("fs_boq_items").order("sort_order")),
+      list<ProjectInput["selections"][number]>(own("fs_room_products")),
+      list<ProjectInput["schedule"][number]>(own("fs_schedule_items")),
+      list<ProjectInput["visuals"][number]>(own("fs_visuals")),
+      list<ProjectInput["versions"][number]>(own("fs_proposal_versions", "status")),
+      list<{ version: number; plan: Plan; note: string | null }>(
+        own("me_plans", "version,plan,note").order("version", { ascending: false }).limit(1),
+      ),
+      list<NonNullable<ProjectInput["checks"]>[number]>(own("me_checks", "result,criterion")),
+    ]);
+  const project = projects[0];
+  if (!project) throw new Error("NOT_FOUND");
+  const ids = [...new Set([...selections, ...boq].map((x) => x.product_id).filter(Boolean))];
+  const assemblies = [...new Set(boq.map((b) => b.assembly_id).filter(Boolean))];
+  const [products, steps, facts] = await Promise.all([
+    ids.length ? list<FsProduct>(db.from("fs_products").select("*").in("id", ids)) : [],
+    assemblies.length
+      ? list<FsStep>(db.from("fs_assembly_steps").select("*").in("assembly_id", assemblies))
+      : [],
+    list<LatestFact>(
+      own("me_facts", "section,key,basis,state").order("version", { ascending: false }),
+    ),
+  ]);
+  return {
+    project,
+    rooms,
+    drawings,
+    boq,
+    selections,
+    schedule,
+    visuals,
+    versions,
+    products,
+    steps,
+    // Newest first, so the first of each kind is the current one.
+    facts: facts.filter((f, i) => facts.findIndex((x) => sameFact(x, f)) === i),
+    plan: plans[0] ?? null,
+    planNote: plans[0]?.note ?? "",
+    checks,
+  };
+}
+
+/** What the model may know. The client's name, address, tower, title and notes stay in the system. */
+export function publicState(input: ProjectInput) {
+  const { project: p, rooms, drawings, boq, plan } = input;
+  const report = review(input);
+  return {
+    apartment: {
+      scope: p.scope,
+      gross_area_m2: p.gross_area_m2,
+      net_area_m2: p.net_area_m2,
+      floor: p.floor_label,
+      budget: p.client_budget,
+      currency: p.currency,
+      style: p.style_notes,
+      profile: p.profile,
+    },
+    drawings: drawings.map((d) => ({
+      id: d.id,
+      number: d.drawing_number,
+      discipline: d.discipline,
+      revision: d.revision,
+      status: d.status,
+      scale: d.scale,
+      superseded: drawings.some((x) => x.supersedes_id === d.id),
+      how_to_read: !d.file_path
+        ? "no file"
+        : VIEWABLE.includes(d.mime_type ?? "")
+          ? "view_drawing"
+          : d.mime_type === "image/vnd.dxf"
+            ? "read_dxf"
+            : "cannot be read here; ask for PDF or DXF",
+    })),
+    room_schedule: rooms.map((r) => ({
+      id: r.id,
+      name_ar: r.name_ar,
+      name_en: r.name_en,
+      kind: r.kind,
+      length_m: r.length_m,
+      width_m: r.width_m,
+      height_m: r.height_m,
+      floor_area_m2: r.floor_area_m2,
+      wall_area_m2: r.wall_area_m2,
+      measure_source: r.measure_source,
+      entered_by: r.measure_note?.startsWith(AGENT_MARK) ? "agent" : "person",
+    })),
+    plan: plan
+      ? {
+          version: plan.version,
+          ...plan.plan,
+          figures: plan.plan.rooms.map((r) => ({ id: r.id, ...figures(plan.plan, r) })),
+        }
+      : null,
+    boq: boq.map((b) => ({
+      code: b.item_code,
+      room_id: b.room_id,
+      trade: b.trade,
+      description: b.description,
+      quantity: Number(b.quantity),
+      unit: b.unit,
+      formula: b.quantity_formula,
+      priced: Number(b.selling_unit_price) > 0,
+      status: b.spec_status,
+    })),
+    proposed_materials: input.selections.map((x) => {
+      const product = input.products.find((q) => q.id === x.product_id);
+      return {
+        room_id: x.room_id,
+        slot: x.slot,
+        role: x.role,
+        product: product?.name_ar || product?.name_en,
+      };
+    }),
+    review: {
+      stages: report.stages.map((x) => ({ id: x.id, status: x.status, reason: x.reason[1] })),
+      findings: report.findings.map((f) => ({
+        code: f.code,
+        severity: f.severity,
+        text: f.text[1],
+      })),
+    },
+  };
+}
+
+export async function loadDrawing(ctx: Pick<Ctx, "db" | "fsId">, id: string) {
+  const rows = await list<FsDrawing>(
+    ctx.db.from("fs_drawings").select("*").eq("id", id).eq("fs_project_id", ctx.fsId),
+  );
+  const d = rows[0];
+  if (!d?.file_path) throw new Error("No such drawing file in this project");
+  return d;
+}
+
+export async function drawingBytes(db: Db, d: FsDrawing, max: number) {
+  if ((d.file_size ?? 0) > max) throw new Error(`The file is larger than ${max / 1e6} MB`);
+  const { data, error } = await db.storage.from("project-files").download(d.file_path!);
+  if (error || !data) throw new Error("The drawing file could not be opened");
+  const bytes = new Uint8Array(await data.arrayBuffer());
+  if (bytes.byteLength > max) throw new Error(`The file is larger than ${max / 1e6} MB`);
+  return bytes;
+}
+
+/** Only unpriced drafts the system calculated are refreshed. Anything a person touched stays. */
+const isOwnDraft = (b: FsBoq) =>
+  /^ME-(FLR|WAL|CEI|PT)-/.test(b.item_code) &&
+  b.spec_status === "needs_confirmation" &&
+  !Number(b.selling_unit_price) &&
+  !Number(b.unit_cost) &&
+  !b.product_id &&
+  (!b.quantity_changed_reason || b.quantity_changed_reason.startsWith(AGENT_MARK));
+
+const m = z.number().finite();
+const uuid = z.string().uuid();
+const evidence = z.string().trim().min(3).max(300);
+const BASIS = ["written_on_drawing", "dxf", "stated_by_owner", "estimated"] as const;
+
+const planInput = z.object({
+  base_version: z.number().int().min(0),
+  rooms: z
+    .array(
+      z.object({
+        id: z.string().min(1).max(60),
+        name_ar: z.string().trim().min(1).max(120),
+        kind: z.enum(ROOM_KINDS),
+        corners: z
+          .array(z.tuple([m, m]))
+          .min(3)
+          .max(200),
+        height_m: m.positive().max(20).nullable(),
+        dimension_basis: z.enum(BASIS),
+        evidence,
+      }),
+    )
+    .min(1)
+    .max(80),
+  openings: z
+    .array(
+      z.object({
+        room: z.string().min(1).max(60),
+        wall: z.number().int().min(0),
+        from_start_m: m.min(0),
+        kind: z.enum(["door", "window", "passage"]),
+        width_m: m.positive().max(20),
+        height_m: m.positive().max(20).nullable(),
+        sill_m: m.min(0).max(20).nullable(),
+      }),
+    )
+    .max(300),
+  points: z
+    .array(
+      z.object({
+        kind: z.enum(Object.keys(POINT_KINDS) as [PointKind, ...PointKind[]]),
+        x: m,
+        y: m,
+        mounting_height_m: m.min(0).max(20).nullable(),
+      }),
+    )
+    .max(1000),
+});
+
+const tool = <S extends z.ZodType>(
+  description: string,
+  schema: S,
+  run: (ctx: Ctx, input: z.infer<S>) => Promise<Result>,
+) => ({ description, schema, run: run as (ctx: Ctx, input: unknown) => Promise<Result> });
+
+const open = async (ctx: Ctx) => {
+  const input = await loadInput(ctx.db, ctx.fsId);
+  if (LOCKED.has(input.project.status)) throw new Error("PROJECT_LOCKED");
+  return input;
+};
+
+export const AGENT_TOOLS = {
+  read_project: tool(
+    "Read the current state of the apartment file: basic data, drawings, room schedule, latest 2D plan, bill of quantities, proposed materials, and the automatic review with its findings. Call it first, and again after changes to see what the review still reports.",
+    z.object({}),
+    async (ctx) => {
+      ctx.log("read");
+      return { content: publicState(await loadInput(ctx.db, ctx.fsId)) };
+    },
+  ),
+  view_drawing: tool(
+    "Look at a drawing (PDF or image). Read written dimensions, room names, openings and symbols from it.",
+    z.object({ drawing_id: uuid }),
+    async (ctx, i) => {
+      const d = await loadDrawing(ctx, i.drawing_id);
+      if (!VIEWABLE.includes(d.mime_type ?? "")) throw new Error("This file type cannot be viewed");
+      if ((d.file_size ?? 0) > VIEW_MAX_BYTES)
+        throw new Error("The file is larger than 8 MB; ask the owner for a smaller one");
+      ctx.log("view", { drawing: d.drawing_number });
+      // The file itself is added only when the model is called, so it is never stored in the conversation.
+      return { content: [{ type: "mad_drawing", id: d.id } satisfies Placeholder] };
+    },
+  ),
+  read_dxf: tool(
+    "Measure the closed room outlines in a DXF drawing exactly. Returns layers and, per room, name, corners in metres (x right, y down), area and perimeter. If the file states no unit, pass metres_per_unit only when the owner or the drawing states it.",
+    z.object({
+      drawing_id: uuid,
+      layer: z.string().max(200).nullable(),
+      metres_per_unit: m.positive().nullable(),
+    }),
+    async (ctx, i) => {
+      const d = await loadDrawing(ctx, i.drawing_id);
+      if (d.mime_type !== "image/vnd.dxf") throw new Error("This drawing is not a DXF file");
+      const text = new TextDecoder().decode(await drawingBytes(ctx.db, d, DXF_MAX_BYTES));
+      const found = readDxf(text, {
+        ...(i.layer ? { layer: i.layer } : {}),
+        ...(i.metres_per_unit ? { unitM: i.metres_per_unit } : {}),
+      });
+      const top = Math.max(0, ...found.rooms.flatMap((r) => r.outline.map((p) => p[1])));
+      ctx.log("dxf", { drawing: d.drawing_number, rooms: found.rooms.length });
+      return {
+        content: {
+          unit_known: found.metresPerUnit !== null,
+          layers: found.layers,
+          warnings: found.warnings,
+          rooms: found.rooms.slice(0, 80).map((r) => ({
+            name: r.name,
+            layer: r.layer,
+            area_m2: r.area_m2,
+            perimeter_m: r.perimeter_m,
+            corners: r.outline.map(([x, y]) => [
+              Math.round(x * 1000) / 1000,
+              Math.round((top - y) * 1000) / 1000,
+            ]),
+          })),
+        },
+      };
+    },
+  ),
+  save_plan: tool(
+    "Save the complete 2D plan as a new version, and update the room schedule from it. The 3D model is built from this plan. Coordinates are metres, x right, y down; corners are the inside faces of the walls, in order around the room, and neighbouring rooms are separated by the wall thickness when the drawing shows it. Keep the id of an existing room; for a new room use a short id such as r1. wall is the index of the corner where the wall starts, from_start_m is measured from that corner. A door between two rooms is entered once. dimension_basis says where the room's size comes from; use estimated whenever it is scaled or judged by eye. Leave heights null when nobody stated them. base_version is the version you last read, or 0. The plan replaces the previous version, so include everything that should stay.",
+    planInput,
+    async (ctx, i) => {
+      const input = await open(ctx);
+      const last = input.plan;
+      if ((last?.version ?? 0) !== i.base_version)
+        throw new Error(`The plan is now version ${last?.version ?? 0}. Read the project again.`);
+      const keys = i.rooms.map((r) => r.id);
+      if (new Set(keys).size !== keys.length) throw new Error("Room ids must be unique");
+      const known = new Set([
+        ...input.rooms.map((r) => r.id),
+        ...(last?.plan.rooms ?? []).map((r) => r.id),
+      ]);
+      // A person's drawing is never dropped silently.
+      if (last && !input.planNote.startsWith(AGENT_MARK)) {
+        const lost = last.plan.rooms.filter((r) => !keys.includes(r.id)).map((r) => r.name);
+        if (lost.length)
+          throw new Error(`A person drew these rooms, keep them: ${lost.join(", ")}`);
+      }
+      const ids = new Map(keys.map((k) => [k, known.has(k) ? k : crypto.randomUUID()]));
+      const plan: Plan = {
+        v: 1,
+        rooms: i.rooms.map((r) => ({
+          id: ids.get(r.id)!,
+          name: r.name_ar,
+          kind: r.kind,
+          pts: r.corners,
+          height: r.height_m,
+        })),
+        openings: i.openings.map((o) => {
+          const room = i.rooms.find((r) => r.id === o.room);
+          if (!room || o.wall >= room.corners.length)
+            throw new Error(`Opening on an unknown room or wall: ${o.room} / ${o.wall}`);
+          return {
+            id: crypto.randomUUID(),
+            room: ids.get(o.room)!,
+            edge: o.wall,
+            at: o.from_start_m,
+            kind: o.kind,
+            width: o.width_m,
+            height: o.height_m,
+            sill: o.sill_m,
+          };
+        }),
+        points: i.points.map((p) => ({
+          id: crypto.randomUUID(),
+          kind: p.kind,
+          x: p.x,
+          y: p.y,
+          z: p.mounting_height_m,
+          note: "",
+        })),
+      };
+      const issues = checkPlan(plan);
+      const errors = issues.filter((x) => x.blocking);
+      if (errors.length)
+        throw new Error(
+          `Not saved. Geometry errors: ${errors.map((e) => `${e.code} (${e.names.join(", ")})`).join("; ")}`,
+        );
+      const version = await must<number>(
+        ctx.db.rpc("me_save_plan", {
+          _fs: ctx.fsId,
+          _plan: plan,
+          _base: i.base_version,
+          _note: AGENT_MARK,
+        }),
+      );
+      const kept: string[] = [];
+      let order = input.rooms.length;
+      for (const r of i.rooms) {
+        const id = ids.get(r.id)!;
+        const f = figures(
+          plan,
+          plan.rooms.find((x) => x.id === id)!,
+        );
+        const old = input.rooms.find((x) => x.id === id);
+        const byPerson = old && !old.measure_note?.startsWith(AGENT_MARK);
+        // Measurements a person entered win; the review reports any difference.
+        if (byPerson && (old.floor_area_m2 != null || old.length_m != null)) {
+          kept.push(old.name_ar);
+          continue;
+        }
+        const row = {
+          ...(byPerson ? {} : { kind: r.kind, name_ar: r.name_ar }),
+          length_m: f.length,
+          width_m: f.width,
+          height_m: r.height_m ?? (byPerson ? old.height_m : null),
+          floor_area_m2: f.area,
+          ceiling_area_m2: f.area,
+          wall_area_m2: f.wall,
+          openings_area_m2: f.openingsArea,
+          measure_source:
+            r.dimension_basis === "written_on_drawing" || r.dimension_basis === "dxf"
+              ? "from_drawing"
+              : "unverified",
+          measure_note: `${AGENT_MARK}, plan v${version}, ${r.dimension_basis}: ${r.evidence}`,
+        };
+        await must(
+          old
+            ? ctx.db.from("fs_rooms").update(row).eq("id", id)
+            : ctx.db
+                .from("fs_rooms")
+                .insert({ id, fs_project_id: ctx.fsId, ...row, sort_order: order++ }),
+        );
+      }
+      // A room the agent entered earlier and now dropped would otherwise still count in the quantities.
+      const used = new Set([
+        ...input.selections.map((x) => x.room_id),
+        ...input.boq.filter((b) => !isOwnDraft(b)).map((b) => b.room_id),
+      ]);
+      const inPlan = new Set(ids.values());
+      const dropped = input.rooms.filter(
+        (r) => r.measure_note?.startsWith(AGENT_MARK) && !inPlan.has(r.id) && !used.has(r.id),
+      );
+      if (dropped.length)
+        await must(
+          ctx.db
+            .from("fs_rooms")
+            .delete()
+            .in(
+              "id",
+              dropped.map((r) => r.id),
+            ),
+        );
+      ctx.log("plan", {
+        version,
+        rooms: plan.rooms.length,
+        openings: plan.openings.length,
+        points: plan.points.length,
+        estimated: i.rooms.filter((r) => r.dimension_basis === "estimated").map((r) => r.name_ar),
+      });
+      return {
+        wrote: true,
+        content: {
+          version,
+          room_ids: Object.fromEntries(ids),
+          figures: plan.rooms.map((r) => ({ id: r.id, name: r.name, ...figures(plan, r) })),
+          still_missing: issues.map((x) => ({ code: x.code, names: x.names })),
+          kept_measurements_entered_by_a_person: kept,
+          removed_from_schedule: dropped.map((r) => r.name_ar),
+        },
+      };
+    },
+  ),
+  update_quantities: tool(
+    "Calculate floor, wall and ceiling areas and the point counts from the saved plan and room schedule, and write them to the bill of quantities as drafts that need confirmation. The system calculates every number; you do not pass any.",
+    z.object({}),
+    async (ctx) => {
+      const { project, rooms, boq, plan } = await open(ctx);
+      const ours = boq.filter(isOwnDraft);
+      const others = boq.filter((b) => !ours.includes(b));
+      const wanted = [
+        ...draftQuantities(rooms, others).map((d) => ({
+          item_code: d.code,
+          room_id: d.room_id as string | null,
+          trade: d.trade as string,
+          description: d.description[0],
+          unit: d.unit as string,
+          quantity: d.quantity,
+          quantity_formula: d.formula,
+          quantity_source: d.assumptions ? `${d.source}. ${d.assumptions[0]}` : d.source,
+        })),
+        ...(plan ? countPoints(plan.plan) : [])
+          .filter((c) => !others.some((b) => b.item_code === pointItemCode(c.kind)))
+          .map((c) => ({
+            item_code: pointItemCode(c.kind),
+            room_id: null,
+            trade: c.system as string,
+            description: POINT_NAMES[c.kind],
+            unit: "pcs",
+            quantity: c.count,
+            quantity_formula: `Count of ${POINT_KINDS[c.kind].code}`,
+            quantity_source: `${AGENT_MARK}, plan v${plan!.version}`,
+          })),
+      ];
+      let added = 0;
+      let changed = 0;
+      for (const [n, w] of wanted.entries()) {
+        const old = ours.find((b) => b.item_code === w.item_code);
+        if (!old) {
+          await must(
+            ctx.db.from("fs_boq_items").insert({
+              ...w,
+              fs_project_id: ctx.fsId,
+              currency: project.currency,
+              spec_status: "needs_confirmation",
+              sort_order: boq.length + n,
+            }),
+          );
+          added++;
+        } else if (Number(old.quantity) !== w.quantity) {
+          await must(
+            ctx.db
+              .from("fs_boq_items")
+              .update({
+                quantity: w.quantity,
+                quantity_formula: w.quantity_formula,
+                quantity_source: w.quantity_source,
+                quantity_changed_reason: `${AGENT_MARK}, plan v${plan?.version ?? 0}`,
+              })
+              .eq("id", old.id),
+          );
+          changed++;
+        }
+      }
+      const stale = ours.filter((b) => !wanted.some((w) => w.item_code === b.item_code));
+      if (stale.length)
+        await must(
+          ctx.db
+            .from("fs_boq_items")
+            .delete()
+            .in(
+              "id",
+              stale.map((b) => b.id),
+            ),
+        );
+      ctx.log("boq", { added, changed, removed: stale.length });
+      return {
+        wrote: added + changed + stale.length > 0,
+        content: { added, changed, removed: stale.map((b) => b.item_code), items: wanted },
+      };
+    },
+  ),
+  search_materials: tool(
+    "Search the company's own product library by words in the name, brand, model or material. An empty result means the library has nothing suitable; do not name products from memory.",
+    z.object({ words: z.string().trim().max(100) }),
+    async (ctx, i) => {
+      const products = await list<FsProduct>(ctx.db.from("fs_products").select("*").limit(1000));
+      const words = i.words.toLowerCase().split(/\s+/).filter(Boolean);
+      const today = new Date().toISOString().slice(0, 10);
+      const hits = products.filter((p) => {
+        const text = [p.name_ar, p.name_en, p.manufacturer, p.brand, p.model, p.material, p.finish]
+          .join(" ")
+          .toLowerCase();
+        return p.availability !== "discontinued" && words.every((w) => text.includes(w));
+      });
+      ctx.log("search", { words: i.words, hits: hits.length });
+      return {
+        content: {
+          library_size: products.length,
+          products: hits.slice(0, 40).map((p) => ({
+            id: p.id,
+            name_ar: p.name_ar,
+            name_en: p.name_en,
+            brand: p.brand,
+            material: p.material,
+            finish: p.finish,
+            color: p.color,
+            dimensions: p.dimensions,
+            availability: p.availability,
+            price: p.selling_price,
+            currency: p.currency,
+            price_is_confirmed: Boolean(
+              p.selling_price &&
+              p.price_source &&
+              p.price_valid_until &&
+              p.price_valid_until >= today,
+            ),
+          })),
+        },
+      };
+    },
+  ),
+  propose_material: tool(
+    "Propose a product from the library for a room. It is stored as an alternative for a person to accept, never as a selection.",
+    z.object({
+      room_id: uuid,
+      product_id: uuid,
+      slot: z.string().trim().min(1).max(80),
+      reason: z.string().trim().min(3).max(500),
+    }),
+    async (ctx, i) => {
+      const { rooms, selections } = await open(ctx);
+      if (!rooms.some((r) => r.id === i.room_id)) throw new Error("No such room in this project");
+      if (
+        selections.some(
+          (x) => x.room_id === i.room_id && x.product_id === i.product_id && x.slot === i.slot,
+        )
+      )
+        return { content: "Already proposed" };
+      await must(
+        ctx.db.from("fs_room_products").insert({
+          fs_project_id: ctx.fsId,
+          room_id: i.room_id,
+          product_id: i.product_id,
+          slot: i.slot,
+          role: "alternative",
+          notes: `${AGENT_MARK}: ${i.reason}`,
+        }),
+      );
+      ctx.log("material", { slot: i.slot });
+      return { wrote: true, content: "Proposed" };
+    },
+  ),
+  search_knowledge: tool(
+    "Search the company's verified references (codes, standards, manufacturer instructions, internal rules). Cite the code of a reference you use.",
+    z.object({ words: z.string().trim().min(2).max(100) }),
+    async (ctx, i) => {
+      const refs = await list<Record<string, unknown>>(
+        ctx.db
+          .from("me_references")
+          .select("code,title,kind,discipline,publisher,market,content")
+          .eq("status", "verified")
+          .textSearch("search", i.words, { type: "websearch", config: "simple" })
+          .limit(5),
+      );
+      ctx.log("knowledge", { words: i.words, hits: refs.length });
+      return { content: refs };
+    },
+  ),
+  record_fact: tool(
+    "Add one piece of information to the project's master file as a proposal for a person to approve. source_kind drawing needs the drawing's id and the words or symbol you read; owner needs the owner's own words; design_proposal is only for your interior-design suggestions. Never record a load, cable size, breaker, pipe diameter, material thickness, price or test result unless a drawing states it.",
+    z.object({
+      section: z.enum([
+        "identity",
+        "architecture",
+        "civil",
+        "mep",
+        "interior",
+        "smart_home",
+        "execution",
+      ]),
+      key: z.string().regex(/^[a-z0-9_.-]{1,80}$/),
+      label_ar: z.string().trim().min(1).max(200),
+      value: z.string().trim().min(1).max(2000),
+      unit: z.string().max(20).nullable(),
+      source_kind: z.enum(["drawing", "owner", "design_proposal"]),
+      drawing_id: uuid.nullable(),
+      evidence,
+    }),
+    async (ctx, i) => {
+      await open(ctx);
+      let source = `Owner: ${i.evidence}`;
+      if (i.source_kind === "drawing") {
+        if (!i.drawing_id) throw new Error("A fact from a drawing needs drawing_id");
+        const d = await loadDrawing(ctx, i.drawing_id);
+        source = `Drawing ${d.drawing_number} rev ${d.revision}: ${i.evidence}`;
+      } else if (i.source_kind === "design_proposal") {
+        if (i.section !== "interior")
+          throw new Error("Only interior-design suggestions may come from you");
+        source = `${AGENT_MARK} proposal: ${i.evidence}`;
+      }
+      await must(
+        ctx.db.rpc("me_record_fact", {
+          _fs: ctx.fsId,
+          _section: i.section,
+          _key: `agent:${i.key}`,
+          _label: i.label_ar,
+          _value: i.value,
+          _source: source.slice(0, 400),
+          _confidence: i.source_kind === "design_proposal" ? "low" : "medium",
+          _origin: "engine",
+          _unit: i.unit || null,
+        }),
+      );
+      ctx.log("fact", { label: i.label_ar });
+      return { wrote: true, content: "Recorded as a proposal" };
+    },
+  ),
+  add_checks: tool(
+    "Add inspection points to the quality plan. State only what must be inspected; the acceptance criterion is left for an engineer.",
+    z.object({
+      checks: z
+        .array(
+          z.object({
+            title_ar: z.string().trim().min(3).max(300),
+            room_id: uuid.nullable(),
+            trade: z.string().max(80).nullable(),
+            hold_point: z.boolean(),
+          }),
+        )
+        .min(1)
+        .max(40),
+    }),
+    async (ctx, i) => {
+      const { rooms } = await open(ctx);
+      if (i.checks.some((c) => c.room_id && !rooms.some((r) => r.id === c.room_id)))
+        throw new Error("No such room in this project");
+      const old = await list<{ title: string }>(
+        ctx.db.from("me_checks").select("title").eq("fs_project_id", ctx.fsId),
+      );
+      const fresh = i.checks.filter((c) => !old.some((o) => o.title === c.title_ar));
+      if (fresh.length)
+        await must(
+          ctx.db.from("me_checks").insert(
+            fresh.map((c) => ({
+              fs_project_id: ctx.fsId,
+              title: c.title_ar,
+              room_id: c.room_id,
+              trade: c.trade,
+              hold_point: c.hold_point,
+            })),
+          ),
+        );
+      ctx.log("checks", { added: fresh.length });
+      return { wrote: fresh.length > 0, content: { added: fresh.length } };
+    },
+  ),
+  ask_owner: tool(
+    "Ask the owner for essential information that is not in the drawings or the message. The question is shown when you finish; continue meanwhile with everything that does not depend on it. Ask each thing once.",
+    z.object({ questions: z.array(z.string().trim().min(3).max(400)).min(1).max(8) }),
+    async (ctx, i) => {
+      for (const text of i.questions) ctx.log("question", { text });
+      return { content: "The questions will be shown. Continue with the rest of the work." };
+    },
+  ),
+} as const;
+export type ToolName = keyof typeof AGENT_TOOLS;
+
+const POINT_NAMES: Record<PointKind, string> = {
+  socket: "مأخذ كهرباء",
+  switch: "مفتاح إنارة",
+  light: "نقطة إنارة",
+  data: "نقطة شبكة",
+  panel: "لوحة توزيع",
+  water_cold: "مياه باردة",
+  water_hot: "مياه ساخنة",
+  drain: "صرف",
+  floor_drain: "بالوعة أرضية",
+  ac_indoor: "وحدة تكييف داخلية",
+  ac_outdoor: "وحدة تكييف خارجية",
+  sensor: "حساس",
+  camera: "كاميرا",
+  thermostat: "منظم حرارة",
+};
+
+export const toolDefinitions = () =>
+  Object.entries(AGENT_TOOLS).map(([name, t]) => {
+    const { $schema: _, ...schema } = z.toJSONSchema(t.schema) as Record<string, unknown>;
+    return { name, description: t.description, input_schema: schema as { type: "object" } };
+  });
+
+/** Runs one call. A mistake by the model comes back to it as an error message, not as a failed run. */
+export async function runTool(ctx: Ctx, name: string, input: unknown) {
+  const t = Object.hasOwn(AGENT_TOOLS, name) ? AGENT_TOOLS[name as ToolName] : undefined;
+  if (!t) return { content: `Unknown tool ${name}`, isError: true, wrote: false };
+  const parsed = t.schema.safeParse(input);
+  if (!parsed.success)
+    return { content: z.prettifyError(parsed.error).slice(0, 2000), isError: true, wrote: false };
+  try {
+    const { content, wrote } = await t.run(ctx, parsed.data);
+    return {
+      content: typeof content === "string" || isBlocks(content) ? content : JSON.stringify(content),
+      isError: false,
+      wrote: Boolean(wrote),
+    };
+  } catch (e) {
+    const message = e instanceof Error ? e.message : "The tool failed";
+    ctx.log("error", { tool: name, text: message.slice(0, 300) });
+    return { content: message.slice(0, 2000), isError: true, wrote: false };
+  }
+}
+const isBlocks = (c: unknown): c is Placeholder[] =>
+  Array.isArray(c) && c.length > 0 && c.every((b) => b?.type === "mad_drawing");

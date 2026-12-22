@@ -37,6 +37,6 @@ The owner started this phase early on 2026-12-22. See [MAD ENGINEER](../engineer
 
 1. Rules, quantity drafts, QA audit, master file, knowledge base, tool registry, 2D plan editor with 3D, quality plan and as-built values: built on a branch.
 2. Trial with one real project: needs its plan and quotation.
-3. AI conversation that uses these tools. Decisions needed first: provider and monthly limit, which data may leave the system, who may use it, and who signs off its output.
+3. The agent that uses these tools: built on a branch, tested with a scripted model. Needed next: provider key, monthly limit, consent to send drawings, then the trial above.
 4. Drawing and IFC viewer, chosen by a practical test.
 5. 3D with construction layers and materials, scheduled research.

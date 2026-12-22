@@ -141,6 +141,7 @@ export type FsDrawing = {
   status: string;
   file_path: string | null;
   file_name: string | null;
+  mime_type: string | null;
   file_size: number | null;
   supersedes_id: string | null;
   created_at: string;
@@ -163,6 +164,7 @@ export type FsProduct = {
   brand: string | null;
   model: string | null;
   sku: string | null;
+  material: string | null;
   dimensions: string | null;
   color: string | null;
   finish: string | null;

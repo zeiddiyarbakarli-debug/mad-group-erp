@@ -36,7 +36,7 @@ State on 2026-12-22, from a Claude Code cloud session. "Tested" means a real cal
 | Autodesk Product Help      | Help articles only, no file access             | Optional                                                                                           |
 | Autodesk Platform Services | View or convert DWG and RVT                    | Needs an account, credentials and a decision. No connector for it was found in the registry search |
 | Rendering or image service | Photoreal visuals                              | None chosen                                                                                        |
-| AI provider in the app     | In-app assistant                               | None chosen; needs a decision                                                                      |
+| AI provider in the app     | The MAD ENGINEER agent (Anthropic API)         | Not connected: no key. Code tested against a local stand-in only                                   |
 | Intercom                   | -                                              | Setup incomplete. Not needed by this project                                                       |
 
 No `.mcp.json` is committed: connectors are set per user in Claude, and an untested server entry would only look like a working one.

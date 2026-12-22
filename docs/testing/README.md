@@ -15,7 +15,7 @@
 - Types and build pass. 34 unit tests pass (27 before this setup, 7 new for the Studio).
 - Access suite: 464 pass, 15 warnings, 25 informational. The warnings are calls with random ids answered "not found" instead of "not allowed"; the calls are still refused.
 - A stray comma had silently disabled 120 of these probes (management functions called by non-managers). It is fixed, and `db-test.sh` now fails on any SQL error so it cannot happen unnoticed again.
-- `30_engineer.sql` adds 266 probes for the `fs_*` and `me_*` tables. All pass. The script also tests the reverse scripts of both `mad_engineer` files.
+- `30_engineer.sql` adds 336 probes for the `fs_*` and `me_*` tables. All pass. The script also tests the reverse scripts of all `mad_engineer` files.
 - `bun run lint` fails on the whole repository: 3,220 problems, of which 3,181 are formatting and most of those are in generated files. That is why `verify.sh` lints only changed files.
 
 ## Not covered

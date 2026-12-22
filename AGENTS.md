@@ -1,4 +1,5 @@
 <!-- LOVABLE:BEGIN -->
+
 > [!IMPORTANT]
 > This project is connected to [Lovable](https://lovable.dev). Avoid rewriting
 > published git history — force pushing, or rebasing/amending/squashing commits
@@ -27,6 +28,7 @@ use the editor.
   `LOVABLE_API_KEY`. When Lovable does not provide one, users can bring their
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
+
 <!-- LOVABLE:END -->
 
 ## Exception to the Lovable block: the database
@@ -36,6 +38,10 @@ The owner decided on 2026-12-22 that the database is the project's own Supabase 
 - Do not change the schema, users or data through Lovable: it would reach the old database.
 - Schema changes follow `docs/architecture/database.md`. `drizzle/` and `supabase/migrations/` stay unedited, as history.
 - Do not let a Lovable sync change `.env` or `supabase/config.toml` back.
+
+## Exception to the Lovable block: the MAD ENGINEER agent
+
+The Studio's agent calls Anthropic directly with the owner's own key, not Lovable's gateway (`docs/decisions/0006-agent-provider.md`). Only `src/lib/agent/model.server.ts` may talk to the provider. The key is a hosting secret and never reaches browser code.
 
 ## Architecture
 

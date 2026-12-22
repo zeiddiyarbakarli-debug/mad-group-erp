@@ -17,6 +17,8 @@ Option B. Every number comes from a function with tests. A later AI layer calls 
 
 [0001](0001-development-agents.md) stays valid: the agents in `.claude/` are development tools and are not part of the app.
 
+The AI layer followed in [0006](0006-agent-provider.md).
+
 ## Consequences
 
 - Adds `dxf-parser` (MIT) and five tables, `me_runs`, `me_facts`, `me_references`, `me_plans` and `me_checks`.
