@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Plus, Trash2 } from "lucide-react";
 import {
@@ -14,6 +14,7 @@ import {
 } from "@/lib/studio";
 import { useLanguage } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   Dialog,
   DialogContent,
@@ -111,8 +112,55 @@ export function LibraryTab({ canWrite, canPrice }: { canWrite: boolean; canPrice
   const [cat, setCat] = useState<Draft | null>(null);
   const [varOf, setVarOf] = useState<FsProduct | null>(null);
   const categories = (cats.data ?? []).filter((c) => c.active);
-  const list = (prods.data ?? []).filter((p) => !filter || p.category_id === filter);
-  const thumbOf = useThumbUrls(list.map((p) => p.image_url));
+  const [q, setQ] = useState("");
+  const [brand, setBrand] = useState("");
+  const [noSell, setNoSell] = useState(false);
+  const [page, setPage] = useState(0);
+  const [margin, setMargin] = useState<string | null>(null);
+  const brands = useMemo(
+    () =>
+      Array.from(
+        new Set((prods.data ?? []).map((p) => p.brand).filter((b): b is string => !!b)),
+      ).sort(),
+    [prods.data],
+  );
+  const list = (prods.data ?? []).filter((p) => {
+    if (filter && p.category_id !== filter) return false;
+    if (brand && p.brand !== brand) return false;
+    if (noSell && p.selling_price != null) return false;
+    const needle = q.trim().toLowerCase();
+    if (!needle) return true;
+    return [p.name_ar, p.name_en, p.sku, p.model, p.color]
+      .filter(Boolean)
+      .some((x) => String(x).toLowerCase().includes(needle));
+  });
+  const PAGE = 25;
+  const pages = Math.max(1, Math.ceil(list.length / PAGE));
+  const cur = Math.min(page, pages - 1);
+  const shown = list.slice(cur * PAGE, cur * PAGE + PAGE);
+  const thumbOf = useThumbUrls(shown.map((p) => p.image_url));
+  const marginPct = Number(margin);
+  const marginRows = list.filter(
+    (p) => p.purchase_price != null && p.selling_price == null && p.price_source && p.price_date,
+  );
+  const applyMargin = async () => {
+    if (!(marginPct >= 0) || margin === "" || marginRows.length === 0) return;
+    let ok = 0;
+    for (const p of marginRows) {
+      const sell = Math.round(Number(p.purchase_price) * (1 + marginPct / 100) * 100) / 100;
+      const { error } = await fs
+        .from("fs_products")
+        .update({
+          selling_price: sell,
+          price_source: `${p.price_source} + ${s("marginNote")} ${marginPct}%`.slice(0, 400),
+        })
+        .eq("id", p.id);
+      if (!error) ok++;
+    }
+    void prods.refetch();
+    toast[ok > 0 ? "success" : "error"](`${s("marginDone")}: ${ok}/${marginRows.length}`);
+    setMargin(null);
+  };
   const [imgBusy, setImgBusy] = useState(false);
   /** Files are matched to products by SKU (file name without extension, case-insensitive). */
   const uploadImages = async (files: FileList | null) => {
@@ -265,7 +313,10 @@ export function LibraryTab({ canWrite, canPrice }: { canWrite: boolean; canPrice
           <Pick
             label={s("category")}
             value={filter}
-            onChange={setFilter}
+            onChange={(v) => {
+              setFilter(v);
+              setPage(0);
+            }}
             none={s("allCategories")}
             options={categories.map((c) => ({
               value: c.id,
@@ -273,6 +324,45 @@ export function LibraryTab({ canWrite, canPrice }: { canWrite: boolean; canPrice
             }))}
           />
         </div>
+        <div className="w-48">
+          <Pick
+            label={s("brand")}
+            value={brand}
+            onChange={(v) => {
+              setBrand(v);
+              setPage(0);
+            }}
+            none={s("allBrands")}
+            options={brands.map((b) => ({ value: b, label: b }))}
+          />
+        </div>
+        <div className="w-56">
+          <Input
+            value={q}
+            onChange={(e) => {
+              setQ(e.target.value);
+              setPage(0);
+            }}
+            placeholder={s("searchProducts")}
+            aria-label={s("searchProducts")}
+          />
+        </div>
+        <label className="flex h-9 items-center gap-2 text-xs text-muted-foreground">
+          <input
+            type="checkbox"
+            checked={noSell}
+            onChange={(e) => {
+              setNoSell(e.target.checked);
+              setPage(0);
+            }}
+          />
+          {s("noSelling")}
+        </label>
+        {(canWrite || canPrice) && (
+          <Button size="sm" variant="outline" onClick={() => setMargin("")}>
+            {s("applyMargin")}
+          </Button>
+        )}
         {canWrite && (
           <>
             <Button size="sm" onClick={() => openProd()} disabled={categories.length === 0}>
@@ -332,7 +422,7 @@ export function LibraryTab({ canWrite, canPrice }: { canWrite: boolean; canPrice
               </tr>
             </thead>
             <tbody>
-              {list.map((p) => {
+              {shown.map((p) => {
                 const c = catOf(p.category_id);
                 return (
                   <tr key={p.id} className="border-b last:border-0">
@@ -402,6 +492,67 @@ export function LibraryTab({ canWrite, canPrice }: { canWrite: boolean; canPrice
           </table>
         </div>
       )}
+      {list.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+          <span className="numeric" dir="ltr">
+            {list.length} {s("resultsCount")}
+          </span>
+          {pages > 1 && (
+            <span className="flex items-center gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={cur === 0}
+                onClick={() => setPage(cur - 1)}
+              >
+                {s("prev")}
+              </Button>
+              <span className="numeric" dir="ltr">
+                {s("pageOf")} {cur + 1} / {pages}
+              </span>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={cur >= pages - 1}
+                onClick={() => setPage(cur + 1)}
+              >
+                {s("next")}
+              </Button>
+            </span>
+          )}
+        </div>
+      )}
+
+      <Dialog open={margin !== null} onOpenChange={(o) => !o && setMargin(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{s("applyMargin")}</DialogTitle>
+          </DialogHeader>
+          <div className="grid gap-4">
+            <p className="text-xs text-muted-foreground">{s("marginHint")}</p>
+            <TextIn
+              label={s("marginPct")}
+              type="number"
+              value={margin ?? ""}
+              onChange={setMargin}
+            />
+            <p className="numeric text-sm" dir="ltr">
+              {marginRows.length} {s("marginAffects")}
+            </p>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setMargin(null)}>
+              {s("cancel")}
+            </Button>
+            <Button
+              onClick={() => void applyMargin()}
+              disabled={margin === "" || !(marginPct >= 0) || marginRows.length === 0}
+            >
+              {s("save")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <VariantsDialog
         product={varOf}
