@@ -25,6 +25,6 @@ Option A.
 ## Consequences
 
 - Lovable can still be used for screens, not for schema, users or data. If a Lovable sync changes `.env`, restore it.
-- `bun run dev` now opens production data. A separate development database is the next step.
+- `bun run dev` opened production data. [0004](0004-development-database.md) replaces that with a separate development database.
 - One production migration, the import of catalog and settings data from Lovable, is not in the repository, because it is business data and the repository is public. A new database needs that data from a backup.
 - The old Lovable database is unused. The owner decides when to delete it, after checking that nothing in it is still needed.

@@ -50,9 +50,10 @@ Not in the repository: the production migration that imported catalog and settin
 The schema belongs to the Supabase project ([0002](../decisions/0002-database-source-of-truth.md)), not to Lovable.
 
 1. Write the SQL as a new file in `database/`, with its reverse script.
-2. Add probes to `database/tests/` and add the file to `scripts/dev/db-test.sh`. The suite must pass.
-3. Ask the owner to approve that change, then apply it as a named migration.
-4. Check for drift: run `bash scripts/dev/db-test.sh --fingerprint`, run `scripts/dev/schema-fingerprint.sql` on production, and compare. Any differing line must be explained.
-5. Check the security advisors and update this page.
+2. Add probes to `database/tests/` and add the file to `scripts/dev/schema-files.sh`. The suite must pass.
+3. Apply it to the [development database](../engineering/development-database.md) and try it there.
+4. Ask the owner to approve that change, then apply it as a named migration.
+5. Check for drift: run `bash scripts/dev/db-test.sh --fingerprint`, run `scripts/dev/schema-fingerprint.sql` on production, and compare. Any differing line must be explained.
+6. Check the security advisors and update this page.
 
 `src/integrations/supabase/types.ts` is generated and does not include the `fs_*` tables, so `src/lib/studio.ts` keeps its own types.

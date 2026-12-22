@@ -29,8 +29,8 @@ grep -q "ROUND2 PASS" "$log" || { echo "round 2 did not pass"; bad=1; }
 # Later feature SQL, in the order it was applied to production.
 # The stub imitates old Supabase projects, which granted new tables to anon; production does not.
 psql -q -d madtest -c 'ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM anon, authenticated'
-for f in platform_setup site_content site_items site_seed site_inquiries finishing_studio finishing_studio_seed finishing_studio_p2 finishing_studio_snapshot_arrays finishing_studio_p3 finishing_studio_p4; do
-  psql -q -d madtest -v ON_ERROR_STOP=1 -1 -f "$root/database/$f.sql" >/dev/null 2>"$work/err" || { echo "FAIL database/$f.sql"; cat "$work/err"; bad=1; }
+for f in $(bash "$root/scripts/dev/schema-files.sh" features); do
+  psql -q -d madtest -v ON_ERROR_STOP=1 -1 -f "$root/$f" >/dev/null 2>"$work/err" || { echo "FAIL $f"; cat "$work/err"; bad=1; }
 done
 q() { psql -d madtest -Atc "$1"; }
 sed -n "/===== WARNINGS/,/ rows)/p" "$log"
@@ -38,5 +38,21 @@ norls="$(q "select string_agg(tablename, ', ') from pg_tables where schemaname='
 [ -z "$norls" ] || { echo "FAIL tables without RLS: $norls"; bad=1; }
 echo "schema: $(q "select count(*) from pg_tables where schemaname='public'") tables, $(q "select count(*) from pg_policies where schemaname='public'") policies"
 [ "${1:-}" = --fingerprint ] && psql -d madtest -At -f "$root/scripts/dev/schema-fingerprint.sql"
+
+# The development-database setup must give exactly the same schema.
+dev=postgres://postgres@127.0.0.1:$PGPORT/maddev
+psql -q -d postgres -c "CREATE DATABASE maddev"
+sed '/^DO \$\$ BEGIN/,/^END \$\$;/d' "$root/database/tests/stub.sql" | psql -q -v ON_ERROR_STOP=1 -d maddev >/dev/null 2>&1
+psql -q -d maddev -c 'ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM anon, authenticated'
+if DEV_DATABASE_URL=$dev bash "$root/scripts/dev/setup-dev-db.sh" >"$work/dev.txt" 2>&1; then
+  if diff <(psql -d madtest -At -f "$root/scripts/dev/schema-fingerprint.sql") <(psql -d maddev -At -f "$root/scripts/dev/schema-fingerprint.sql"); then echo "development setup: same schema"
+  else echo "FAIL development setup: schema differs"; bad=1; fi
+else echo "FAIL development setup"; tail -20 "$work/dev.txt"; bad=1; fi
+psql -q -d maddev -c "INSERT INTO auth.users (email) SELECT r || '@dev.example' FROM unnest(array['admin','accountant','supervisor','engineer','contractor','craftsman','client']) r"
+for i in 1 2; do psql -q -d maddev -v ON_ERROR_STOP=1 -1 -f "$root/database/dev/test_roles.sql" || bad=1; done
+[ "$(psql -d maddev -Atc 'select count(distinct role) from public.user_roles')" = 7 ] || { echo "FAIL test roles"; bad=1; }
+DEV_DATABASE_URL=$dev bash "$root/scripts/dev/setup-dev-db.sh" >/dev/null 2>&1 && { echo "FAIL development setup ran twice"; bad=1; }
+refusal="$(DEV_DATABASE_URL=postgres://postgres.kgnqsonykmrisibnoifi:x@127.0.0.1:1/postgres bash "$root/scripts/dev/setup-dev-db.sh" 2>&1)"
+[[ "$refusal" == *LIVE* ]] || { echo "FAIL setup does not refuse the live database"; bad=1; }
 [ $bad = 0 ] && echo "DB TEST PASS" || echo "DB TEST FAIL"
 exit $bad

@@ -8,7 +8,7 @@
 | Skill tools        | `python3 .claude/tests/test_tools.py` | Quantity, BOQ, comparison, handoff, shell guard, definitions. CAD and PDF tests need `scripts/dev/requirements-engineering.txt` |
 | Build              | `bun run build`                       | Production Worker bundle                                                                                                        |
 
-`db-test.sh` needs Postgres server binaries on the machine and never connects to a hosted database.
+`db-test.sh` needs Postgres server binaries on the machine and never connects to a hosted database. It also runs the development-database setup and checks that it gives the same schema.
 
 ## Baseline on 2026-12-22
 
