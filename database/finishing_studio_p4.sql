@@ -12,3 +12,8 @@ create policy fs_catalog_update on storage.objects for update to authenticated
   with check (bucket_id = 'studio-catalog' and (select public.fs_can_write((select auth.uid()))));
 create policy fs_catalog_delete on storage.objects for delete to authenticated
   using (bucket_id = 'studio-catalog' and (select public.fs_can_write((select auth.uid()))));
+
+-- image_url may point to a private catalog object (studio-catalog/products/<sku>.webp)
+alter table public.fs_products drop constraint if exists fs_products_image_url_check;
+alter table public.fs_products add constraint fs_products_image_url_check
+  check (image_url is null or image_url ~ '^(https?://|studio-catalog/products/)');
