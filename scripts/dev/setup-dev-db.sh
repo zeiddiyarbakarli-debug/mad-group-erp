@@ -11,6 +11,7 @@ if [ "${1:-}" = --print ]; then
   echo "DO \$guard\$ BEGIN IF EXISTS (SELECT 1 FROM pg_tables WHERE schemaname = 'public') THEN RAISE EXCEPTION 'STOPPED: this database already has tables. Use the empty development project.'; END IF; END \$guard\$;"
   for f in $files; do echo "-- ===== $f"; cat "$f"; echo ";"; done
   echo "COMMIT;"
+  echo "SELECT 'SETUP COMPLETE' AS result, count(*) AS tables FROM pg_tables WHERE schemaname = 'public';"
   exit 0
 fi
 url="${DEV_DATABASE_URL:?Set DEV_DATABASE_URL to the development database address}"

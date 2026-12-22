@@ -22,7 +22,7 @@ The check is `scripts/dev/database-guard.ts`, called by `vite.config.ts` and tes
 
 1. Done. In Supabase, create a new project named `mad-group-erp-dev` in the same region. Never reuse the live project's password.
 2. Done. Put its project id, URL and **publishable** key in `.env.development`, then run `python3 scripts/build-site.py`.
-3. Build the schema and invented data. Easiest, without a password: write one file, then paste it into the SQL editor of `mad-group-erp-dev` and run it.
+3. Build the schema and invented data. Easiest, without a password: write one file, then paste it into the SQL editor of `mad-group-erp-dev` and run it. It worked only if the result says `SETUP COMPLETE` with 65 tables.
 
    ```bash
    mkdir -p work && bash scripts/dev/setup-dev-db.sh --print > work/dev-setup.sql

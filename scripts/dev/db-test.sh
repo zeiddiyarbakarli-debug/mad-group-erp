@@ -48,8 +48,8 @@ for d in maddev maddev2; do
 done
 # The one-file version for the SQL editor (one transaction).
 bash "$root/scripts/dev/setup-dev-db.sh" --print >"$work/one.sql"
-send() { psql -q -d "$2" -v ON_ERROR_STOP=1 -f "$1" >/dev/null 2>"$work/err"; }
-if send "$work/one.sql" maddev2 && diff <(psql -d madtest -At -f "$root/scripts/dev/schema-fingerprint.sql") <(psql -d maddev2 -At -f "$root/scripts/dev/schema-fingerprint.sql"); then echo "development setup, one file: same schema"
+send() { psql -q -d "$2" -v ON_ERROR_STOP=1 -f "$1" >"$work/out" 2>"$work/err"; }
+if send "$work/one.sql" maddev2 && grep -q "SETUP COMPLETE" "$work/out" && diff <(psql -d madtest -At -f "$root/scripts/dev/schema-fingerprint.sql") <(psql -d maddev2 -At -f "$root/scripts/dev/schema-fingerprint.sql"); then echo "development setup, one file: same schema"
 else echo "FAIL development setup, one file"; head -5 "$work/err"; bad=1; fi
 send "$work/one.sql" maddev2 && { echo "FAIL one-file setup ran on a database with tables"; bad=1; }
 grep -q STOPPED "$work/err" || { echo "FAIL one-file setup gave no clear refusal"; bad=1; }
