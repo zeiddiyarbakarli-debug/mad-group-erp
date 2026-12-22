@@ -44,7 +44,8 @@ dev=postgres://postgres@127.0.0.1:$PGPORT/maddev
 psql -q -d postgres -c "CREATE DATABASE maddev" -c "CREATE DATABASE maddev2"
 for d in maddev maddev2; do
   sed '/^DO \$\$ BEGIN/,/^END \$\$;/d' "$root/database/tests/stub.sql" | psql -q -v ON_ERROR_STOP=1 -d $d >/dev/null 2>&1
-  psql -q -d $d -c 'ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM anon, authenticated'
+  # Like a new Supabase project: tables open to visitors by default. The setup must undo that.
+  psql -q -d $d -c 'ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO anon, authenticated'
 done
 # The one-file version for the SQL editor (one transaction).
 bash "$root/scripts/dev/setup-dev-db.sh" --print >"$work/one.sql"

@@ -2,7 +2,7 @@
 
 `bun run dev` and Cloudflare branch previews must never use the live database. Decision: [0004](../decisions/0004-development-database.md).
 
-**State on 2026-12-22:** the project `mad-group-erp-dev` (`ztmtxuiwmosyqtqzcfij`, eu-west-1, Free plan) exists and `.env.development` points to it. Its schema, users and sign-up setting (steps 3 to 5) are still to do. A Free project pauses after about a week without use; resume it in the Supabase dashboard.
+**State on 2026-12-22:** the project `mad-group-erp-dev` (`ztmtxuiwmosyqtqzcfij`, eu-west-1, Free plan) exists and `.env.development` points to it. Its schema and sample data are loaded and match the repository and production (steps 3 and 5). The sign-up setting and test users (step 4) are still to do. A Free project pauses after about a week without use; resume it in the Supabase dashboard.
 
 ## How it works
 
@@ -22,7 +22,7 @@ The check is `scripts/dev/database-guard.ts`, called by `vite.config.ts` and tes
 
 1. Done. In Supabase, create a new project named `mad-group-erp-dev` in the same region. Never reuse the live project's password.
 2. Done. Put its project id, URL and **publishable** key in `.env.development`, then run `python3 scripts/build-site.py`.
-3. Build the schema and invented data. Easiest, without a password: write one file, then paste it into the SQL editor of `mad-group-erp-dev` and run it. It worked only if the result says `SETUP COMPLETE` with 65 tables.
+3. Done. Build the schema and invented data. Easiest, without a password: write one file, then paste it into the SQL editor of `mad-group-erp-dev` and run it. It worked only if the result says `SETUP COMPLETE` with 65 tables.
 
    ```bash
    mkdir -p work && bash scripts/dev/setup-dev-db.sh --print > work/dev-setup.sql
