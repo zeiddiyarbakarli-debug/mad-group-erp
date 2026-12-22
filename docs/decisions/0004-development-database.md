@@ -1,6 +1,6 @@
 # 0004: A separate Supabase project for development
 
-Date: 2026-12-22. Status: direction chosen by the owner; the project is not created yet.
+Date: 2026-12-22. Status: accepted. The owner approved creating the project on 2026-12-22.
 
 ## Context
 
@@ -21,6 +21,6 @@ Option A, with invented data only. The app refuses to run outside a production b
 
 ## Consequences
 
-- Until the project exists, `bun run dev`, Cloudflare branch builds and Lovable's own preview stop with a clear message. **Create it before merging to `main`.**
+- Until the project has its schema and users, local runs and previews open but cannot sign in or show data. **Finish the setup before merging to `main`.**
 - `site.html` on the live Worker's `workers.dev` address no longer reads live texts or sends enquiries. The domains are unaffected.
 - Rollback: revert the commit. No database is involved.

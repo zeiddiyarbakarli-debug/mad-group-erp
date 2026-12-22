@@ -41,9 +41,18 @@ echo "schema: $(q "select count(*) from pg_tables where schemaname='public'") ta
 
 # The development-database setup must give exactly the same schema.
 dev=postgres://postgres@127.0.0.1:$PGPORT/maddev
-psql -q -d postgres -c "CREATE DATABASE maddev"
-sed '/^DO \$\$ BEGIN/,/^END \$\$;/d' "$root/database/tests/stub.sql" | psql -q -v ON_ERROR_STOP=1 -d maddev >/dev/null 2>&1
-psql -q -d maddev -c 'ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM anon, authenticated'
+psql -q -d postgres -c "CREATE DATABASE maddev" -c "CREATE DATABASE maddev2"
+for d in maddev maddev2; do
+  sed '/^DO \$\$ BEGIN/,/^END \$\$;/d' "$root/database/tests/stub.sql" | psql -q -v ON_ERROR_STOP=1 -d $d >/dev/null 2>&1
+  psql -q -d $d -c 'ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM anon, authenticated'
+done
+# The one-file version for the SQL editor (one transaction).
+bash "$root/scripts/dev/setup-dev-db.sh" --print >"$work/one.sql"
+send() { psql -q -d "$2" -v ON_ERROR_STOP=1 -f "$1" >/dev/null 2>"$work/err"; }
+if send "$work/one.sql" maddev2 && diff <(psql -d madtest -At -f "$root/scripts/dev/schema-fingerprint.sql") <(psql -d maddev2 -At -f "$root/scripts/dev/schema-fingerprint.sql"); then echo "development setup, one file: same schema"
+else echo "FAIL development setup, one file"; head -5 "$work/err"; bad=1; fi
+send "$work/one.sql" maddev2 && { echo "FAIL one-file setup ran on a database with tables"; bad=1; }
+grep -q STOPPED "$work/err" || { echo "FAIL one-file setup gave no clear refusal"; bad=1; }
 if DEV_DATABASE_URL=$dev bash "$root/scripts/dev/setup-dev-db.sh" >"$work/dev.txt" 2>&1; then
   if diff <(psql -d madtest -At -f "$root/scripts/dev/schema-fingerprint.sql") <(psql -d maddev -At -f "$root/scripts/dev/schema-fingerprint.sql"); then echo "development setup: same schema"
   else echo "FAIL development setup: schema differs"; bad=1; fi

@@ -36,7 +36,7 @@ TanStack Start on one Cloudflare Worker, Supabase behind it with access rules in
 
 | Risk                                                                                              | Level  | Action                                                        |
 | ------------------------------------------------------------------------------------------------- | ------ | ------------------------------------------------------------- |
-| Development database prepared but not created: `bun run dev` and branch builds stop               | high   | Create the project, fill in `.env.development` before merging |
+| Development database created but still empty                                                      | medium | Run the setup file and create test users before merging       |
 | A Lovable sync could restore the old backend in `.env`                                            | medium | Check `.env` after each sync                                  |
 | A push to `main` goes live with no protection or CI                                               | high   | Branch rule and CI                                            |
 | Cloudflare build fails on branches, cause unknown (a clean local build and a dry-run deploy pass) | medium | Read the log in Cloudflare before the next merge              |
