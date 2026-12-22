@@ -213,7 +213,7 @@ function Navigation({
   drawer?: boolean;
 }) {
   const { t, language } = useLanguage();
-  const { role, profile } = useAuth();
+  const { role } = useAuth();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const { hidden } = useOverrides();
   const visible = navItems.filter(
@@ -226,16 +226,19 @@ function Navigation({
         <BrandLogo tone="inverse" className={cn("h-7", !drawer && "nav-logo")} />
         {!drawer && <BrandMark className="nav-mark" />}
       </div>
-      <nav className="flex-1 overflow-y-auto px-3 py-4" aria-label={t("menu")}>
+      <nav
+        className="flex-1 overflow-y-auto overscroll-contain px-3 py-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        aria-label={t("menu")}
+      >
         {sections.map((section, sectionIndex) => (
-          <div key={section} className="mb-4">
+          <div key={section} className="mb-3">
             {sectionIndex > 0 && (
               <div className="nav-sep mx-3 mb-3 border-t border-sidebar-border" />
             )}
             <p className="nav-section mb-1.5 px-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-sidebar-foreground/60">
               {t(section)}
             </p>
-            <ul className="space-y-0.5">
+            <ul className="space-y-px">
               {visible
                 .filter((item) => item.section === section)
                 .map((item) => {
@@ -248,7 +251,7 @@ function Navigation({
                       aria-label={t(item.label)}
                       aria-current={active ? "page" : undefined}
                       className={cn(
-                        "nav-link group relative flex h-10 items-center gap-3 rounded-md px-3 text-[13px] font-medium",
+                        "nav-link group relative flex h-9 items-center gap-3 rounded-md px-3 text-[13px] font-medium",
                         active
                           ? "bg-sidebar-accent text-white"
                           : "text-sidebar-foreground hover:bg-sidebar-accent/60 hover:text-white",
@@ -289,25 +292,6 @@ function Navigation({
           </div>
         ))}
       </nav>
-      <div className="border-t border-sidebar-border p-3">
-        <div className="nav-profile flex items-center gap-3 rounded-md px-2 py-2">
-          <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-xs font-semibold text-white">
-            {profile?.full_name?.slice(0, 1) ?? "M"}
-          </div>
-          <div className="nav-text min-w-0">
-            <div className="min-w-0">
-              <p className="truncate text-xs font-medium text-white">
-                {language === "ar"
-                  ? profile?.full_name_ar || profile?.full_name
-                  : profile?.full_name}
-              </p>
-              <p className="mt-0.5 truncate text-[10px] text-sidebar-foreground/60">
-                {role ? roleLabels[role]?.[language] : ""}
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
     </div>
   );
 }
