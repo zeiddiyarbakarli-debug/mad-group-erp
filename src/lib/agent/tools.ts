@@ -8,11 +8,19 @@ import {
   checkPlan,
   countPoints,
   figures,
+  ITEM_KINDS,
   POINT_KINDS,
   pointItemCode,
+  ROUTE_KINDS,
+  SURFACES,
+  type Item,
+  type Layer,
   type Plan,
   type PointKind,
+  type Route,
+  type RouteKind,
 } from "@/lib/engineer/plan";
+import { fitoutLines, isPlanCode } from "@/lib/engineer/fitout";
 
 /**
  * Everything the agent can do. Each tool runs with the signed-in user's rights and is checked by the database.
@@ -207,7 +215,7 @@ export async function drawingBytes(db: Db, d: FsDrawing, max: number) {
 
 /** Only unpriced drafts the system calculated are refreshed. Anything a person touched stays. */
 const isOwnDraft = (b: FsBoq) =>
-  /^ME-(FLR|WAL|CEI|PT)-/.test(b.item_code) &&
+  (/^ME-(FLR|WAL|CEI|PT)-/.test(b.item_code) || isPlanCode(b.item_code)) &&
   b.spec_status === "needs_confirmation" &&
   !Number(b.selling_unit_price) &&
   !Number(b.unit_cost) &&
@@ -261,6 +269,68 @@ const planInput = z.object({
       }),
     )
     .max(1000),
+});
+
+const fitoutInput = z.object({
+  base_version: z.number().int().min(1),
+  surfaces: z
+    .array(
+      z.object({
+        room_id: uuid,
+        surface: z.enum(SURFACES),
+        layers: z
+          .array(
+            z.object({
+              name_ar: z.string().trim().min(1).max(120),
+              already_on_site: z.boolean(),
+              product_id: uuid.nullable(),
+              thickness_mm: m.positive().max(2000).nullable(),
+              thickness_source: z.string().trim().max(300).nullable(),
+              screen_color: z
+                .string()
+                .regex(/^#[0-9a-fA-F]{6}$/)
+                .nullable(),
+            }),
+          )
+          .min(1)
+          .max(15),
+      }),
+    )
+    .max(240),
+  furniture: z
+    .array(
+      z.object({
+        kind: z.enum(ITEM_KINDS),
+        name_ar: z.string().trim().min(1).max(120),
+        center_x: m,
+        center_y: m,
+        width_m: m.positive().max(20),
+        depth_m: m.positive().max(20),
+        height_m: m.positive().max(20).nullable(),
+        above_floor_m: m.min(0).max(20),
+        rotation_deg: m.min(-360).max(360),
+        product_id: uuid.nullable(),
+        screen_color: z
+          .string()
+          .regex(/^#[0-9a-fA-F]{6}$/)
+          .nullable(),
+      }),
+    )
+    .max(300),
+  routes: z
+    .array(
+      z.object({
+        kind: z.enum(Object.keys(ROUTE_KINDS) as [RouteKind, ...RouteKind[]]),
+        corners: z
+          .array(z.tuple([m, m]))
+          .min(2)
+          .max(100),
+        height_m: m.min(0).max(20).nullable(),
+        drawing_id: uuid,
+        evidence,
+      }),
+    )
+    .max(200),
 });
 
 const tool = <S extends z.ZodType>(
@@ -362,7 +432,13 @@ export const AGENT_TOOLS = {
           kind: r.kind,
           pts: r.corners,
           height: r.height_m,
+          // Layers, furniture and routes are kept: propose_fitout is the tool that changes them.
+          ...(last?.plan.rooms.find((x) => x.id === ids.get(r.id))?.finish
+            ? { finish: last.plan.rooms.find((x) => x.id === ids.get(r.id))!.finish! }
+            : {}),
         })),
+        ...(last?.plan.items ? { items: last.plan.items } : {}),
+        ...(last?.plan.routes ? { routes: last.plan.routes } : {}),
         openings: i.openings.map((o) => {
           const room = i.rooms.find((r) => r.id === o.room);
           if (!room || o.wall >= room.corners.length)
@@ -478,8 +554,119 @@ export const AGENT_TOOLS = {
       };
     },
   ),
+  propose_fitout: tool(
+    "Propose the construction layers of floors, walls and ceilings, the furniture layout and the service routes on the saved plan, as a new version. Call it after save_plan. Layers go from the structure to the visible face; the last one gives the surface its colour in 3D. Leave thickness_mm null unless a drawing, the owner or a verified reference states it, and then name that source. product_id only from search_materials. Furniture sizes are your layout proposal, unless a product is chosen: then use the product's own dimensions. Keep doors, windows and passages free and place units against walls where that is usual. Routes only when a drawing shows them. Your earlier proposals of the same kind are replaced; what a person entered stays. An empty list removes your earlier proposals of that kind.",
+    fitoutInput,
+    async (ctx, i) => {
+      const { plan: last, planNote } = await open(ctx);
+      if (!last) throw new Error("Save the plan first");
+      if (last.version !== i.base_version)
+        throw new Error(`The plan is now version ${last.version}. Read the project again.`);
+      const wanted = [
+        ...new Set(
+          [...i.surfaces.flatMap((x) => x.layers), ...i.furniture]
+            .map((x) => x.product_id)
+            .filter((x) => x !== null),
+        ),
+      ];
+      if (wanted.length) {
+        const found = await list<{ id: string }>(
+          ctx.db.from("fs_products").select("id").in("id", wanted),
+        );
+        if (found.length !== wanted.length) throw new Error("A product_id is not in the library");
+      }
+      for (const id of new Set(i.routes.map((r) => r.drawing_id))) await loadDrawing(ctx, id);
+      for (const l of i.surfaces.flatMap((x) => x.layers))
+        if (l.thickness_mm !== null && (l.thickness_source?.length ?? 0) < 3)
+          throw new Error(`State the source of the thickness of ${l.name_ar}, or leave it null`);
+      const kept: string[] = [];
+      const rooms = last.plan.rooms.map((room) => {
+        const finish = { ...room.finish };
+        for (const s of SURFACES) {
+          const now = finish[s] ?? [];
+          const next = i.surfaces.find((x) => x.room_id === room.id && x.surface === s);
+          if (now.some((l) => l.by !== "agent")) {
+            if (next) kept.push(`${room.name}: ${s}`);
+            continue;
+          }
+          if (next)
+            finish[s] = next.layers.map((l): Layer => ({
+              id: crypto.randomUUID(),
+              name: l.name_ar,
+              existing: l.already_on_site,
+              product: l.product_id,
+              mm: l.thickness_mm,
+              source: l.thickness_mm === null ? "" : l.thickness_source!,
+              color: l.screen_color,
+              by: "agent",
+            }));
+          else delete finish[s];
+        }
+        return { ...room, finish };
+      });
+      const unknown = i.surfaces.filter((x) => !rooms.some((r) => r.id === x.room_id));
+      if (unknown.length) throw new Error("A room_id is not in the plan");
+      const plan: Plan = {
+        ...last.plan,
+        rooms,
+        items: [
+          ...(last.plan.items ?? []).filter((x) => x.by !== "agent"),
+          ...i.furniture.map((t): Item => ({
+            id: crypto.randomUUID(),
+            kind: t.kind,
+            name: t.name_ar,
+            x: t.center_x,
+            y: t.center_y,
+            w: t.width_m,
+            d: t.depth_m,
+            h: t.height_m,
+            z: t.above_floor_m,
+            rot: t.rotation_deg,
+            product: t.product_id,
+            color: t.screen_color,
+            by: "agent",
+          })),
+        ],
+        routes: [
+          ...(last.plan.routes ?? []).filter((x) => x.by !== "agent"),
+          ...i.routes.map((r): Route => ({
+            id: crypto.randomUUID(),
+            kind: r.kind,
+            pts: r.corners,
+            z: r.height_m,
+            source: r.evidence,
+            by: "agent",
+          })),
+        ],
+      };
+      const problems = checkPlan(plan).filter((x) => x.code.startsWith("item_"));
+      const version = await must<number>(
+        ctx.db.rpc("me_save_plan", {
+          _fs: ctx.fsId,
+          _plan: plan,
+          _base: i.base_version,
+          // The note says who drew the rooms, so it stays as it was.
+          _note: planNote || null,
+        }),
+      );
+      ctx.log("fitout", {
+        version,
+        surfaces: i.surfaces.length - kept.length,
+        items: i.furniture.length,
+        routes: i.routes.length,
+      });
+      return {
+        wrote: true,
+        content: {
+          version,
+          layout_problems: problems.map((x) => ({ code: x.code, names: x.names })),
+          kept_layers_entered_by_a_person: kept,
+        },
+      };
+    },
+  ),
   update_quantities: tool(
-    "Calculate floor, wall and ceiling areas and the point counts from the saved plan and room schedule, and write them to the bill of quantities as drafts that need confirmation. The system calculates every number; you do not pass any.",
+    "Calculate floor, wall and ceiling areas, layers, furniture, route lengths and the point counts from the saved plan and room schedule, and write them to the bill of quantities as drafts that need confirmation. The system calculates every number; you do not pass any.",
     z.object({}),
     async (ctx) => {
       const { project, rooms, boq, plan } = await open(ctx);
@@ -506,6 +693,24 @@ export const AGENT_TOOLS = {
             unit: "pcs",
             quantity: c.count,
             quantity_formula: `Count of ${POINT_KINDS[c.kind].code}`,
+            quantity_source: `${AGENT_MARK}, plan v${plan!.version}`,
+          })),
+        // The visible layer is the room's finish item above. Its product is applied when a person reviews it.
+        ...(plan ? fitoutLines(plan.plan).lines : [])
+          .filter(
+            (l) =>
+              isPlanCode(l.code) &&
+              !others.some((b) => b.item_code === l.code) &&
+              (!l.room_id || rooms.some((r) => r.id === l.room_id)),
+          )
+          .map((l) => ({
+            item_code: l.code,
+            room_id: l.room_id,
+            trade: l.trade,
+            description: l.description,
+            unit: l.unit as string,
+            quantity: l.quantity,
+            quantity_formula: l.formula,
             quantity_source: `${AGENT_MARK}, plan v${plan!.version}`,
           })),
       ];

@@ -6,7 +6,9 @@ import {
   POINT_KINDS,
   pointItemCode,
   type Plan,
+  SURFACES,
 } from "@/lib/engineer/plan";
+import { fitoutLines, isPlanCode, openLayers, visibleLayer } from "@/lib/engineer/fitout";
 import type {
   FsBoq,
   FsDrawing,
@@ -21,7 +23,7 @@ import type {
  * The review engine of MAD ENGINEER. Pure and deterministic: it reads the project file and reports what is
  * known, what is missing and what conflicts. It never fills a gap with an assumed technical value.
  */
-export const ENGINE_VERSION = "1.1.0";
+export const ENGINE_VERSION = "1.2.0";
 
 export type Text = [ar: string, en: string];
 export type AgentId =
@@ -391,6 +393,20 @@ export function qaAudit(input: ProjectInput, drafts: QuantityDraft[]): Finding[]
           "boq",
         );
     }
+    for (const line of fitoutLines(plan).lines) {
+      const item = boq.find((b) => b.item_code === line.code);
+      if (item && isPlanCode(line.code) && Math.abs(Number(item.quantity) - line.quantity) > 0.02)
+        add(
+          `qa.fitout.${line.code}`,
+          "blocker",
+          "engineer",
+          [
+            `البند ${line.code}: الكمية ${Number(item.quantity)} والمخطط (إصدار ${version}) فيه ${line.quantity}`,
+            `Item ${line.code}: quantity ${Number(item.quantity)}, but the plan (version ${version}) has ${line.quantity}`,
+          ],
+          "boq",
+        );
+    }
   }
   return out;
 }
@@ -718,7 +734,21 @@ export function review(input: ProjectInput): Report {
   const plan = input.plan?.plan;
   const checks = (input.checks ?? []).filter((c) => c.result !== "withdrawn");
   const failed = checks.filter((c) => c.result === "fail").length;
+  const finished = plan?.rooms.some((r) => SURFACES.some((x) => visibleLayer(r, x)));
   if (plan) {
+    const open = openLayers(plan);
+    if (open)
+      add(
+        "civil",
+        "plan.layers",
+        "warning",
+        "engineer",
+        [
+          `طبقات بلا سماكة أو مصدر: ${open}`,
+          `Construction layers without a thickness or a source: ${open}`,
+        ],
+        "plan",
+      );
     const issues = checkPlan(plan);
     const bad = issues.filter((i) => i.blocking).length;
     if (bad)
@@ -868,8 +898,8 @@ export function review(input: ProjectInput): Report {
       ? st(
           "model",
           "in_progress",
-          `نموذج من المخطط (إصدار ${input.plan!.version})، دون خامات أو طبقات`,
-          `Model from the plan (version ${input.plan!.version}), no materials or layers`,
+          `نموذج من المخطط (إصدار ${input.plan!.version})${finished ? "" : "، دون خامات أو طبقات"}`,
+          `Model from the plan (version ${input.plan!.version})${finished ? "" : ", no materials or layers"}`,
         )
       : solid.length
         ? st(

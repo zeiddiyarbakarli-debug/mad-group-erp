@@ -16,6 +16,8 @@ import {
   Plug,
   Redo2,
   Ruler,
+  Sofa,
+  Spline,
   Square,
   Trash2,
   Undo2,
@@ -40,6 +42,7 @@ import {
   edgeOf,
   emptyPlan,
   figures,
+  itemCorners,
   labelPoint,
   openingSegment,
   planFromOutlines,
@@ -48,13 +51,18 @@ import {
   pointItemCode,
   r2,
   rectSize,
+  ROUTE_KINDS,
+  type Item,
   type Opening,
   type Plan,
   type PlanPoint,
   type PlanRoom,
   type PointKind,
+  type Route,
+  type RouteKind,
   type XY,
 } from "@/lib/engineer/plan";
+import { ITEM_NAMES } from "@/lib/engineer/fitout";
 import { cn } from "@/lib/utils";
 import { LoadingState } from "@/components/erp";
 import { Button } from "@/components/ui/button";
@@ -65,6 +73,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  FinishPanel,
+  FitoutSync,
+  ItemBar,
+  ItemPanel,
+  NumIn,
+  RouteBar,
+  RoutePanel,
+  type ItemDraft,
+} from "./fitout";
 import { Empty, Pick, TextIn, useRun } from "./kit";
 
 const Plan3D = lazy(() => import("./plan3d"));
@@ -87,7 +105,7 @@ export function usePlan(fsId: string) {
   });
 }
 
-type Tool = "select" | "rect" | "poly" | "opening" | "point" | "measure";
+type Tool = "select" | "rect" | "poly" | "opening" | "point" | "item" | "route" | "measure";
 type Work = { plan: Plan; past: Plan[]; next: Plan[]; base: number; dirty: boolean };
 /** Unsaved work survives a change of tab, but not a reload of the page. */
 const drafts = new Map<string, Work>();
@@ -195,6 +213,8 @@ function Editor({
   const [trueLength, setTrueLength] = useState("");
   const [open, setOpen] = useState({ kind: "door", width: "", height: "", sill: "" });
   const [point, setPoint] = useState<PointKind>("socket");
+  const [thing, setThing] = useState<ItemDraft>({ kind: "sofa", w: "", d: "", h: "" });
+  const [way, setWay] = useState<RouteKind>("conduit");
   const [size, setSize] = useState({ name: "", l: "", w: "" });
   const [apply, setApply] = useState<{ source: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -250,9 +270,24 @@ function Editor({
     v: Partial<Plan[K][number]>,
     from: Plan = plan,
   ): Plan => ({ ...from, [k]: from[k].map((x) => (x.id === id ? { ...x, ...v } : x)) });
+  // Whatever a person edits is theirs from then on, so the agent no longer replaces it.
+  const patchItem = (id: string, v: Partial<Item>): Plan => ({
+    ...plan,
+    items: (plan.items ?? []).map(({ by, ...x }) =>
+      x.id === id ? { ...x, ...v } : { ...x, ...(by ? { by } : {}) },
+    ),
+  });
+  const patchRoute = (id: string, v: Partial<Route>): Plan => ({
+    ...plan,
+    routes: (plan.routes ?? []).map(({ by, ...x }) =>
+      x.id === id ? { ...x, ...v } : { ...x, ...(by ? { by } : {}) },
+    ),
+  });
   const remove = (id: string) => {
     edit({
       ...plan,
+      ...(plan.items ? { items: plan.items.filter((x) => x.id !== id) } : {}),
+      ...(plan.routes ? { routes: plan.routes.filter((x) => x.id !== id) } : {}),
       rooms: plan.rooms.filter((r) => r.id !== id),
       openings: plan.openings.filter((o) => o.id !== id && o.room !== id),
       points: plan.points.filter((p) => p.id !== id),
@@ -305,6 +340,34 @@ function Editor({
     if (path.length > 2) addRoom(path);
     setPath([]);
   };
+  const closeRoute = (pts = path) => {
+    if (pts.length > 1) {
+      const n: Route = { id: uid(), kind: way, pts, z: null, source: "" };
+      edit({ ...plan, routes: [...(plan.routes ?? []), n] });
+      setSel(n.id);
+    }
+    setPath([]);
+  };
+  const addItem = ([x, y]: XY) => {
+    const [w, d, h] = [num(thing.w), num(thing.d), num(thing.h)];
+    if (!w || !d || w <= 0 || d <= 0) return void toast.error(s("fitItemSize"));
+    const n: Item = {
+      id: uid(),
+      kind: thing.kind,
+      name: ITEM_NAMES[thing.kind][language === "ar" ? 0 : 1],
+      x: clean(snap(x)),
+      y: clean(snap(y)),
+      w,
+      d,
+      h: h && h > 0 ? h : null,
+      z: 0,
+      rot: 0,
+      product: null,
+      color: null,
+    };
+    edit({ ...plan, items: [...(plan.items ?? []), n] });
+    setSel(n.id);
+  };
   const addOpening = (p: XY) => {
     const width = num(open.width);
     if (!width || width <= 0) return void toast.error(s("planOpenWidth"));
@@ -345,6 +408,14 @@ function Editor({
         return closePath();
       return setPath((x) => [...x, p]);
     }
+    if (tool === "route") {
+      // A route starts and ends on a service point when one is near; pressing the last corner ends it.
+      const at = plan.points.find((q) => Math.hypot(q.x - raw[0], q.y - raw[1]) < 12 * px);
+      const last = path.at(-1);
+      if (last && Math.hypot(last[0] - raw[0], last[1] - raw[1]) < 8 * px) return closeRoute();
+      return setPath((x) => [...x, at ? [at.x, at.y] : p]);
+    }
+    if (tool === "item") return addItem(raw);
     if (tool === "measure") return setRuler((x) => (x.length === 2 ? [raw] : [...x, raw]));
     if (tool === "opening") return addOpening(raw);
     if (tool === "point") {
@@ -372,6 +443,8 @@ function Editor({
     const room = plan.rooms.find((r) => r.id === id);
     const opening = plan.openings.find((o) => o.id === id);
     const pt = plan.points.find((o) => o.id === id);
+    const thingAt = plan.items?.find((o) => o.id === id);
+    const routeAt = plan.routes?.find((o) => o.id === id);
     const corner = target?.getAttribute("data-corner");
     let move: (d: XY, p: XY) => Plan | null = () => null;
     if (id && canWrite) {
@@ -387,6 +460,8 @@ function Editor({
           const to = snapTo([a[0] + dx, a[1] + dy], room.id);
           const by: XY = [to[0] - a[0], to[1] - a[1]];
           const inside = plan.points.filter((q) => contains(room.pts, [q.x, q.y]));
+          const shift = ([a, b]: XY): XY =>
+            contains(room.pts, [a, b]) ? [clean(a + by[0]), clean(b + by[1])] : [a, b];
           return {
             ...patch("rooms", id, {
               pts: room.pts.map((q): XY => [clean(q[0] + by[0]), clean(q[1] + by[1])]),
@@ -394,6 +469,17 @@ function Editor({
             points: plan.points.map((q) =>
               inside.includes(q) ? { ...q, x: clean(q.x + by[0]), y: clean(q.y + by[1]) } : q,
             ),
+            ...(plan.items
+              ? {
+                  items: plan.items.map((q) => {
+                    const [a, b] = shift([q.x, q.y]);
+                    return { ...q, x: a, y: b };
+                  }),
+                }
+              : {}),
+            ...(plan.routes
+              ? { routes: plan.routes.map((q) => ({ ...q, pts: q.pts.map(shift) })) }
+              : {}),
           };
         };
       else if (opening) {
@@ -410,6 +496,14 @@ function Editor({
           });
       } else if (pt)
         move = ([dx, dy]) => patch("points", id, { x: clean(pt.x + dx), y: clean(pt.y + dy) });
+      else if (thingAt)
+        move = ([dx, dy]) =>
+          patchItem(id, { x: clean(snap(thingAt.x + dx)), y: clean(snap(thingAt.y + dy)) });
+      else if (routeAt && corner != null)
+        move = (_, at) =>
+          patchRoute(id, {
+            pts: routeAt.pts.map((q, i): XY => (i === +corner ? snapTo(at) : q)),
+          });
     }
     if (id && canWrite) drag.current = { from: raw, move, start: plan };
     else pan.current = { v: view, at: [e.clientX, e.clientY] };
@@ -451,6 +545,7 @@ function Editor({
       if (canWrite) redo();
     } else if (e.key === "Escape") choose("select");
     else if (e.key === "Enter" && tool === "poly") closePath();
+    else if (e.key === "Enter" && tool === "route") closeRoute();
     else if ((e.key === "Delete" || e.key === "Backspace") && sel && canWrite) {
       e.preventDefault();
       remove(sel);
@@ -482,6 +577,8 @@ function Editor({
   const room = plan.rooms.find((r) => r.id === sel);
   const opening = plan.openings.find((o) => o.id === sel);
   const pt = plan.points.find((p) => p.id === sel);
+  const item = plan.items?.find((x) => x.id === sel);
+  const route = plan.routes?.find((x) => x.id === sel);
   const counts = countPoints(plan);
   const missing = rooms.filter((r) => !plan.rooms.some((p) => p.id === r.id));
   const stale = saved !== null && saved.version > work.base;
@@ -657,6 +754,8 @@ function Editor({
     ["poly", Hexagon],
     ["opening", DoorOpen],
     ["point", Plug],
+    ["item", Sofa],
+    ["route", Spline],
     ["measure", Ruler],
   ];
   const shown = canWrite ? tools : tools.filter(([t]) => t === "select" || t === "measure");
@@ -719,12 +818,12 @@ function Editor({
         </p>
       )}
 
-      {solid ? (
-        <Suspense fallback={<LoadingState />}>
-          <Plan3D plan={plan} fileName={project.code} selected={sel} onSelect={setSel} />
-        </Suspense>
-      ) : (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
+        {solid ? (
+          <Suspense fallback={<LoadingState />}>
+            <Plan3D plan={plan} fileName={project.code} selected={sel} onSelect={setSel} />
+          </Suspense>
+        ) : (
           <div className="card-surface min-w-0 overflow-hidden">
             <div className="flex flex-wrap items-center gap-1 border-b p-2" role="toolbar">
               {shown.map(([t, Icon]) => (
@@ -812,6 +911,15 @@ function Editor({
                   className="max-w-xs"
                 />
               </div>
+            )}
+            {tool === "item" && <ItemBar value={thing} onChange={setThing} />}
+            {tool === "route" && (
+              <RouteBar
+                kind={way}
+                onKind={setWay}
+                points={path.length}
+                onDone={() => closeRoute()}
+              />
             )}
             {tool === "measure" && (
               <div className="flex flex-wrap items-end gap-3 border-b p-3 text-sm">
@@ -941,6 +1049,69 @@ function Editor({
                   </g>
                 );
               })}
+              {(plan.items ?? []).map((t) => (
+                <g key={t.id} data-id={t.id}>
+                  <polygon
+                    points={itemCorners(t)
+                      .map((p) => p.join(","))
+                      .join(" ")}
+                    className={cn(
+                      "fill-card",
+                      t.id === sel ? "stroke-primary" : "stroke-muted-foreground",
+                    )}
+                    strokeWidth={(t.id === sel ? 2.5 : 1.2) * px}
+                  />
+                  {Math.max(t.w, t.d) > 45 * px && (
+                    <text
+                      x={t.x}
+                      y={t.y + 3 * px}
+                      textAnchor="middle"
+                      fontSize={10 * px}
+                      className="pointer-events-none select-none fill-foreground"
+                    >
+                      {t.name}
+                    </text>
+                  )}
+                </g>
+              ))}
+              {(plan.routes ?? []).map((t) => {
+                const line = t.pts.map((p) => p.join(",")).join(" ");
+                return (
+                  <g key={t.id} data-id={t.id} className={SYSTEM_TONE[ROUTE_KINDS[t.kind]] ?? ""}>
+                    {/* A wide invisible line makes the route easy to press. */}
+                    <polyline
+                      points={line}
+                      fill="none"
+                      stroke="transparent"
+                      strokeWidth={14 * px}
+                      pointerEvents="stroke"
+                    />
+                    <polyline
+                      points={line}
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth={(t.id === sel ? 3.5 : 2) * px}
+                      strokeDasharray={`${6 * px} ${3 * px}`}
+                      className="pointer-events-none"
+                    />
+                    {t.id === sel &&
+                      canWrite &&
+                      tool === "select" &&
+                      t.pts.map((p, i) => (
+                        <circle
+                          key={i}
+                          data-id={t.id}
+                          data-corner={i}
+                          cx={p[0]}
+                          cy={p[1]}
+                          r={6 * px}
+                          className="cursor-move fill-card stroke-primary"
+                          strokeWidth={2 * px}
+                        />
+                      ))}
+                  </g>
+                );
+              })}
               {plan.points.map((p) => (
                 <g
                   key={p.id}
@@ -1000,10 +1171,13 @@ function Editor({
                     ))}
                 </g>
               )}
-              {tool === "poly" && path.length > 0 && (
+              {(tool === "poly" || tool === "route") && path.length > 0 && (
                 <polyline
                   points={[...path, ...(hover ? [hover] : [])].map((p) => p.join(",")).join(" ")}
-                  className="pointer-events-none fill-primary/10 stroke-primary"
+                  className={cn(
+                    "pointer-events-none stroke-primary",
+                    tool === "poly" ? "fill-primary/10" : "fill-none",
+                  )}
                   strokeWidth={2 * px}
                 />
               )}
@@ -1039,202 +1213,245 @@ function Editor({
               )}
             </svg>
           </div>
+        )}
 
-          <aside className="grid content-start gap-4 text-sm">
-            {room && (
-              <RoomPanel
-                key={room.id}
-                room={room}
-                plan={plan}
-                canWrite={canWrite}
-                onChange={(v) => edit(patch("rooms", room.id, v))}
-                onRemove={() => remove(room.id)}
-              />
-            )}
-            {opening && (
-              <section className="card-surface grid gap-3 p-4">
-                <h3 className="font-semibold">{s(`op_${opening.kind}`)}</h3>
-                {(
-                  [
-                    ["planWidthM", "width"],
-                    ["planHeightM", "height"],
-                    ...(opening.kind === "window" ? [["planSill", "sill"]] : []),
-                    ["planAt", "at"],
-                  ] as [string, "width" | "height" | "sill" | "at"][]
-                ).map(([k, f]) => (
-                  <NumIn
-                    key={opening.id + f}
-                    label={s(k)}
-                    value={opening[f]}
-                    disabled={!canWrite}
-                    optional={f === "height" || f === "sill"}
-                    min={f === "at" || f === "sill" ? 0 : 0.01}
-                    onChange={(v) => edit(patch("openings", opening.id, { [f]: v }))}
-                  />
-                ))}
-                {canWrite && <RemoveButton onClick={() => remove(opening.id)} />}
-              </section>
-            )}
-            {pt && (
-              <section className="card-surface grid gap-3 p-4">
-                <h3 className="font-semibold">{s(`pt_${pt.kind}`)}</h3>
+        <aside className="grid content-start gap-4 text-sm">
+          {room && (
+            <RoomPanel
+              key={room.id}
+              room={room}
+              plan={plan}
+              canWrite={canWrite}
+              onChange={(v) => edit(patch("rooms", room.id, v))}
+              onRemove={() => remove(room.id)}
+            />
+          )}
+          {room && (
+            <FinishPanel
+              key={`f${room.id}`}
+              room={room}
+              plan={plan}
+              canWrite={canWrite}
+              onRoom={(v) => edit(patch("rooms", room.id, v))}
+              onPlan={(p) => edit(p)}
+            />
+          )}
+          {item && (
+            <ItemPanel
+              key={item.id}
+              item={item}
+              canWrite={canWrite}
+              onChange={(v) => edit(patchItem(item.id, v))}
+              onRemove={() => remove(item.id)}
+            />
+          )}
+          {route && (
+            <RoutePanel
+              key={route.id}
+              route={route}
+              canWrite={canWrite}
+              onChange={(v) => edit(patchRoute(route.id, v))}
+              onRemove={() => remove(route.id)}
+            />
+          )}
+          {opening && (
+            <section className="card-surface grid gap-3 p-4">
+              <h3 className="font-semibold">{s(`op_${opening.kind}`)}</h3>
+              {(
+                [
+                  ["planWidthM", "width"],
+                  ["planHeightM", "height"],
+                  ...(opening.kind === "window" ? [["planSill", "sill"]] : []),
+                  ["planAt", "at"],
+                ] as [string, "width" | "height" | "sill" | "at"][]
+              ).map(([k, f]) => (
                 <NumIn
-                  key={pt.id}
-                  label={s("planMount")}
-                  value={pt.z}
-                  optional
-                  min={0}
+                  key={opening.id + f}
+                  label={s(k)}
+                  value={opening[f]}
                   disabled={!canWrite}
-                  onChange={(z) => edit(patch("points", pt.id, { z }))}
+                  optional={f === "height" || f === "sill"}
+                  min={f === "at" || f === "sill" ? 0 : 0.01}
+                  onChange={(v) => edit(patch("openings", opening.id, { [f]: v }))}
                 />
-                {canWrite && <RemoveButton onClick={() => remove(pt.id)} />}
-              </section>
-            )}
-            {canWrite && !sel && (
-              <section className="card-surface grid gap-3 p-4">
-                <h3 className="font-semibold">{s("planBySize")}</h3>
+              ))}
+              {canWrite && <RemoveButton onClick={() => remove(opening.id)} />}
+            </section>
+          )}
+          {pt && (
+            <section className="card-surface grid gap-3 p-4">
+              <h3 className="font-semibold">{s(`pt_${pt.kind}`)}</h3>
+              <NumIn
+                key={pt.id}
+                label={s("planMount")}
+                value={pt.z}
+                optional
+                min={0}
+                disabled={!canWrite}
+                onChange={(z) => edit(patch("points", pt.id, { z }))}
+              />
+              {canWrite && <RemoveButton onClick={() => remove(pt.id)} />}
+            </section>
+          )}
+          {canWrite && (
+            <FitoutSync
+              project={project}
+              plan={plan}
+              version={work.base}
+              boq={boq}
+              ready={
+                !busy &&
+                !work.dirty &&
+                work.base > 0 &&
+                !blocking &&
+                plan.rooms.every((r) => rooms.some((x) => x.id === r.id))
+              }
+            />
+          )}
+          {canWrite && !sel && !solid && (
+            <section className="card-surface grid gap-3 p-4">
+              <h3 className="font-semibold">{s("planBySize")}</h3>
+              <TextIn
+                label={s("roomName")}
+                value={size.name}
+                onChange={(name) => setSize({ ...size, name })}
+              />
+              <div className="grid grid-cols-2 gap-2">
                 <TextIn
-                  label={s("roomName")}
-                  value={size.name}
-                  onChange={(name) => setSize({ ...size, name })}
+                  label={s("length")}
+                  type="number"
+                  value={size.l}
+                  onChange={(l) => setSize({ ...size, l })}
                 />
-                <div className="grid grid-cols-2 gap-2">
-                  <TextIn
-                    label={s("length")}
-                    type="number"
-                    value={size.l}
-                    onChange={(l) => setSize({ ...size, l })}
-                  />
-                  <TextIn
-                    label={s("width")}
-                    type="number"
-                    value={size.w}
-                    onChange={(w) => setSize({ ...size, w })}
-                  />
-                </div>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={
-                    !size.name.trim() || !((num(size.l) ?? 0) > 0) || !((num(size.w) ?? 0) > 0)
-                  }
-                  onClick={() => {
-                    addRoom(box(right(), 0, num(size.l)!, num(size.w)!), size.name.trim());
-                    setSize({ name: "", l: "", w: "" });
-                  }}
-                >
-                  {s("planAdd")}
-                </Button>
-                {missing.length > 0 && (
-                  <div className="border-t pt-3">
-                    <p className="text-xs text-muted-foreground">{s("planMissing")}</p>
-                    <div className="mt-2 flex flex-wrap gap-2">
-                      {missing.map((r) => (
-                        <Button
-                          key={r.id}
-                          size="sm"
-                          variant="outline"
-                          disabled={!r.length_m || !r.width_m}
-                          title={!r.length_m || !r.width_m ? s("planNoSize") : undefined}
-                          onClick={() =>
-                            addRoom(
-                              box(right(), 0, Number(r.length_m), Number(r.width_m)),
-                              r.name_ar,
-                              r.id,
-                              r.height_m ? Number(r.height_m) : null,
-                              r.kind,
-                            )
-                          }
-                        >
-                          {language === "ar" ? r.name_ar : r.name_en || r.name_ar}
-                        </Button>
-                      ))}
-                    </div>
+                <TextIn
+                  label={s("width")}
+                  type="number"
+                  value={size.w}
+                  onChange={(w) => setSize({ ...size, w })}
+                />
+              </div>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={
+                  !size.name.trim() || !((num(size.l) ?? 0) > 0) || !((num(size.w) ?? 0) > 0)
+                }
+                onClick={() => {
+                  addRoom(box(right(), 0, num(size.l)!, num(size.w)!), size.name.trim());
+                  setSize({ name: "", l: "", w: "" });
+                }}
+              >
+                {s("planAdd")}
+              </Button>
+              {missing.length > 0 && (
+                <div className="border-t pt-3">
+                  <p className="text-xs text-muted-foreground">{s("planMissing")}</p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {missing.map((r) => (
+                      <Button
+                        key={r.id}
+                        size="sm"
+                        variant="outline"
+                        disabled={!r.length_m || !r.width_m}
+                        title={!r.length_m || !r.width_m ? s("planNoSize") : undefined}
+                        onClick={() =>
+                          addRoom(
+                            box(right(), 0, Number(r.length_m), Number(r.width_m)),
+                            r.name_ar,
+                            r.id,
+                            r.height_m ? Number(r.height_m) : null,
+                            r.kind,
+                          )
+                        }
+                      >
+                        {language === "ar" ? r.name_ar : r.name_en || r.name_ar}
+                      </Button>
+                    ))}
                   </div>
-                )}
-                <div className="flex flex-wrap gap-2 border-t pt-3">
-                  <Button size="sm" variant="outline" asChild>
-                    <label className="cursor-pointer">
-                      {s("planLoad")}
-                      <input
-                        type="file"
-                        accept=".dxf,image/png,image/jpeg,image/webp"
-                        className="sr-only"
-                        onChange={(e) => {
-                          void readFile(e.target.files?.[0]);
-                          e.target.value = "";
-                        }}
-                      />
-                    </label>
+                </div>
+              )}
+              <div className="flex flex-wrap gap-2 border-t pt-3">
+                <Button size="sm" variant="outline" asChild>
+                  <label className="cursor-pointer">
+                    {s("planLoad")}
+                    <input
+                      type="file"
+                      accept=".dxf,image/png,image/jpeg,image/webp"
+                      className="sr-only"
+                      onChange={(e) => {
+                        void readFile(e.target.files?.[0]);
+                        e.target.value = "";
+                      }}
+                    />
+                  </label>
+                </Button>
+                {under && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      URL.revokeObjectURL(under.url);
+                      setUnder(null);
+                    }}
+                  >
+                    {s("planHideImage")}
                   </Button>
-                  {under && (
-                    <Button
-                      size="sm"
-                      variant="ghost"
+                )}
+              </div>
+              <p className="text-xs text-muted-foreground">{s("planLoadHint")}</p>
+            </section>
+          )}
+          {issues.length > 0 && (
+            <section className="card-surface p-4">
+              <h3 className="font-semibold">
+                {s("meFindings")} <span className="numeric">({issues.length})</span>
+              </h3>
+              <ul className="mt-2 divide-y">
+                {issues.slice(0, 30).map((i, k) => (
+                  <li key={k}>
+                    <button
+                      type="button"
+                      className={cn("w-full py-2 text-start", i.blocking && "text-destructive")}
                       onClick={() => {
-                        URL.revokeObjectURL(under.url);
-                        setUnder(null);
+                        choose("select");
+                        setSel(i.target);
                       }}
                     >
-                      {s("planHideImage")}
-                    </Button>
-                  )}
-                </div>
-                <p className="text-xs text-muted-foreground">{s("planLoadHint")}</p>
-              </section>
-            )}
-            {issues.length > 0 && (
-              <section className="card-surface p-4">
-                <h3 className="font-semibold">
-                  {s("meFindings")} <span className="numeric">({issues.length})</span>
-                </h3>
-                <ul className="mt-2 divide-y">
-                  {issues.slice(0, 30).map((i, k) => (
-                    <li key={k}>
-                      <button
-                        type="button"
-                        className={cn("w-full py-2 text-start", i.blocking && "text-destructive")}
-                        onClick={() => {
-                          choose("select");
-                          setSel(i.target);
-                        }}
-                      >
-                        {s(`pi_${i.code}`)}
-                        {i.names.some(Boolean) && `: ${i.names.join(" / ")}`}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
-            {counts.length > 0 && (
-              <section className="card-surface p-4">
-                <h3 className="font-semibold">{s("planCounts")}</h3>
-                <ul className="mt-2 grid gap-1">
-                  {counts.map((c) => (
-                    <li key={c.kind} className="flex justify-between">
-                      <span>{s(`pt_${c.kind}`)}</span>
-                      <span className="numeric font-semibold">{c.count}</span>
-                    </li>
-                  ))}
-                </ul>
-                <p className="mt-2 text-xs text-muted-foreground">{s("planCountsHint")}</p>
-                {canWrite && newCounts.length > 0 && (
-                  <Button
-                    className="mt-3"
-                    size="sm"
-                    variant="outline"
-                    disabled={busy || work.dirty || !work.base}
-                    onClick={() => void addCounts()}
-                  >
-                    {s("meAddDrafts")} <span className="numeric">({newCounts.length})</span>
-                  </Button>
-                )}
-              </section>
-            )}
-          </aside>
-        </div>
-      )}
+                      {s(`pi_${i.code}`)}
+                      {i.names.some(Boolean) && `: ${i.names.join(" / ")}`}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {counts.length > 0 && (
+            <section className="card-surface p-4">
+              <h3 className="font-semibold">{s("planCounts")}</h3>
+              <ul className="mt-2 grid gap-1">
+                {counts.map((c) => (
+                  <li key={c.kind} className="flex justify-between">
+                    <span>{s(`pt_${c.kind}`)}</span>
+                    <span className="numeric font-semibold">{c.count}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-2 text-xs text-muted-foreground">{s("planCountsHint")}</p>
+              {canWrite && newCounts.length > 0 && (
+                <Button
+                  className="mt-3"
+                  size="sm"
+                  variant="outline"
+                  disabled={busy || work.dirty || !work.base}
+                  onClick={() => void addCounts()}
+                >
+                  {s("meAddDrafts")} <span className="numeric">({newCounts.length})</span>
+                </Button>
+              )}
+            </section>
+          )}
+        </aside>
+      </div>
 
       <Dialog open={!!apply} onOpenChange={(o) => !o && setApply(null)}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
@@ -1285,42 +1502,6 @@ function RemoveButton({ onClick }: { onClick: () => void }) {
     <Button size="sm" variant="ghost" className="justify-self-start" onClick={onClick}>
       <Trash2 className="size-4" /> {s("delete")}
     </Button>
-  );
-}
-
-/** A number that is committed on Enter or when the field is left, so half-typed values never reach the plan. */
-function NumIn({
-  label,
-  value,
-  onChange,
-  min,
-  optional,
-  disabled,
-}: {
-  label: string;
-  value: number | null;
-  onChange: (v: number | null) => void;
-  min: number;
-  optional?: boolean;
-  disabled?: boolean;
-}) {
-  const [t, setT] = useState(value?.toString() ?? "");
-  useEffect(() => setT(value?.toString() ?? ""), [value]);
-  const commit = () => {
-    const v = num(t);
-    if (v === value) return;
-    if ((v === null && optional) || (v !== null && v >= min)) onChange(v);
-    else setT(value?.toString() ?? "");
-  };
-  return (
-    <fieldset
-      disabled={disabled}
-      onBlur={commit}
-      onKeyDown={(e) => e.key === "Enter" && commit()}
-      className="min-w-0"
-    >
-      <TextIn label={label} type="number" value={t} onChange={setT} />
-    </fieldset>
   );
 }
 

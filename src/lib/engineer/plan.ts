@@ -5,6 +5,21 @@ import { DXF_METRES } from "./dxf-unit";
  * is the clear inside face of its walls. The 3D view, the areas and the DXF export all come from this data.
  */
 export type XY = [x: number, y: number];
+export const SURFACES = ["floor", "wall", "ceiling"] as const;
+export type Surface = (typeof SURFACES)[number];
+export type Layer = {
+  id: string;
+  name: string;
+  /** Already on site, so it is shown but not counted. */
+  existing: boolean;
+  product: string | null;
+  /** Thickness in mm; null until somebody states it together with its source. */
+  mm: number | null;
+  source: string;
+  /** Approximate colour for the screen, not a colour reference. */
+  color: string | null;
+  by?: "agent";
+};
 export type PlanRoom = {
   /** Same id as the row in the room schedule once the plan is applied. */
   id: string;
@@ -12,6 +27,8 @@ export type PlanRoom = {
   kind: string;
   pts: XY[];
   height: number | null;
+  /** Build-up of each surface, from the structure to the visible face. */
+  finish?: Partial<Record<Surface, Layer[]>>;
 };
 export type Opening = {
   id: string;
@@ -33,7 +50,67 @@ export type PlanPoint = {
   z: number | null;
   note: string;
 };
-export type Plan = { v: 1; rooms: PlanRoom[]; openings: Opening[]; points: PlanPoint[] };
+/** Furniture and fixed units: a box of a stated size, centred on x, y and turned by rot degrees. */
+export type Item = {
+  id: string;
+  kind: ItemKind;
+  name: string;
+  x: number;
+  y: number;
+  w: number;
+  d: number;
+  h: number | null;
+  /** Height of its underside above the floor. */
+  z: number;
+  rot: number;
+  product: string | null;
+  color: string | null;
+  by?: "agent";
+};
+export type Route = {
+  id: string;
+  kind: RouteKind;
+  pts: XY[];
+  z: number | null;
+  source: string;
+  by?: "agent";
+};
+export type Plan = {
+  v: 1;
+  rooms: PlanRoom[];
+  openings: Opening[];
+  points: PlanPoint[];
+  items?: Item[];
+  routes?: Route[];
+};
+
+export const ITEM_KINDS = [
+  "sofa",
+  "bed",
+  "table",
+  "chair",
+  "wardrobe",
+  "cabinet",
+  "kitchen_unit",
+  "appliance",
+  "wc",
+  "basin",
+  "shower",
+  "bathtub",
+  "curtain",
+  "other",
+] as const;
+export type ItemKind = (typeof ITEM_KINDS)[number];
+export const ROUTE_KINDS = {
+  conduit: "electrical",
+  data_cable: "electrical",
+  water_cold: "plumbing",
+  water_hot: "plumbing",
+  drain: "plumbing",
+  ac_pipe: "hvac",
+  duct: "hvac",
+} as const;
+export type RouteKind = keyof typeof ROUTE_KINDS;
 
 export const POINT_KINDS = {
   socket: { system: "electrical", code: "S" },
@@ -203,7 +280,10 @@ export type PlanIssue = {
     | "opening_height"
     | "no_height"
     | "unnamed"
-    | "point_outside";
+    | "point_outside"
+    | "item_outside"
+    | "item_overlap"
+    | "item_high";
   /** Blocking issues make the figures wrong; the others are only missing information. */
   blocking: boolean;
   names: string[];
@@ -240,8 +320,43 @@ export function checkPlan(plan: Plan): PlanIssue[] {
   for (const p of plan.points)
     if (p.kind !== "ac_outdoor" && !plan.rooms.some((r) => contains(r.pts, [p.x, p.y])))
       add("point_outside", false, p.id, POINT_KINDS[p.kind].code);
+  const items = plan.items ?? [];
+  items.forEach((t, i) => {
+    const shape = itemCorners(t);
+    const home = plan.rooms.find((r) => contains(r.pts, [t.x, t.y]));
+    // Pulled in by a centimetre, so a unit standing against the wall counts as inside.
+    if (!home || !itemCorners(t, 0.01).every((c) => contains(home.pts, c)))
+      add("item_outside", false, t.id, t.name);
+    if (home?.height && t.h && t.z + t.h > home.height + 0.001)
+      add("item_high", false, t.id, t.name, home.name);
+    for (const o of items.slice(i + 1)) {
+      const apart = t.h && o.h && (t.z >= o.z + o.h || o.z >= t.z + t.h);
+      if (!apart && overlap(shape, itemCorners(o)))
+        add("item_overlap", false, t.id, t.name, o.name);
+    }
+  });
   return out;
 }
+
+/** The four corners on the floor; inset pulls them towards the centre. */
+export function itemCorners(t: Item, inset = 0): XY[] {
+  const a = (t.rot * Math.PI) / 180;
+  const w = Math.max(0, t.w / 2 - inset);
+  const d = Math.max(0, t.d / 2 - inset);
+  return (
+    [
+      [-w, -d],
+      [w, -d],
+      [w, d],
+      [-w, d],
+    ] as XY[]
+  ).map(([x, y]) => [
+    t.x + x * Math.cos(a) - y * Math.sin(a),
+    t.y + x * Math.sin(a) + y * Math.cos(a),
+  ]);
+}
+export const routeLength = (pts: XY[]) =>
+  pts.slice(1).reduce((a, p, i) => a + Math.hypot(p[0] - pts[i]![0], p[1] - pts[i]![1]), 0);
 
 export function countPoints(plan: Plan) {
   const m = new Map<PointKind, number>();
@@ -251,7 +366,12 @@ export function countPoints(plan: Plan) {
 export const pointItemCode = (kind: PointKind) => `ME-PT-${kind.toUpperCase()}`;
 
 export function bounds(plan: Plan) {
-  const all = [...plan.rooms.flatMap((r) => r.pts), ...plan.points.map((p): XY => [p.x, p.y])];
+  const all = [
+    ...plan.rooms.flatMap((r) => r.pts),
+    ...plan.points.map((p): XY => [p.x, p.y]),
+    ...(plan.items ?? []).flatMap((t) => itemCorners(t)),
+    ...(plan.routes ?? []).flatMap((r) => r.pts),
+  ];
   if (!all.length) return { x: 0, y: 0, w: 10, h: 8 };
   const xs = all.map((p) => p[0]);
   const ys = all.map((p) => p[1]);
@@ -319,6 +439,10 @@ export function planToDxf(plan: Plan): string {
     ["PLUMBING", 4],
     ["HVAC", 3],
     ["SMART_HOME", 6],
+    ["FURNITURE", 8],
+    ["ELECTRICAL_ROUTES", 1],
+    ["PLUMBING_ROUTES", 4],
+    ["HVAC_ROUTES", 3],
   ];
   const at = ([x, y]: XY) => [10, r3(x), 20, r3(-y), 30, 0] as const;
   const text = (layer: string, p: XY, h: number, t: string) =>
@@ -329,11 +453,12 @@ export function planToDxf(plan: Plan): string {
   put(0, "SECTION", 2, "TABLES", 0, "TABLE", 2, "LAYER", 70, layers.length);
   layers.forEach(([n, c]) => put(0, "LAYER", 2, n, 70, 0, 62, c, 6, "CONTINUOUS"));
   put(0, "ENDTAB", 0, "ENDSEC", 0, "SECTION", 2, "ENTITIES");
-  for (const r of plan.rooms) {
-    put(0, "POLYLINE", 8, "ROOMS", 66, 1, 10, 0, 20, 0, 30, 0, 70, 1);
-    r.pts.forEach((p) => put(0, "VERTEX", 8, "ROOMS", ...at(p)));
-    put(0, "SEQEND", 8, "ROOMS");
-  }
+  const line = (layer: string, pts: XY[], closed: 0 | 1) => {
+    put(0, "POLYLINE", 8, layer, 66, 1, 10, 0, 20, 0, 30, 0, 70, closed);
+    pts.forEach((p) => put(0, "VERTEX", 8, layer, ...at(p)));
+    put(0, "SEQEND", 8, layer);
+  };
+  for (const r of plan.rooms) line("ROOMS", r.pts, 1);
   // Names come before the point codes: the first text inside an outline names the room.
   for (const r of plan.rooms) if (r.name) text("ROOM_NAMES", labelPoint(r.pts), 0.2, r.name);
   for (const o of plan.openings) {
@@ -348,6 +473,11 @@ export function planToDxf(plan: Plan): string {
     put(0, "CIRCLE", 8, layer, ...at([p.x, p.y]), 40, 0.08);
     text(layer, [p.x + 0.1, p.y], 0.12, POINT_KINDS[p.kind].code);
   }
+  for (const t of plan.items ?? []) {
+    line("FURNITURE", itemCorners(t), 1);
+    text("FURNITURE", [t.x, t.y], 0.12, t.name);
+  }
+  for (const r of plan.routes ?? []) line(`${ROUTE_KINDS[r.kind].toUpperCase()}_ROUTES`, r.pts, 0);
   put(0, "ENDSEC", 0, "EOF");
   return out.join("\r\n") + "\r\n";
 }

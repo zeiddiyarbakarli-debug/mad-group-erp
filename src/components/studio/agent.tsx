@@ -20,6 +20,9 @@ type Entry = {
   words?: string;
   why?: string;
   rooms?: number;
+  surfaces?: number;
+  items?: number;
+  routes?: number;
   estimated?: string[];
   findings?: { severity: string; text: string; evidence: string }[];
 };
@@ -201,6 +204,8 @@ export function AgentPanel({
       ]
         .filter(Boolean)
         .join(" · ");
+    if (e.k === "fitout")
+      return `${s("fitLayers")}: ${e.surfaces} · ${s("pl3_items")}: ${e.items} · ${s("pl3_routes")}: ${e.routes}`;
     if (e.k === "audit" && !e.findings?.length) return s("agClean");
     return e.text ?? e.label ?? e.drawing ?? e.words ?? "";
   };

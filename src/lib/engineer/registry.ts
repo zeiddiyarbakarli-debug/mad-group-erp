@@ -1,6 +1,7 @@
 import type { Text } from "./engine";
 import { ENGINE_VERSION, draftQuantities, review } from "./engine";
 import { readDxf } from "./dxf";
+import { fitoutLines } from "./fitout";
 import { checkPlan, figures, planToDxf, type Plan } from "./plan";
 import type { FsProject, FsRoom } from "@/lib/studio";
 
@@ -205,8 +206,8 @@ export const TOOLS: Tool[] = [
     id: "model3d",
     name: ["العرض ثلاثي الأبعاد", "3D viewer"],
     purpose: [
-      "جدران وفتحات ونقاط من المخطط نفسه، وتصدير GLB. دون خامات أو طبقات بناء",
-      "Walls, openings and points from the plan itself, with GLB export. No materials or construction layers",
+      "المخطط نفسه مع ألوان الخامات والأثاث والمسارات، وتفكيك الطبقات والمقاطع والتجول والإضاءة الليلية، وتصدير GLB. الأثاث صناديق، ولا يوجد تصيير واقعي",
+      "The plan itself with material colours, furniture and routes, exploded layers, sections, walk and night lighting, with GLB export. Furniture is boxes and there is no photoreal rendering",
     ],
     category: "3d",
     status: "partial",
@@ -256,12 +257,12 @@ export const TOOLS: Tool[] = [
     id: "assistant",
     name: ["الأجينت", "The agent"],
     purpose: [
-      "يقرأ المخططات ويجهز مسودة الغرف والمخطط والكميات ويسأل عن الناقص، ثم يدققها مدقق مستقل. لا يعتمد شيئاً",
-      "Reads drawings, drafts rooms, plan and quantities, asks for what is missing, and is checked by an independent auditor. Approves nothing",
+      "يقرأ المخططات ويجهز مسودة الغرف والمخطط والطبقات والأثاث والكميات ويسأل عن الناقص، ثم يدققها مدقق مستقل. لا يعتمد شيئاً",
+      "Reads drawings, drafts rooms, plan, layers, furniture and quantities, asks for what is missing, and is checked by an independent auditor. Approves nothing",
     ],
     category: "ai",
     status: "needs_account",
-    version: "1.0.0",
+    version: "1.1.0",
     dependencies: "@anthropic-ai/sdk",
     license: "Apache-2.0",
     permissions: WRITE,
@@ -274,12 +275,12 @@ export const TOOLS: Tool[] = [
     id: "cad_editor",
     name: ["محرر المخطط 2D", "2D plan editor"],
     purpose: [
-      "رسم الغرف والفتحات ونقاط الخدمات وتعديلها، وتصدير DXF. ليس بديلاً كاملاً عن برنامج CAD",
-      "Draws and edits rooms, openings and service points, with DXF export. Not a full CAD program",
+      "رسم الغرف والفتحات والأثاث ونقاط الخدمات ومساراتها وتعديلها، وتصدير DXF. ليس بديلاً كاملاً عن برنامج CAD",
+      "Draws and edits rooms, openings, furniture, service points and routes, with DXF export. Not a full CAD program",
     ],
     category: "cad_bim",
     status: "partial",
-    version: "1.0.0",
+    version: "1.1.0",
     dependencies: "dxf-parser 1.1.2",
     license: "MIT",
     permissions: WRITE,
@@ -291,6 +292,30 @@ export const TOOLS: Tool[] = [
       const back = readDxf(planToDxf(SAMPLE)).rooms;
       const f = figures(SAMPLE, SAMPLE.rooms[0]!);
       return !checkPlan(SAMPLE).length && back[0]?.area_m2 === 20 && f.wall === 52;
+    },
+  },
+  {
+    id: "fitout",
+    name: ["طبقات الإكساء والأثاث", "Construction layers and furniture"],
+    purpose: [
+      "طبقات كل سطح بالسماكة ومصدرها والمنتج، والأثاث، ومسارات التمديدات، وكمياتها إلى الجدول بعد المراجعة",
+      "Layers of each surface with thickness, source and product, furniture and service routes; quantities go to the BOQ after review",
+    ],
+    category: "engine",
+    status: "working",
+    version: "1.0.0",
+    dependencies: "-",
+    license: "MAD Group",
+    permissions: WRITE,
+    credentials: "-",
+    cost: "0",
+    documentation: DOC,
+    fallback: ["إدخال البند يدوياً", "Enter the item by hand"],
+    selfTest: () => {
+      const layer = { existing: false, product: null, mm: null, source: "", color: null };
+      const wall = [{ id: "layer-1", name: "x", ...layer }];
+      const plan = { ...SAMPLE, rooms: [{ ...SAMPLE.rooms[0]!, finish: { wall } }] };
+      return fitoutLines(plan).lines[0]?.quantity === 52;
     },
   },
   {

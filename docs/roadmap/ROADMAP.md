@@ -39,4 +39,4 @@ The owner started this phase early on 2026-12-22. See [MAD ENGINEER](../engineer
 2. Trial with one real project: needs its plan and quotation.
 3. The agent that uses these tools: built on a branch, tested with a scripted model. Needed next: provider key, monthly limit, consent to send drawings, then the trial above.
 4. Drawing and IFC viewer, chosen by a practical test.
-5. 3D with construction layers and materials, scheduled research.
+5. 3D with construction layers and materials: built on the branch. Open: 3D in the client proposal, IFC viewer, product search, scheduled research, lessons from finished projects.

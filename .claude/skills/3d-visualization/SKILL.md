@@ -10,6 +10,7 @@ Two different things exist. Keep them apart.
 | | Where | What it may claim |
 |---|---|---|
 | Room volumes | `src/components/studio/model3d.tsx` (three.js) | Stored dimensions, laid out on a neutral grid. Not a plan |
+| Model from the plan | `src/components/studio/plan3d.tsx`, layers in `src/lib/engineer/fitout.ts` | Real layout and openings, approximate finish colours, furniture as boxes. Not a render or a product sample |
 | Images | `fs_visuals`, public bucket `studio-visuals` | Mood, reference, render, sample or photo |
 
 ## Room volumes

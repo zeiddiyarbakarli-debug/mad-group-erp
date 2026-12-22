@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { agentStep } from "@/lib/agent/step.server";
 import type { CallModel, ModelReply, ModelRequest } from "@/lib/agent/model.server";
+import type { Plan } from "@/lib/engineer/plan";
 import { AGENT_TOOLS, toolDefinitions, type Db } from "@/lib/agent/tools";
 
 /* An invented project, an in-memory database and a scripted model. No real model is called. */
@@ -309,6 +310,99 @@ describe("agent run", () => {
     expect(await play(f, call)).toBe("done");
     expect(lastResults(seen[1]!)[0]!.content).toContain("غرفتي");
     expect(f.tables["fs_rooms"]).toMatchObject([{ name_ar: "غرفتي", floor_area_m2: 33 }]);
+  });
+
+  it("proposes layers, furniture and routes, and keeps those a person entered", async () => {
+    const mine = "a0000000-0000-4000-8000-000000000001";
+    const own = { id: "person01", name: "دهان", existing: false, product: null, color: null };
+    const f = fakeDb({
+      me_plans: [
+        {
+          fs_project_id: FS,
+          version: 1,
+          note: "MAD ENGINEER agent",
+          plan: {
+            v: 1,
+            rooms: [
+              {
+                id: mine,
+                name: "صالون",
+                kind: "living",
+                height: 3,
+                pts: [
+                  [0, 0],
+                  [5, 0],
+                  [5, 4],
+                  [0, 4],
+                ],
+                finish: { wall: [{ ...own, mm: 1, source: "معاينة" }] },
+              },
+            ],
+            openings: [],
+            points: [],
+          },
+        },
+      ],
+      fs_rooms: [{ id: mine, fs_project_id: FS, name_ar: "صالون", floor_area_m2: 20 }],
+    });
+    const layer = (name_ar: string, over: Row = {}) => ({
+      name_ar,
+      already_on_site: false,
+      product_id: null,
+      thickness_mm: null,
+      thickness_source: null,
+      screen_color: null,
+      ...over,
+    });
+    const fitout = (over: Row = {}, floor = [layer("تسوية"), layer("بلاط")]) => ({
+      base_version: 1,
+      surfaces: [
+        { room_id: mine, surface: "floor", layers: floor },
+        { room_id: mine, surface: "wall", layers: [layer("ورق جدران")] },
+      ],
+      furniture: [
+        {
+          kind: "sofa",
+          name_ar: "كنبة",
+          center_x: 1.5,
+          center_y: 0.5,
+          width_m: 2,
+          depth_m: 0.9,
+          height_m: null,
+          above_floor_m: 0,
+          rotation_deg: 0,
+          product_id: null,
+          screen_color: null,
+        },
+      ],
+      routes: [],
+      ...over,
+    });
+    const { call, seen } = script(
+      use(
+        ["propose_fitout", fitout({}, [layer("تسوية", { thickness_mm: 50 })])],
+        ["propose_fitout", fitout({}, [layer("بلاط", { product_id: mine })])],
+        ["propose_fitout", fitout()],
+      ),
+      use(["update_quantities", {}]),
+      // A later plan does not lose the fit-out, and a second proposal replaces the first.
+      use(["save_plan", plan({ base_version: 2 }, { id: mine, height_m: 3 })]),
+      use(["propose_fitout", fitout({ base_version: 3, furniture: [] })]),
+      say("تم"),
+      say('{"findings":[]}'),
+    );
+    expect(await play(f, call)).toBe("done");
+    expect(lastResults(seen[1]!).map((r) => Boolean(r.is_error))).toEqual([true, true, false]);
+    expect(lastResults(seen[1]!)[2]!.content).toContain("صالون: wall");
+    const saved = f.tables["me_plans"]!.map((x) => x["plan"] as Plan);
+    expect(saved[2]!.items).toHaveLength(1);
+    expect(saved[2]!.rooms[0]!.finish!.floor!.map((l) => l.name)).toEqual(["تسوية", "بلاط"]);
+    expect(saved[3]!.items).toEqual([]);
+    expect(saved[3]!.rooms[0]!.finish!.wall).toEqual([{ ...own, mm: 1, source: "معاينة" }]);
+    const rows = f.tables["fs_boq_items"]!;
+    expect(rows.map((b) => [b["trade"], b["quantity"]])).toContainEqual(["floor_layer", 20]);
+    expect(rows.map((b) => [b["trade"], b["quantity"]])).toContainEqual(["furniture", 1]);
+    expect(rows.every((b) => !("selling_unit_price" in b) && !("product_id" in b))).toBe(true);
   });
 
   it("does not touch a priced or hand-corrected quantity", async () => {
