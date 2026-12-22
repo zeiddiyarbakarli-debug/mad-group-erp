@@ -22,6 +22,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { CsvImport } from "./csv-import";
+import { VariantsDialog } from "./variants";
 import { Empty, Pick, TextIn, useRun } from "./kit";
 
 export function useCategories() {
@@ -106,6 +107,7 @@ export function LibraryTab({ canWrite, canPrice }: { canWrite: boolean; canPrice
     specs: Record<string, string>;
   } | null>(null);
   const [cat, setCat] = useState<Draft | null>(null);
+  const [varOf, setVarOf] = useState<FsProduct | null>(null);
   const categories = (cats.data ?? []).filter((c) => c.active);
   const list = (prods.data ?? []).filter((p) => !filter || p.category_id === filter);
   const catOf = (id: string) => cats.data?.find((c) => c.id === id);
@@ -299,6 +301,9 @@ export function LibraryTab({ canWrite, canPrice }: { canWrite: boolean; canPrice
                         : "—"}
                     </td>
                     <td className="whitespace-nowrap px-3 py-2 text-end">
+                      <Button size="sm" variant="ghost" onClick={() => setVarOf(p)}>
+                        {s("variants")}
+                      </Button>
                       {(canWrite || canPrice) && (
                         <Button size="sm" variant="ghost" onClick={() => openProd(p)}>
                           {s("edit")}
@@ -326,6 +331,12 @@ export function LibraryTab({ canWrite, canPrice }: { canWrite: boolean; canPrice
         </div>
       )}
 
+      <VariantsDialog
+        product={varOf}
+        canEdit={canWrite}
+        canPrice={canWrite || canPrice}
+        onClose={() => setVarOf(null)}
+      />
       <Dialog open={!!prod} onOpenChange={(o) => !o && setProd(null)}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
           <DialogHeader>

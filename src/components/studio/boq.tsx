@@ -4,6 +4,7 @@ import { Plus, Trash2 } from "lucide-react";
 import {
   boqFlags,
   boqTotals,
+  tierTotals,
   fs,
   money,
   num,
@@ -99,6 +100,7 @@ export function BoqTab({
     setEdit((e) => (e ? { ...e, d: { ...e.d, [k]: v } } : e));
   const totals = boqTotals(items);
   const flags = boqFlags(items);
+  const tt = tierTotals(items);
   const nextCode = `B${String(items.length + 1).padStart(3, "0")}`;
 
   const open = (r?: FsBoq) =>
@@ -225,6 +227,27 @@ export function BoqTab({
           <Button size="sm" onClick={() => open()}>
             <Plus className="size-4" /> {s("addItem")}
           </Button>
+        </div>
+      )}
+      {tt.hasTiers && (
+        <div className="card-surface p-4 text-sm">
+          <p className="mb-2 text-xs font-medium text-muted-foreground">{s("tierCompare")}</p>
+          <ul className="grid gap-1">
+            <li className="flex justify-between">
+              <span>{s("tierBase")}</span>
+              <span className="numeric" dir="ltr">
+                {money(tt.basePrice, project.currency, language)}
+              </span>
+            </li>
+            {TIERS.filter((x) => tt.tiers[x] != null).map((x) => (
+              <li key={x} className="flex justify-between font-medium">
+                <span>{s(`tier_${x}`)}</span>
+                <span className="numeric" dir="ltr">
+                  {money(tt.tiers[x] ?? 0, project.currency, language)}
+                </span>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
       {items.length > 0 && (

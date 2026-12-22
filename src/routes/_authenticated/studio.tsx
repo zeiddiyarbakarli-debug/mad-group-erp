@@ -16,6 +16,7 @@ import { AssembliesTab } from "@/components/studio/assemblies";
 import { BoqTab, useBoq } from "@/components/studio/boq";
 import { DrawingsTab, useDrawings } from "@/components/studio/drawings";
 import { Empty, useRun } from "@/components/studio/kit";
+import { HistoryTab } from "@/components/studio/history";
 import { LibraryTab } from "@/components/studio/library";
 import { PropertyForm } from "@/components/studio/property";
 import { ProposalTab } from "@/components/studio/proposal";
@@ -239,6 +240,7 @@ function Detail({ id }: { id: string }) {
             ["schedule", "tabSchedule"],
             ["visuals", "tabVisuals"],
             ["proposal", "tabProposal"],
+            ["history", "history"],
           ].map(([v, k]) => (
             <TabsTrigger key={v} value={v!}>
               {s(k!)}
@@ -278,6 +280,9 @@ function Detail({ id }: { id: string }) {
         </TabsContent>
         <TabsContent value="boq">
           <BoqTab project={p} rooms={rooms.data ?? []} canWrite={canWrite} canPrice={canPrice} />
+        </TabsContent>
+        <TabsContent value="history">
+          <HistoryTab fsId={id} allowed={role === "super_admin"} />
         </TabsContent>
         <TabsContent value="proposal">
           <ProposalTab

@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useLanguage } from "@/lib/i18n";
-import { fs, money, useStudio } from "@/lib/studio";
+import { fs, money, TIERS, useStudio } from "@/lib/studio";
 import { visualUrl } from "@/components/studio/visuals";
 
 export const Route = createFileRoute("/proposal/$token")({
@@ -48,6 +48,7 @@ type Data = {
   boq: Item[];
   total: number;
   overall: string | null;
+  chosen_tier: string | null;
   open_flags: string[];
   visuals: { title: string; caption: string | null; path: string; is_generated: boolean }[];
   can_respond: boolean;
@@ -120,6 +121,12 @@ function PublicProposal() {
     );
 
   const p = d.project;
+  const baseTotal = d.boq.filter((i) => !i.tier).reduce((a, i) => a + Number(i.total_price), 0);
+  const tierList = TIERS.filter((x) => d.boq.some((i) => i.tier === x)).map((x) => ({
+    tier: x,
+    total:
+      baseTotal + d.boq.filter((i) => i.tier === x).reduce((a, i) => a + Number(i.total_price), 0),
+  }));
   const roomName = (id: string | null) => {
     const r = d.rooms.find((x) => x.id === id);
     return r ? (language === "ar" ? r.name_ar : r.name_en || r.name_ar) : null;
@@ -267,12 +274,54 @@ function PublicProposal() {
               </li>
             ))}
           </ul>
-          <p className="mt-4 flex justify-between text-sm font-semibold">
-            <span>{s("total")}</span>
-            <span className="numeric" dir="ltr">
-              {money(Number(d.total), cur, language)}
-            </span>
-          </p>
+          {tierList.length > 0 ? (
+            <div className="mt-6 grid gap-3">
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                {s("tierCompare")}
+              </h3>
+              <p className="flex justify-between text-xs text-muted-foreground">
+                <span>{s("tierBase")}</span>
+                <span className="numeric" dir="ltr">
+                  {money(baseTotal, cur, language)}
+                </span>
+              </p>
+              <div className="grid gap-3 sm:grid-cols-3">
+                {tierList.map((x) => (
+                  <div
+                    key={x.tier}
+                    className={`rounded-md border p-3 text-sm ${d.chosen_tier === x.tier ? "border-foreground" : ""}`}
+                  >
+                    <p className="font-medium">{s(`tier_${x.tier}`)}</p>
+                    <p className="numeric mt-1 text-lg font-semibold" dir="ltr">
+                      {money(x.total, cur, language)}
+                    </p>
+                    {d.chosen_tier === x.tier ? (
+                      <p className="mt-2 text-xs font-medium">{s("chosenTier")}</p>
+                    ) : (
+                      d.can_respond && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="mt-2"
+                          disabled={busy}
+                          onClick={() => void respond(`__tier__${x.tier}`, "approved")}
+                        >
+                          {s("chooseTier")}
+                        </Button>
+                      )
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <p className="mt-4 flex justify-between text-sm font-semibold">
+              <span>{s("total")}</span>
+              <span className="numeric" dir="ltr">
+                {money(Number(d.total), cur, language)}
+              </span>
+            </p>
+          )}
         </section>
       )}
       {d.open_flags.length > 0 && (

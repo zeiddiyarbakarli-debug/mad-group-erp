@@ -5,7 +5,9 @@ import {
   fs,
   money,
   priceExpired,
+  num,
   TIERS,
+  UNITS,
   txt,
   useStudio,
   type FsProduct,
@@ -21,6 +23,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Empty, Pick, TextIn, useRun } from "./kit";
+import { useBoq } from "./boq";
 import { productName, useProducts } from "./library";
 
 type Sel = {
@@ -57,6 +60,12 @@ export function SelectionsTab({
       return (data ?? []) as Sel[];
     },
   });
+  const boq = useBoq(project.id);
+  const runBoq = useRun([
+    ["studio", "boq", project.id],
+    ["studio", "selections", project.id],
+  ]);
+  const [bd, setBd] = useState<{ sel: Sel; f: Record<string, string> } | null>(null);
   const [d, setD] = useState<Record<string, string> | null>(null);
   const set = (k: string) => (v: string) => setD((p) => (p ? { ...p, [k]: v } : p));
   const sels = q.data ?? [];
@@ -80,6 +89,38 @@ export function SelectionsTab({
     if (ok) setD(null);
   };
 
+  const linked = (id: string) => (boq.data ?? []).find((i) => i.room_product_id === id);
+  const toBoq = async () => {
+    if (!bd) return;
+    const { sel, f } = bd;
+    const p = prod(sel.product_id);
+    const r = rooms.find((x) => x.id === sel.room_id);
+    const items = boq.data ?? [];
+    let n = items.length + 1;
+    while (items.some((i) => i.item_code === `S${String(n).padStart(3, "0")}`)) n++;
+    const priced = !!p && p.currency === project.currency && !!p.price_source && !!p.price_date;
+    const ok = await runBoq(() =>
+      fs.from("fs_boq_items").insert({
+        fs_project_id: project.id,
+        room_id: sel.room_id,
+        product_id: sel.product_id,
+        room_product_id: sel.id,
+        item_code: `S${String(n).padStart(3, "0")}`,
+        description: `${p ? productName(p, language) : ""} — ${sel.slot}${r ? ` (${roomName(r)})` : ""}`,
+        unit: f["unit"] || "m2",
+        quantity: num(f["quantity"]) ?? 0,
+        quantity_source: txt(f["quantity_source"]),
+        material_cost: priced && p.purchase_price != null ? Number(p.purchase_price) : 0,
+        selling_unit_price: priced && p.selling_price != null ? Number(p.selling_price) : 0,
+        price_basis: priced ? `${p.price_source} · ${p.price_date}` : null,
+        tier: sel.tier,
+        currency: project.currency,
+        sort_order: items.length,
+      }),
+    );
+    if (ok) setBd(null);
+  };
+
   const row = (p: FsProduct | undefined, x: Sel) => (
     <tr key={x.id} className="border-b last:border-0">
       <td className="px-3 py-2">{p ? productName(p, language) : "—"}</td>
@@ -101,7 +142,26 @@ export function SelectionsTab({
       <td className="numeric px-3 py-2 text-xs" dir="ltr">
         {p?.lead_time_days ?? "—"}
       </td>
-      <td className="px-3 py-2 text-end">
+      <td className="whitespace-nowrap px-3 py-2 text-end">
+        {linked(x.id) ? (
+          <span className="numeric me-2 text-xs text-muted-foreground" dir="ltr">
+            {s("inBoq")}: {linked(x.id)?.item_code}
+          </span>
+        ) : (
+          canWrite &&
+          !locked &&
+          x.role === "selected" && (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() =>
+                setBd({ sel: x, f: { unit: "m2", quantity: "", quantity_source: "" } })
+              }
+            >
+              {s("addToBoq")}
+            </Button>
+          )
+        )}
         {canWrite && !locked && (
           <Button
             size="icon"
@@ -181,6 +241,42 @@ export function SelectionsTab({
             );
           })
       )}
+      <Dialog open={!!bd} onOpenChange={(o) => !o && setBd(null)}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{s("boqFromSelection")}</DialogTitle>
+          </DialogHeader>
+          {bd && (
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Pick
+                label={s("unit")}
+                value={bd.f["unit"]}
+                onChange={(v) => setBd({ ...bd, f: { ...bd.f, unit: v } })}
+                options={UNITS.map((u) => ({ value: u, label: u }))}
+              />
+              <TextIn
+                label={s("quantity")}
+                type="number"
+                value={bd.f["quantity"]}
+                onChange={(v) => setBd({ ...bd, f: { ...bd.f, quantity: v } })}
+              />
+              <TextIn
+                label={s("qtySource")}
+                className="sm:col-span-2"
+                value={bd.f["quantity_source"]}
+                onChange={(v) => setBd({ ...bd, f: { ...bd.f, quantity_source: v } })}
+              />
+              <p className="text-xs text-muted-foreground sm:col-span-2">{s("qtyHint")}</p>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setBd(null)}>
+              {s("cancel")}
+            </Button>
+            <Button onClick={() => void toBoq()}>{s("save")}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <Dialog open={!!d} onOpenChange={(o) => !o && setD(null)}>
         <DialogContent className="sm:max-w-xl">
           <DialogHeader>

@@ -8,6 +8,8 @@ import {
   fs,
   money,
   printNode,
+  tierTotals,
+  TIERS,
   useStudio,
   type FsBoq,
   type FsDrawing,
@@ -20,7 +22,8 @@ import { BrandLogo } from "@/components/brand-logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Empty, useRun } from "./kit";
-import { SharePanel } from "./share";
+import { Qr } from "./qr";
+import { SharePanel, useShareData } from "./share";
 
 export function useVersions(fsId: string) {
   return useQuery({
@@ -52,6 +55,7 @@ export function ProposalTab({
 }) {
   const { s, language } = useStudio();
   const versions = useVersions(project.id);
+  const shares = useShareData(project.id);
   const run = useRun([
     ["studio", "versions", project.id],
     ["studio", "project", project.id],
@@ -63,8 +67,12 @@ export function ProposalTab({
   const docRef = useRef<HTMLDivElement>(null);
   const list = versions.data ?? [];
   const current = list.find((v) => v.id === selected) ?? list[0];
+  const liveLink = (shares.data?.links ?? []).find(
+    (l) => l.version_id === current?.id && !l.revoked_at,
+  );
   const flags = boqFlags(boq);
   const totals = boqTotals(boq);
+  const tt = tierTotals(boq);
 
   const checks = [
     { key: "r_property", ok: !!(project.title && project.unit_id && project.client_name) },
@@ -83,7 +91,10 @@ export function ProposalTab({
       rooms,
       drawings,
       boq,
-      totals: { cost: totals.cost, price: totals.price, currency: project.currency },
+      totals: tt.hasTiers
+        ? { cost: tt.baseCost, price: tt.basePrice, currency: project.currency }
+        : { cost: totals.cost, price: totals.price, currency: project.currency },
+      ...(tt.hasTiers ? { tiers: tt.tiers } : {}),
       open_flags: openFlags,
       generated_at: new Date().toISOString(),
     };
@@ -294,6 +305,9 @@ export function ProposalTab({
               revision={current.revision}
               language={language}
               s={s}
+              {...(liveLink
+                ? { shareUrl: `${window.location.origin}/proposal/${liveLink.token}` }
+                : {})}
             />
           </div>
         </section>
@@ -308,11 +322,13 @@ export function ProposalDocument({
   revision,
   language,
   s,
+  shareUrl,
 }: {
   snap: ProposalSnapshot;
   revision: number;
   language: "ar" | "en";
   s: (k: string) => string;
+  shareUrl?: string;
 }) {
   const p = snap.project;
   const items = snap.boq;
@@ -416,7 +432,14 @@ export function ProposalDocument({
             <tbody>
               {items.map((i) => (
                 <tr key={i.id} className="border-b">
-                  <td className="py-1.5">{i.description}</td>
+                  <td className="py-1.5">
+                    {i.description}
+                    {i.tier && (
+                      <span className="ms-2 text-[11px] text-muted-foreground">
+                        {s(`tier_${i.tier}`)}
+                      </span>
+                    )}
+                  </td>
                   <td className="numeric py-1.5 text-end" dir="ltr">
                     {Number(i.net_quantity).toFixed(2)} {i.unit}
                   </td>
@@ -434,12 +457,34 @@ export function ProposalDocument({
             <tfoot>
               <tr className="font-semibold">
                 <td className="pt-3" colSpan={3}>
-                  {s("total")}
+                  {snap.tiers ? s("tierBase") : s("total")}
                 </td>
                 <td className="numeric pt-3 text-end" dir="ltr">
                   {money(snap.totals.price, cur, language)}
                 </td>
               </tr>
+              {snap.tiers &&
+                TIERS.filter((t) => snap.tiers?.[t] != null).map((t) => (
+                  <tr key={t} className="font-semibold">
+                    <td className="pt-2" colSpan={3}>
+                      {s("tierTotalLabel")} · {s(`tier_${t}`)}
+                    </td>
+                    <td className="numeric pt-2 text-end" dir="ltr">
+                      {money(snap.tiers?.[t] ?? 0, cur, language)}
+                    </td>
+                  </tr>
+                ))}
+              {cur === "USD" && !snap.tiers && p.fx_rate && p.fx_rate_date && (
+                <tr className="text-xs text-muted-foreground">
+                  <td className="pt-3" colSpan={4}>
+                    {s("fxIndicative")}: 1 USD = <span className="numeric">{p.fx_rate}</span> SYP (
+                    <span className="numeric">{p.fx_rate_date}</span>) ·{" "}
+                    <span className="numeric" dir="ltr">
+                      {money(Math.round(snap.totals.price * p.fx_rate), "SYP", language)}
+                    </span>
+                  </td>
+                </tr>
+              )}
             </tfoot>
           </table>
         </section>
@@ -456,8 +501,14 @@ export function ProposalDocument({
           </ul>
         </section>
       )}
-      <div className="print-footer mt-10 border-t pt-4 text-[11px] text-muted-foreground">
-        {s("illustrationNote")}
+      <div className="print-footer mt-10 flex items-end justify-between gap-4 border-t pt-4 text-[11px] text-muted-foreground">
+        <span>{s("illustrationNote")}</span>
+        {shareUrl && (
+          <span className="flex shrink-0 flex-col items-center gap-1 text-center">
+            <Qr value={shareUrl} size={84} />
+            <span>{s("scanToOpen")}</span>
+          </span>
+        )}
       </div>
     </article>
   );

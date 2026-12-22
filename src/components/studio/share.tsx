@@ -4,7 +4,7 @@ import { fs, useStudio, type FsVersion } from "@/lib/studio";
 import { Button } from "@/components/ui/button";
 import { useRun } from "./kit";
 
-type Link = {
+export type Link = {
   id: string;
   version_id: string;
   token: string;
@@ -22,18 +22,8 @@ type Resp = {
   created_at: string;
 };
 
-export function SharePanel({
-  fsId,
-  versions,
-  canWrite,
-}: {
-  fsId: string;
-  versions: FsVersion[];
-  canWrite: boolean;
-}) {
-  const { s } = useStudio();
-  const run = useRun([["studio", "links", fsId]]);
-  const q = useQuery({
+export function useShareData(fsId: string) {
+  return useQuery({
     queryKey: ["studio", "links", fsId],
     queryFn: async () => {
       const links = await fs
@@ -55,6 +45,20 @@ export function SharePanel({
     },
     refetchInterval: 60_000,
   });
+}
+
+export function SharePanel({
+  fsId,
+  versions,
+  canWrite,
+}: {
+  fsId: string;
+  versions: FsVersion[];
+  canWrite: boolean;
+}) {
+  const { s } = useStudio();
+  const run = useRun([["studio", "links", fsId]]);
+  const q = useShareData(fsId);
   const links = q.data?.links ?? [];
   const sharable = versions.filter((v) => v.status === "issued" || v.status === "approved");
   const urlOf = (l: Link) => `${window.location.origin}/proposal/${l.token}`;
@@ -139,7 +143,11 @@ export function SharePanel({
                   {resp.map((r) => (
                     <li key={r.id}>
                       <span className="numeric" dir="ltr">
-                        {r.item_code === "__all__" ? "ALL" : r.item_code}
+                        {r.item_code === "__all__"
+                          ? "ALL"
+                          : r.item_code.startsWith("__tier__")
+                            ? `${s("chosenTier")}: ${s(`tier_${r.item_code.slice(8)}`)}`
+                            : r.item_code}
                       </span>{" "}
                       · {s(`dec_${r.decision}`)}
                       {r.client_name ? ` · ${r.client_name}` : ""}

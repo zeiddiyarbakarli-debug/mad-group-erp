@@ -7,6 +7,14 @@ import { Button } from "@/components/ui/button";
 import { AreaIn, Pick, TextIn, useRun } from "./kit";
 
 type Draft = Record<string, string>;
+const PROFILE_KEYS = [
+  "bedrooms",
+  "bathrooms",
+  "ceiling",
+  "finish_level",
+  "orientation",
+  "notes",
+] as const;
 const toDraft = (p?: FsProject): Draft => ({
   title: p?.title ?? "",
   project_id: p?.project_id ?? "",
@@ -29,6 +37,8 @@ const toDraft = (p?: FsProject): Draft => ({
   style_notes: p?.style_notes ?? "",
   notes: p?.notes ?? "",
   duration_days: p?.duration_days?.toString() ?? "",
+  quotation_id: p?.quotation_id ?? "",
+  ...Object.fromEntries(PROFILE_KEYS.map((k) => [`pf_${k}`, String(p?.profile?.[k] ?? "")])),
 });
 
 export function usePeople() {
@@ -69,6 +79,23 @@ export function PropertyForm({
     ["studio", "project", initial?.id ?? ""],
   ]);
   const set = (k: string) => (v: string) => setD((prev) => ({ ...prev, [k]: v }));
+  const quotes = useQuery({
+    queryKey: ["studio", "quotations"],
+    queryFn: async () => {
+      const { data, error } = await fs
+        .from("quotations")
+        .select("id,quotation_number,client_name,unit_id")
+        .eq("is_current", true)
+        .order("quote_date", { ascending: false });
+      if (error) throw error;
+      return (data ?? []) as {
+        id: string;
+        quotation_number: string;
+        client_name: string | null;
+        unit_id: string;
+      }[];
+    },
+  });
   const unitsFor = units.filter((u) => !d["project_id"] || u.project_id === d["project_id"]);
 
   const pickUnit = (id: string) => {
@@ -104,6 +131,11 @@ export function PropertyForm({
       style_notes: txt(d["style_notes"]),
       notes: txt(d["notes"]),
       duration_days: num(d["duration_days"]),
+      quotation_id: txt(d["quotation_id"]),
+      profile: {
+        ...(initial?.profile ?? {}),
+        ...Object.fromEntries(PROFILE_KEYS.map((k) => [k, txt(d[`pf_${k}`])])),
+      },
     };
     if (initial) {
       if (await run(() => fs.from("fs_projects").update(row).eq("id", initial.id)))
@@ -219,6 +251,32 @@ export function PropertyForm({
           value={d["fx_rate_date"]}
           onChange={set("fx_rate_date")}
         />
+        <Pick
+          label={s("quotation")}
+          value={d["quotation_id"]}
+          onChange={set("quotation_id")}
+          none=""
+          options={(quotes.data ?? [])
+            .filter((x) => !d["unit_id"] || x.unit_id === d["unit_id"])
+            .map((x) => ({
+              value: x.id,
+              label: `${x.quotation_number}${x.client_name ? ` — ${x.client_name}` : ""}`,
+            }))}
+        />
+        <div className="rounded-md border bg-muted/40 p-4 sm:col-span-2">
+          <p className="mb-3 text-xs font-medium text-muted-foreground">{s("unitProfile")}</p>
+          <div className="grid gap-4 sm:grid-cols-3">
+            {PROFILE_KEYS.map((k) => (
+              <TextIn
+                key={k}
+                label={s(`pf_${k}`)}
+                type={k === "bedrooms" || k === "bathrooms" || k === "ceiling" ? "number" : "text"}
+                value={d[`pf_${k}`]}
+                onChange={set(`pf_${k}`)}
+              />
+            ))}
+          </div>
+        </div>
         <AreaIn label={s("style")} value={d["style_notes"]} onChange={set("style_notes")} />
         <AreaIn label={s("notes")} value={d["notes"]} onChange={set("notes")} />
       </div>

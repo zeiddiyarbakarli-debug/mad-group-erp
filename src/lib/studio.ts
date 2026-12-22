@@ -95,6 +95,7 @@ export type FsProject = {
   style_notes: string | null;
   notes: string | null;
   profile: Record<string, unknown>;
+  quotation_id: string | null;
   stage: Stage;
   status: string;
   duration_days: number | null;
@@ -210,6 +211,7 @@ export type FsBoq = {
   assembly_id: string | null;
   product_id: string | null;
   drawing_id: string | null;
+  room_product_id: string | null;
   item_code: string;
   category: string | null;
   trade: string | null;
@@ -253,6 +255,8 @@ export type ProposalSnapshot = {
   drawings: FsDrawing[];
   boq: FsBoq[];
   totals: { cost: number; price: number; currency: "USD" | "SYP" };
+  /** Full total (base items + that tier's items) for each tier present. Absent on older versions. */
+  tiers?: Record<string, number>;
   open_flags: string[];
   generated_at: string;
 };
@@ -277,6 +281,24 @@ export function boqTotals(items: FsBoq[]) {
   const cost = items.reduce((a, i) => a + Number(i.total_cost), 0);
   const price = items.reduce((a, i) => a + Number(i.total_price), 0);
   return { cost, price, margin: price > 0 ? ((price - cost) / price) * 100 : null };
+}
+
+/** Items without a tier are common to every option; each tier's total is common items + that tier's items. */
+export function tierTotals(items: FsBoq[]) {
+  const sum = (list: FsBoq[], k: "total_price" | "total_cost") =>
+    list.reduce((a, i) => a + Number(i[k]), 0);
+  const base = items.filter((i) => !i.tier);
+  const tiers: Record<string, number> = {};
+  for (const tier of TIERS) {
+    const own = items.filter((i) => i.tier === tier);
+    if (own.length > 0) tiers[tier] = sum(base, "total_price") + sum(own, "total_price");
+  }
+  return {
+    basePrice: sum(base, "total_price"),
+    baseCost: sum(base, "total_cost"),
+    tiers,
+    hasTiers: Object.keys(tiers).length > 0,
+  };
 }
 
 export function boqFlags(items: FsBoq[]) {
@@ -681,6 +703,40 @@ const D: Record<string, [string, string]> = {
     "المبالغ بالأسعار المعروضة في هذه النسخة. أي صور توليدية توضيحية فقط.",
     "Amounts are as priced in this version. Any generated images are illustrative only.",
   ],
+  newAssembly: ["تجميع جديد", "New assembly"],
+  stepTitleAr: ["عنوان الخطوة بالعربية", "Step title (AR)"],
+  stepTitleEn: ["عنوان الخطوة بالإنكليزية", "Step title (EN)"],
+  addStep: ["إضافة خطوة", "Add step"],
+  variants: ["المتغيرات", "Variants"],
+  addVariant: ["إضافة متغير", "Add variant"],
+  variantLabel: ["اسم المتغير (مقاس/لون…)", "Variant label (size/colour…)"],
+  variantAttrs: ["الخصائص (مفتاح=قيمة، سطر لكل خاصية)", "Attributes (key=value, one per line)"],
+  noVariants: ["لا متغيرات لهذا المنتج.", "No variants for this product."],
+  addToBoq: ["إضافة إلى جدول الكميات", "Add to BOQ"],
+  inBoq: ["في جدول الكميات", "In BOQ"],
+  boqFromSelection: ["بند من الاختيار", "BOQ item from selection"],
+  qtyHint: [
+    "الكمية والمصدر تُدخلهما أنت؛ لا يُقدَّر شيء تلقائياً. السعر يُنقل فقط إذا كان له مصدر وتاريخ وبنفس عملة الملف.",
+    "You enter the quantity and its source; nothing is estimated. The price is copied only if it has a source and date and matches the file currency.",
+  ],
+  tierCompare: ["مقارنة الفئات", "Tier comparison"],
+  tierBase: ["بنود مشتركة بين الفئات", "Items common to all tiers"],
+  tierTotalLabel: ["إجمالي الفئة (مشترك + بنود الفئة)", "Tier total (common + tier items)"],
+  chooseTier: ["اختيار هذه الفئة", "Choose this tier"],
+  chosenTier: ["الفئة المختارة", "Chosen tier"],
+  scanToOpen: ["امسح الرمز لفتح العرض الإلكتروني", "Scan to open the online proposal"],
+  fxIndicative: ["مكافئ تقريبي بسعر الصرف المسجّل", "Indicative equivalent at the stored rate"],
+  history: ["سجل التعديلات", "Change history"],
+  noHistory: ["لا توجد تعديلات مسجّلة.", "No recorded changes."],
+  historyOnly: ["السجل متاح للمدير العام فقط.", "History is visible to the super admin only."],
+  quotation: ["عرض السعر المرتبط", "Linked quotation"],
+  unitProfile: ["بيانات الوحدة", "Unit profile"],
+  pf_bedrooms: ["غرف النوم", "Bedrooms"],
+  pf_bathrooms: ["الحمامات", "Bathrooms"],
+  pf_ceiling: ["ارتفاع السقف (م)", "Ceiling height (m)"],
+  pf_finish_level: ["مستوى التشطيب الحالي", "Current finish level"],
+  pf_orientation: ["الاتجاه", "Orientation"],
+  pf_notes: ["ملاحظات الوحدة", "Unit notes"],
   deleteHint: ["لا يمكن التراجع عن الحذف.", "This cannot be undone."],
 };
 export type StudioKey = keyof typeof D;
