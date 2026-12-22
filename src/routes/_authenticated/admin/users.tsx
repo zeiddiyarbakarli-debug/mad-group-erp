@@ -23,7 +23,7 @@ import { ConfirmDrawer } from "@/components/admin/confirm-drawer";
 import { DataTable } from "@/components/admin/data-table";
 import { EntityDrawer, type Field } from "@/components/admin/entity-drawer";
 import { EntityHistory } from "@/components/admin/entity-history";
-import { StatusBadge } from "@/components/erp";
+import { HeaderAction, StatusBadge } from "@/components/erp";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -251,10 +251,12 @@ function UsersTab() {
           </Select>
         }
         toolbar={
-          <Button size="sm" className="h-9" onClick={() => setForm({ row: null })}>
-            <Plus className="size-4" />
-            {t("addUser")}
-          </Button>
+          <HeaderAction>
+            <Button size="sm" onClick={() => setForm({ row: null })}>
+              <Plus className="size-4" />
+              {t("addUser")}
+            </Button>
+          </HeaderAction>
         }
         columns={[
           {

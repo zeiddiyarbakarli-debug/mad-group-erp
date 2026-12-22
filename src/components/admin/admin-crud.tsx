@@ -10,6 +10,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { ZodType } from "zod";
+import { HeaderAction } from "@/components/erp";
 import type { TableName } from "@/lib/db";
 import { useLanguage, type TranslationKey } from "@/lib/i18n";
 import { useCrud } from "@/lib/use-crud";
@@ -163,17 +164,18 @@ export function AdminCrud<T extends Record<string, unknown>>({
           <>
             {toolbar}
             {canCreate && (
-              <Button
-                size="sm"
-                className="h-9"
-                onClick={() => {
-                  setEditing(null);
-                  setFormOpen(true);
-                }}
-              >
-                <Plus className="size-4" />
-                {createLabel ?? t("add")}
-              </Button>
+              <HeaderAction>
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    setEditing(null);
+                    setFormOpen(true);
+                  }}
+                >
+                  <Plus className="size-4" />
+                  {createLabel ?? t("add")}
+                </Button>
+              </HeaderAction>
             )}
           </>
         }

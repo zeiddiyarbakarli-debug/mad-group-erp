@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { useSyncExternalStore, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { useRouterState } from "@tanstack/react-router";
 import {
   AlertCircle,
@@ -47,6 +48,30 @@ function Trail() {
   );
 }
 
+// The header's action area is a portal target, so a page body can place its single primary
+// action (add / create) in the header, where every page expects it.
+let slot: HTMLElement | null = null;
+const slotListeners = new Set<() => void>();
+const setSlot = (element: HTMLElement | null) => {
+  if (slot === element) return;
+  slot = element;
+  slotListeners.forEach((listener) => listener());
+};
+const subscribeSlot = (listener: () => void) => {
+  slotListeners.add(listener);
+  return () => void slotListeners.delete(listener);
+};
+
+/** Renders its children inside the current page header's action area (after any fixed actions). */
+export function HeaderAction({ children }: { children: ReactNode }) {
+  const target = useSyncExternalStore(
+    subscribeSlot,
+    () => slot,
+    () => null,
+  );
+  return target ? createPortal(children, target) : null;
+}
+
 /** One header for every page: trail, title, short description, then the page actions. */
 export function PageHeader({
   title,
@@ -68,7 +93,9 @@ export function PageHeader({
           <p className="mt-1.5 max-w-2xl text-sm leading-6 text-muted-foreground">{description}</p>
         )}
       </div>
-      {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
+      <div ref={setSlot} className="flex shrink-0 flex-wrap items-center gap-2 empty:hidden">
+        {actions}
+      </div>
     </div>
   );
 }
