@@ -32,6 +32,7 @@ bash scripts/dev/verify.sh --build --db   # plus production build and the access
 - Never invent specs, prices, dimensions, brands, statistics or contact data. A price needs a source and a date. Unknown values stay "needs confirmation".
 - USD and SYP are never mixed, summed or converted without a manually entered rate.
 - Access is enforced in the database (RLS), not in the screen. Do not edit auth, permissions, RLS, `drizzle/` or `supabase/migrations/` from the app side (`AGENTS.md`, `SECURITY.md`). Never give `anon` a policy that calls `has_role`.
+- The database is the Supabase project in `.env`, never Lovable Cloud ([0002](docs/decisions/0002-database-source-of-truth.md)). **`bun run dev` works on production data** until a separate development database exists: look, but do not save test records.
 - Changing the production database needs the owner's approval for that specific change.
 - Money, task status, client links and stage templates change only through their database functions (list in `AGENTS.md`).
 - No `alert()` or `confirm()`. Every text has Arabic and English: `t()` in `src/lib/i18n.tsx`, or `s()` in `src/lib/studio.ts` for the Studio.

@@ -4,13 +4,13 @@ State on 2026-12-22, from a Claude Code cloud session. "Tested" means a real cal
 
 ## Used by the application
 
-| Service            | Purpose                           | State                                                                                                                    |
-| ------------------ | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Supabase           | Database, auth, storage           | In production                                                                                                            |
-| Cloudflare Workers | Hosting, deploy on push to `main` | In production; last build check on `main` succeeded                                                                      |
-| Lovable            | Editor, sync with GitHub          | Connected to the repository; its backend is no longer production ([0002](../decisions/0002-database-source-of-truth.md)) |
-| Lovable email      | Transactional email               | Code present, no template registered: sends nothing                                                                      |
-| Supplier feed      | CSV or JSON product import        | Built, no supplier configured                                                                                            |
+| Service            | Purpose                           | State                                                                                                               |
+| ------------------ | --------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Supabase           | Database, auth, storage           | In production                                                                                                       |
+| Cloudflare Workers | Hosting, deploy on push to `main` | In production; last build check on `main` succeeded                                                                 |
+| Lovable            | Editor, sync with GitHub          | Connected to the repository; screens only, not the database ([0002](../decisions/0002-database-source-of-truth.md)) |
+| Lovable email      | Transactional email               | Code present, no template registered: sends nothing                                                                 |
+| Supplier feed      | CSV or JSON product import        | Built, no supplier configured                                                                                       |
 
 ## Available to Claude Code
 

@@ -29,11 +29,19 @@ use the editor.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
 
+## Exception to the Lovable block: the database
+
+The owner decided on 2026-12-22 that the database is the project's own Supabase project, the one in `.env`, not Lovable Cloud (`docs/decisions/0002-database-source-of-truth.md`). This replaces the "Database" and "Secrets" points above:
+
+- Do not change the schema, users or data through Lovable: it would reach the old database.
+- Schema changes follow `docs/architecture/database.md`. `drizzle/` and `supabase/migrations/` stay unedited, as history.
+- Do not let a Lovable sync change `.env` or `supabase/config.toml` back.
+
 ## Architecture
 
 - Send app emails only from feature-owned server code through `src/lib/email-templates/send-email.ts`; Lovable manages delivery and unsubscribe state, so never add an email queue or a generic browser-callable send endpoint.
 
-- Keep ERP domain access in `src/lib`, route-level screens in `src/routes`, and reusable shell/domain UI in `src/components`; all persistent business data goes through Lovable Cloud with RLS, never browser storage.
+- Keep ERP domain access in `src/lib`, route-level screens in `src/routes`, and reusable shell/domain UI in `src/components`; all persistent business data goes through Supabase with RLS, never browser storage.
 - Model USD and SYP as separate amounts with an explicit currency on every financial row; never derive or overwrite one currency from the other without a manually entered FX rate.
 - Use the seven-role `user_roles` table for authorization decisions and keep sensitive internal costs separate from client-readable operational rows.
 

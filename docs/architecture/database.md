@@ -1,6 +1,6 @@
 # Database
 
-Postgres 17 on Supabase. 65 tables in `public`, all with RLS, and 237 policies. On 2026-12-22 a rebuild from the repository gave the same table and policy counts as production. Definitions were not compared line by line.
+Postgres 17 on Supabase. 65 tables in `public`, all with RLS, and 237 policies. On 2026-12-22 a rebuild from the repository matched production in every table, constraint, trigger name, function, policy and API grant.
 
 ## Groups
 
@@ -37,20 +37,22 @@ Postgres 17 on Supabase. 65 tables in `public`, all with RLS, and 237 policies. 
 | ------------------------------------------------------- | -------------------------------------------------------------- |
 | `drizzle/migrations/0000`-`0008`                        | Foundation to phase 3, written by Lovable                      |
 | `database/security_followup.sql`                        | Hardening after the access review                              |
+| `database/platform_setup.sql`                           | Private buckets and API-role grants                            |
 | `database/site_*.sql`, `database/finishing_studio*.sql` | Later features, applied to production as Supabase migrations   |
 | `supabase/migrations/`                                  | Two files covering the foundation only. **Not** a full history |
 
 `scripts/dev/db-test.sh` rebuilds everything in the right order and is the reference for a new environment.
 
-Known differences: production also has migrations for storage buckets, explicit API-role grants and imported settings that are not saved as files here. Apply order and history exist only in production.
+Not in the repository: the production migration that imported catalog and settings data (business data; the repository is public).
 
 ## Changing the schema
 
-`AGENTS.md` says Lovable owns the schema, while recent changes were applied directly to the production Supabase project. The rule is an open decision: [0002](../decisions/0002-database-source-of-truth.md). Until it is settled:
+The schema belongs to the Supabase project ([0002](../decisions/0002-database-source-of-truth.md)), not to Lovable.
 
 1. Write the SQL as a new file in `database/`, with its reverse script.
 2. Add probes to `database/tests/` and add the file to `scripts/dev/db-test.sh`. The suite must pass.
 3. Ask the owner to approve that change, then apply it as a named migration.
-4. Check the security advisors and update this page.
+4. Check for drift: run `bash scripts/dev/db-test.sh --fingerprint`, run `scripts/dev/schema-fingerprint.sql` on production, and compare. Any differing line must be explained.
+5. Check the security advisors and update this page.
 
 `src/integrations/supabase/types.ts` is generated and does not include the `fs_*` tables, so `src/lib/studio.ts` keeps its own types.

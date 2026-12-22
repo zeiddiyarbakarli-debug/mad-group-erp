@@ -36,13 +36,13 @@ TanStack Start on one Cloudflare Worker, Supabase behind it with access rules in
 
 | Risk                                                                                              | Level  | Action                                                        |
 | ------------------------------------------------------------------------------------------------- | ------ | ------------------------------------------------------------- |
-| Two backends: committed `.env` differs from production                                            | high   | Decide [0002](../decisions/0002-database-source-of-truth.md)  |
+| Local development works on production data                                                        | high   | Separate development database                                 |
+| A Lovable sync could restore the old backend in `.env`                                            | medium | Check `.env` after each sync                                  |
 | A push to `main` goes live with no protection or CI                                               | high   | Branch rule and CI                                            |
 | Cloudflare build fails on branches, cause unknown (a clean local build and a dry-run deploy pass) | medium | Read the log in Cloudflare before the next merge              |
-| Some production migrations exist only in production                                               | medium | Export them once 0002 is decided                              |
 | Studio access rules have no probes                                                                | medium | Extend the access suite                                       |
 | Public repository for an internal ERP                                                             | medium | Owner to confirm it should stay public                        |
-| Studio code is not covered by generated types                                                     | medium | Regenerate `types.ts` after 0002                              |
+| Studio code is not covered by generated types                                                     | medium | Regenerate `types.ts` from the Supabase project               |
 | Full content security policy is report-only                                                       | low    | Review reports, then enforce                                  |
 | Two BOQ systems (Studio and quotations)                                                           | low    | Decide whether to merge them before extending either          |
 | Formatting backlog of about 3,200 lint problems                                                   | low    | One formatting-only pull request, leaving out generated files |
@@ -59,12 +59,13 @@ None. This setup is waiting for the owner's review.
 
 ## Completed
 
+- 2026-12-22: the Supabase project became the official database; repository and production schema match.
 - 2026-12-22: repository audit, documentation, agents, skills, checks, guard hook, repaired access suite.
 - Earlier work: see `CHANGELOG.md` and git history.
 
 ## Next priorities
 
-See [ROADMAP.md](ROADMAP.md). First: decision 0002, branch protection, CI.
+See [ROADMAP.md](ROADMAP.md). First: branch protection, CI, a separate development database.
 
 ## Integration status
 
