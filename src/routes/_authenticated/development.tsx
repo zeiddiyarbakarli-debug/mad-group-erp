@@ -135,7 +135,7 @@ function DevelopmentPage() {
                 {localize(project.location_ar, project.location_en)}
               </p>
             </div>
-            <div className="flex size-11 items-center justify-center rounded-md bg-primary text-primary-foreground">
+            <div className="flex size-11 items-center justify-center rounded-md bg-anthracite text-anthracite-foreground">
               <Building2 className="size-5" />
             </div>
           </div>

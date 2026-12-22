@@ -13,7 +13,6 @@ import {
   Layers3,
   ListChecks,
   TriangleAlert,
-  UsersRound,
   Wallet,
 } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -262,7 +261,7 @@ function DashboardPage() {
             <MoneyPair
               usd={flow("in", "USD") - flow("out", "USD")}
               syp={flow("in", "SYP") - flow("out", "SYP")}
-              tone="text-brass-deep"
+              tone="text-foreground"
             />
           </StatCard>
         )}
@@ -321,15 +320,7 @@ function DashboardPage() {
       </section>
 
       {role === "super_admin" && (
-        <section className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <StatCard label={t("users_")} icon={UsersRound}>
-            <p className="numeric text-3xl font-semibold">
-              {formatNumber(data.userCount, language)}
-            </p>
-            <p className="mt-2 text-[11px] text-muted-foreground">
-              {formatNumber(data.clientCount, language)} {t("linkedClients")}
-            </p>
-          </StatCard>
+        <section className="mt-4 grid gap-4 sm:grid-cols-3">
           <StatCard label={t("pendingApprovals")} icon={FileClock}>
             <p className="numeric text-3xl font-semibold">
               {formatNumber(data.pendingBlueprints + data.pendingChanges, language)}
@@ -437,7 +428,7 @@ function DashboardPage() {
                       dataKey="cashOut"
                       isAnimationActive={false}
                       name={t("cashOut")}
-                      fill="var(--primary)"
+                      fill="var(--anthracite)"
                       radius={[3, 3, 0, 0]}
                       maxBarSize={24}
                     />

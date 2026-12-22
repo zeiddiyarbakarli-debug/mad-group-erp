@@ -1,8 +1,9 @@
+import { BrandLogo, BrandMark } from "@/components/brand-logo";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import {
-    BookOpenText,
+  BookOpenText,
   Boxes,
   Building2,
   ChevronsLeft,
@@ -83,16 +84,93 @@ export const navItems: NavItem[] = [
     section: "navOperations",
   },
   { to: "/portal", label: "portal", icon: Home, roles: ["client"], section: "overview" },
-  { to: "/ledger", label: "ledger", icon: BookOpenText, roles: ["super_admin", "accountant", "engineering_supervisor"], section: "navFinance", resource: "ledger" },
-  { to: "/change-orders", label: "changeOrders", icon: FilePenLine, roles: ["super_admin", "engineering_supervisor", "accountant"], section: "navFinance", resource: "change_orders" },
-  { to: "/quotations", label: "qTitle", icon: FilePenLine, roles: ["super_admin", "accountant"], section: "navFinance", resource: "quotations" },
-  { to: "/payouts", label: "payouts", icon: HandCoins, roles: ["super_admin", "accountant", "contractor", "craftsman"], section: "navFinance", resource: "payouts" },
-  { to: "/labor", label: "labor", icon: Users, roles: ["super_admin", "accountant", "engineering_supervisor"], section: "navFinance", resource: "labor" },
-  { to: "/petty-cash", label: "pettyCash", icon: Coins, roles: ["super_admin", "accountant", "engineering_supervisor", "site_engineer"], section: "navFinance", resource: "petty_cash" },
-  { to: "/crm", label: "crm", icon: UserSearch, roles: ["super_admin", "accountant", "engineering_supervisor"], section: "navSupply", resource: "crm" },
-  { to: "/suppliers", label: "suppliers", icon: Truck, roles: ["super_admin", "accountant", "engineering_supervisor"], section: "navSupply", resource: "suppliers" },
-  { to: "/materials", label: "materials", icon: Boxes, roles: ["super_admin", "engineering_supervisor", "accountant", "site_engineer", "contractor", "craftsman"], section: "navSupply", resource: "materials" },
-  { to: "/legal", label: "legalVault", icon: Scale, roles: ["super_admin", "accountant"], section: "navSupply", resource: "legal" },
+  {
+    to: "/ledger",
+    label: "ledger",
+    icon: BookOpenText,
+    roles: ["super_admin", "accountant", "engineering_supervisor"],
+    section: "navFinance",
+    resource: "ledger",
+  },
+  {
+    to: "/change-orders",
+    label: "changeOrders",
+    icon: FilePenLine,
+    roles: ["super_admin", "engineering_supervisor", "accountant"],
+    section: "navFinance",
+    resource: "change_orders",
+  },
+  {
+    to: "/quotations",
+    label: "qTitle",
+    icon: FilePenLine,
+    roles: ["super_admin", "accountant"],
+    section: "navFinance",
+    resource: "quotations",
+  },
+  {
+    to: "/payouts",
+    label: "payouts",
+    icon: HandCoins,
+    roles: ["super_admin", "accountant", "contractor", "craftsman"],
+    section: "navFinance",
+    resource: "payouts",
+  },
+  {
+    to: "/labor",
+    label: "labor",
+    icon: Users,
+    roles: ["super_admin", "accountant", "engineering_supervisor"],
+    section: "navFinance",
+    resource: "labor",
+  },
+  {
+    to: "/petty-cash",
+    label: "pettyCash",
+    icon: Coins,
+    roles: ["super_admin", "accountant", "engineering_supervisor", "site_engineer"],
+    section: "navFinance",
+    resource: "petty_cash",
+  },
+  {
+    to: "/crm",
+    label: "crm",
+    icon: UserSearch,
+    roles: ["super_admin", "accountant", "engineering_supervisor"],
+    section: "navSupply",
+    resource: "crm",
+  },
+  {
+    to: "/suppliers",
+    label: "suppliers",
+    icon: Truck,
+    roles: ["super_admin", "accountant", "engineering_supervisor"],
+    section: "navSupply",
+    resource: "suppliers",
+  },
+  {
+    to: "/materials",
+    label: "materials",
+    icon: Boxes,
+    roles: [
+      "super_admin",
+      "engineering_supervisor",
+      "accountant",
+      "site_engineer",
+      "contractor",
+      "craftsman",
+    ],
+    section: "navSupply",
+    resource: "materials",
+  },
+  {
+    to: "/legal",
+    label: "legalVault",
+    icon: Scale,
+    roles: ["super_admin", "accountant"],
+    section: "navSupply",
+    resource: "legal",
+  },
   {
     to: "/admin",
     label: "contentManagement",
@@ -133,7 +211,9 @@ function Navigation({
   const { role, profile } = useAuth();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const { hidden } = useOverrides();
-  const visible = navItems.filter((item) => role && item.roles.includes(role) && !hidden(item.resource));
+  const visible = navItems.filter(
+    (item) => role && item.roles.includes(role) && !hidden(item.resource),
+  );
   const sections = [...new Set(visible.map((item) => item.section))];
   return (
     <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
@@ -143,18 +223,7 @@ function Navigation({
           collapsed ? "justify-center px-2" : "px-6",
         )}
       >
-        {collapsed ? (
-          <p className="text-sm font-bold tracking-widest text-white" dir="ltr">
-            MAD
-          </p>
-        ) : (
-          <div>
-            <p className="text-lg font-semibold tracking-[0.13em] text-white" dir="ltr">
-              MAD Group
-            </p>
-            <p className="mt-0.5 text-[10px] text-slate-400">{t("location")}</p>
-          </div>
-        )}
+        {collapsed ? <BrandMark /> : <BrandLogo tone="inverse" className="h-7" />}
       </div>
       <nav
         className={cn("flex-1 overflow-y-auto py-5", collapsed ? "px-2" : "px-3")}
@@ -367,7 +436,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" size="icon" aria-label={t("account")} title={t("account")}>
-                  <span className="flex size-7 items-center justify-center rounded-full bg-primary text-[11px] font-semibold text-primary-foreground">
+                  <span className="flex size-7 items-center justify-center rounded-full bg-anthracite text-[11px] font-semibold text-anthracite-foreground">
                     {profile?.full_name?.slice(0, 1) ?? "M"}
                   </span>
                 </Button>

@@ -50,14 +50,14 @@
 
 :root {
   --radius: 0.5rem;
-  --background: oklch(0.958 0.003 240);
-  --foreground: oklch(0.22 0.015 250);
+  --background: #f3f4f6;
+  --foreground: #1f2428;
   --card: oklch(1 0 0);
   --card-foreground: var(--foreground);
   --popover: var(--card);
   --popover-foreground: var(--card-foreground);
-  --primary: oklch(0.245 0.014 250);
-  --primary-foreground: oklch(0.985 0.002 240);
+  --primary: #e86a28;
+  --primary-foreground: #0f1113;
   --secondary: oklch(0.94 0.004 240);
   --secondary-foreground: var(--foreground);
   --muted: oklch(0.945 0.004 240);
@@ -68,21 +68,21 @@
   --destructive-foreground: oklch(0.985 0.002 240);
   --border: oklch(0.89 0.005 240);
   --input: var(--border);
-  --ring: #7a5f32;
-  --brass: #a8864f;
-  --brass-deep: #7a5f32;
+  --ring: #e86a28;
+  --brass: #e86a28;
+  --brass-deep: #b8490f;
   --success: oklch(0.52 0.085 155);
   --success-foreground: oklch(0.98 0.008 155);
   --warning: oklch(0.7 0.12 75);
   --warning-foreground: oklch(0.25 0.04 70);
   --info: oklch(0.52 0.08 245);
   --info-foreground: oklch(0.98 0.005 245);
-  --anthracite: oklch(0.245 0.014 250);
+  --anthracite: #1f2428;
   --anthracite-foreground: oklch(0.96 0.004 240);
-  --sidebar: oklch(0.245 0.014 250);
+  --sidebar: #1f2428;
   --sidebar-foreground: oklch(0.84 0.006 240);
-  --sidebar-accent: oklch(0.31 0.016 250);
-  --sidebar-accent-foreground: oklch(0.99 0 0);
+  --sidebar-accent: #2a3036;
+  --sidebar-accent-foreground: #ffffff;
   --sidebar-border: oklch(1 0 0 / 10%);
   --font-app: "Cairo", sans-serif;
 }
@@ -119,8 +119,8 @@ body[data-language="en"] {
     outline-offset: 2px;
   }
   ::selection {
-    background: var(--primary);
-    color: var(--primary-foreground);
+    background: #1f2428;
+    color: #ffffff;
   }
 }
 
@@ -141,7 +141,9 @@ body[data-language="en"] {
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  box-shadow: 0 1px 2px oklch(0.2 0.02 250 / 3%);
+  box-shadow:
+    0 1px 2px rgb(15 17 19 / 4%),
+    0 1px 1px rgb(15 17 19 / 3%);
 }
 
 @utility print-only {

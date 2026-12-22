@@ -66,14 +66,11 @@ function SignInPage() {
   const Arrow = language === "ar" ? ArrowLeft : ArrowRight;
   return (
     <AuthLayout eyebrow="INTERNAL OPERATIONS · 01">
-      <div className="mb-8">
-        <span className="mb-5 inline-block border-s-2 border-foreground ps-3 text-xs font-medium text-muted-foreground">
-          {t("location")}
-        </span>
-        <h2 className="text-3xl font-semibold tracking-tight">{t("welcome")}</h2>
-        <p className="mt-3 text-sm leading-7 text-muted-foreground">{t("loginHint")}</p>
+      <div className="mb-6">
+        <h2 className="text-2xl font-semibold tracking-tight">{t("welcome")}</h2>
+        <p className="mt-2 text-sm leading-7 text-muted-foreground">{t("loginHint")}</p>
       </div>
-      <form onSubmit={submit} className="space-y-5">
+      <form onSubmit={submit} className="space-y-4">
         <div className="space-y-2">
           <Label htmlFor="email">{t("email")}</Label>
           <div className="relative">
@@ -85,7 +82,7 @@ function SignInPage() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="h-12 ps-10"
+              className="h-11 ps-10"
               placeholder="name@madgroup.sy"
               dir="ltr"
             />
@@ -102,7 +99,7 @@ function SignInPage() {
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="h-12 ps-10"
+              className="h-11 ps-10"
               placeholder="••••••••••"
               dir="ltr"
             />
@@ -111,14 +108,14 @@ function SignInPage() {
         <Button
           type="submit"
           disabled={submitting}
-          className="h-12 w-full justify-between rounded-md px-5"
+          className="h-11 w-full justify-between rounded-md px-5 font-semibold"
         >
           <span>{submitting ? t("signingIn") : t("signIn")}</span>
           <Arrow className="size-4" />
         </Button>
       </form>
       {bootstrap.data?.available && (
-        <div className="mt-8 border-t pt-6 text-center">
+        <div className="mt-6 border-t pt-4 text-center">
           <Link
             to="/setup"
             className="text-xs font-medium text-muted-foreground underline decoration-border underline-offset-4 transition-colors hover:text-foreground"

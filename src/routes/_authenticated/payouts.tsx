@@ -15,7 +15,12 @@ import { EntityDrawer } from "@/components/admin/entity-drawer";
 import { StatusBadge } from "@/components/erp";
 import { ModulePage, pageHead } from "@/components/module-kit";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 export const Route = createFileRoute("/_authenticated/payouts")({
   head: pageHead("Contractor payouts"),
@@ -35,7 +40,10 @@ function PayoutsPage() {
   const query = useQuery({
     queryKey: ["admin", "payouts"],
     queryFn: async () => {
-      const { data, error } = await supabase.from("contractor_extracts").select("*").order("created_at", { ascending: false });
+      const { data, error } = await supabase
+        .from("contractor_extracts")
+        .select("*")
+        .order("created_at", { ascending: false });
       if (error) throw error;
       const names = await loadNames(data.map((row) => row.contractor_id));
       return data.map((row) => ({ ...row, contractor_name: names.get(row.contractor_id) ?? "—" }));
@@ -56,10 +64,13 @@ function PayoutsPage() {
     queryFn: async () => {
       const { data, error } = await supabase.rpc("assignable_users");
       if (error) throw error;
-      return data.filter((item) => item.role !== "site_engineer").map((item) => ({ value: item.id, label: item.full_name }));
+      return data
+        .filter((item) => item.role !== "site_engineer")
+        .map((item) => ({ value: item.id, label: item.full_name }));
     },
   });
-  const run = (name: string, args: Record<string, unknown>) => void rpc(name, args).catch(() => undefined);
+  const run = (name: string, args: Record<string, unknown>) =>
+    void rpc(name, args).catch(() => undefined);
   return (
     <ModulePage
       roles={["super_admin", "accountant", "contractor", "craftsman"]}
@@ -89,15 +100,21 @@ function PayoutsPage() {
                 <dl className="mt-3 grid grid-cols-3 gap-3 text-sm">
                   <div>
                     <dt className="text-[11px] text-muted-foreground">{t("earned")}</dt>
-                    <dd className="numeric font-semibold">{formatMoney(row.earned, currency, language)}</dd>
+                    <dd className="numeric font-semibold">
+                      {formatMoney(row.earned, currency, language)}
+                    </dd>
                   </div>
                   <div>
                     <dt className="text-[11px] text-muted-foreground">{t("paid")}</dt>
-                    <dd className="numeric font-semibold">{formatMoney(row.paid, currency, language)}</dd>
+                    <dd className="numeric font-semibold">
+                      {formatMoney(row.paid, currency, language)}
+                    </dd>
                   </div>
                   <div>
                     <dt className="text-[11px] text-muted-foreground">{t("pending")}</dt>
-                    <dd className="numeric font-semibold text-brass-deep">{formatMoney(Number(row.earned) - Number(row.paid), currency, language)}</dd>
+                    <dd className="numeric font-semibold text-foreground">
+                      {formatMoney(Number(row.earned) - Number(row.paid), currency, language)}
+                    </dd>
                   </div>
                 </dl>
               </article>
@@ -114,11 +131,43 @@ function PayoutsPage() {
         search={(row) => row.contractor_name}
         columns={[
           { key: "who", header: t("contractor"), cell: (row) => row.contractor_name },
-          { key: "period", header: t("period"), cell: (row) => `${formatDate(row.period_start, language)} → ${formatDate(row.period_end, language)}` },
-          { key: "project", header: t("project"), cell: (row) => projectLabel(row.project_id), hideOnMobile: true },
-          { key: "usd", header: "USD", className: "text-end", cell: (row) => <span className="numeric font-semibold">{formatMoney(row.amount_usd, "USD", language)}</span> },
-          { key: "syp", header: "SYP", className: "text-end", cell: (row) => <span className="numeric font-semibold">{formatMoney(row.amount_syp, "SYP", language)}</span> },
-          { key: "status", header: t("status"), cell: (row) => <StatusBadge status={row.status} /> },
+          {
+            key: "period",
+            header: t("period"),
+            cell: (row) =>
+              `${formatDate(row.period_start, language)} → ${formatDate(row.period_end, language)}`,
+          },
+          {
+            key: "project",
+            header: t("project"),
+            cell: (row) => projectLabel(row.project_id),
+            hideOnMobile: true,
+          },
+          {
+            key: "usd",
+            header: "USD",
+            className: "text-end",
+            cell: (row) => (
+              <span className="numeric font-semibold">
+                {formatMoney(row.amount_usd, "USD", language)}
+              </span>
+            ),
+          },
+          {
+            key: "syp",
+            header: "SYP",
+            className: "text-end",
+            cell: (row) => (
+              <span className="numeric font-semibold">
+                {formatMoney(row.amount_syp, "SYP", language)}
+              </span>
+            ),
+          },
+          {
+            key: "status",
+            header: t("status"),
+            cell: (row) => <StatusBadge status={row.status} />,
+          },
         ]}
         {...(finance
           ? {
@@ -133,10 +182,14 @@ function PayoutsPage() {
                     <DropdownMenuContent align="end">
                       {row.status === "draft" && (
                         <>
-                          <DropdownMenuItem onSelect={() => run("approve_contractor_extract", { _id: row.id })}>
+                          <DropdownMenuItem
+                            onSelect={() => run("approve_contractor_extract", { _id: row.id })}
+                          >
                             <Check className="size-4" /> {t("approve")}
                           </DropdownMenuItem>
-                          <DropdownMenuItem onSelect={() => run("delete_contractor_extract", { _id: row.id })}>
+                          <DropdownMenuItem
+                            onSelect={() => run("delete_contractor_extract", { _id: row.id })}
+                          >
                             <Trash2 className="size-4" /> {t("delete")}
                           </DropdownMenuItem>
                         </>
@@ -164,11 +217,29 @@ function PayoutsPage() {
           { name: "start", label: "periodStart", type: "date", half: true },
           { name: "end", label: "periodEnd", type: "date", half: true },
         ]}
-        schema={z.object({ contractor: reqId, project: reqId, unit: optId, start: reqDate, end: reqDate })}
-        defaults={{ contractor: "", project: "", unit: "_none", start: `${todayIso().slice(0, 8)}01`, end: todayIso() }}
+        schema={z.object({
+          contractor: reqId,
+          project: reqId,
+          unit: optId,
+          start: reqDate,
+          end: reqDate,
+        })}
+        defaults={{
+          contractor: "",
+          project: "",
+          unit: "_none",
+          start: `${todayIso().slice(0, 8)}01`,
+          end: todayIso(),
+        }}
         onSubmit={async (values) => {
           try {
-            await rpc("generate_contractor_extract", { _contractor: values["contractor"], _project: values["project"], _unit: values["unit"], _start: values["start"], _end: values["end"] });
+            await rpc("generate_contractor_extract", {
+              _contractor: values["contractor"],
+              _project: values["project"],
+              _unit: values["unit"],
+              _start: values["start"],
+              _end: values["end"],
+            });
             setCreating(false);
           } catch {
             /* toast shown */
@@ -188,7 +259,11 @@ function PayoutsPage() {
         defaults={{ paid_at: todayIso(), fx: "" }}
         onSubmit={async (values) => {
           try {
-            await rpc("pay_contractor_extract", { _id: paying!.id, _paid_at: values["paid_at"], _fx_rate: values["fx"] });
+            await rpc("pay_contractor_extract", {
+              _id: paying!.id,
+              _paid_at: values["paid_at"],
+              _fx_rate: values["fx"],
+            });
             setPaying(null);
           } catch {
             /* toast shown */

@@ -53,8 +53,8 @@ function SetupPage() {
 
   return (
     <AuthLayout eyebrow="ONE-TIME SETUP · 00">
-      <div className="mb-8">
-        <div className="mb-6 flex size-12 items-center justify-center rounded-md bg-primary text-primary-foreground">
+      <div className="mb-6">
+        <div className="mb-6 flex size-12 items-center justify-center rounded-md bg-anthracite text-anthracite-foreground">
           <ShieldCheck className="size-5" />
         </div>
         <h2 className="text-3xl font-semibold tracking-tight">{t("setupTitle")}</h2>
@@ -73,7 +73,7 @@ function SetupPage() {
               maxLength={100}
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
-              className="h-12"
+              className="h-11"
             />
           </div>
           <div className="space-y-2">
@@ -84,7 +84,7 @@ function SetupPage() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="h-12"
+              className="h-11"
               dir="ltr"
             />
           </div>
@@ -98,7 +98,7 @@ function SetupPage() {
               maxLength={128}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="h-12"
+              className="h-11"
               dir="ltr"
             />
             <p className="text-[11px] text-muted-foreground">10+ characters · 10 أحرف على الأقل</p>
@@ -112,12 +112,12 @@ function SetupPage() {
               maxLength={256}
               value={setupToken}
               onChange={(e) => setSetupToken(e.target.value)}
-              className="h-12"
+              className="h-11"
               dir="ltr"
               autoComplete="off"
             />
           </div>
-          <Button type="submit" disabled={submitting} className="h-12 w-full">
+          <Button type="submit" disabled={submitting} className="h-11 w-full">
             {submitting ? t("saving") : t("createAdmin")}
           </Button>
         </form>

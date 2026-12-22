@@ -197,7 +197,7 @@ export function EntityDrawer({
             {sections.map((section) => (
               <fieldset key={section ?? "main"} className="space-y-4">
                 {section && (
-                  <legend className="mb-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-brass-deep">
+                  <legend className="mb-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
                     {t(section)}
                   </legend>
                 )}

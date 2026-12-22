@@ -105,7 +105,7 @@ function PortalPage() {
                 {formatNumber(unit.area_sqm, language)} m²
               </p>
             </div>
-            <span className="numeric text-3xl font-semibold text-brass-deep">
+            <span className="numeric text-3xl font-semibold text-foreground">
               {formatNumber(unit.completion_percentage, language)}%
             </span>
           </div>

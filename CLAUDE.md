@@ -1,0 +1,29 @@
+# MAD Group ERP - visual identity and working rules
+
+## Brand
+
+- Name: **MAD Group** (never "MAD GITOUP" or any other spelling). The crane forms the "r" in "Group".
+- Logo files live in `public/brand/` (cropped SVGs, wide 7:1): `logo-color.svg` (on light), `logo-inverse.svg` (on dark), `logo-orange.svg`, `icon.svg` (M mark), PNG icons, and `public/favicon.svg|ico`. Use `<BrandLogo tone=...>` / `<BrandMark>` from `src/components/brand-logo.tsx`. Never redraw or recolor the wordmark by hand; keep clear space of at least the height of the "M".
+- Originals: `mad-group-brand.zip` (logo/, brand book, mockups).
+
+## Colors (tokens in `src/styles.css`)
+
+- Background `#F3F4F6`; surfaces/cards `#FFFFFF`.
+- Anthracite `#1F2428` (sidebar, headings, text) and ink `#0F1113`.
+- Island orange `#E86A28`: primary buttons and ACTIVE states only (active nav item, unread dot, focus ring). Text on orange is ink `#0F1113`. Never use orange as body text or decoration; for text emphasis use `text-foreground`. `--brass-deep` (#B8490F) is the only orange safe for small text, and only for active tabs.
+- Status colors (success/warning/destructive/info) are for badges and alerts only.
+
+## Layout and components
+
+- One card style (`card-surface`: white, 1px border, 8px radius, very light shadow). No gradients, no heavy shadows, no decorative backgrounds or blueprint grids.
+- Sign-in: single centered card under the logo, nothing else.
+- Fonts: Cairo (Arabic), Inter (English and numbers via `.numeric`).
+- Keep pages calm: at most 4 stat cards per row, one primary action per page header.
+
+## RTL
+
+- Use logical utilities (`ms-`, `me-`, `ps-`, `pe-`, `start-`, `end-`), never `left/right`. Numbers, emails, currency codes stay `dir="ltr"`. Directional icons (arrows, chevrons) flip by language.
+
+## Hard rules (unchanged)
+
+- No `alert()` / `confirm()`. USD and SYP are never mixed. Do not edit auth, permissions, RLS, `drizzle/` or `supabase/migrations/` from the app side (see AGENTS.md and SECURITY.md).

@@ -25,13 +25,13 @@ export function NotificationItem({
       onClick={() => onOpen(item)}
       className={cn(
         "flex w-full items-start gap-3 px-4 py-3 text-start transition-colors hover:bg-muted",
-        !item.read_at && "bg-brass/[0.07]",
+        !item.read_at && "bg-accent",
       )}
     >
       <span
         className={cn(
           "mt-1.5 size-2 shrink-0 rounded-full",
-          item.read_at ? "bg-transparent" : "bg-brass-deep",
+          item.read_at ? "bg-transparent" : "bg-primary",
         )}
         aria-hidden
       />
@@ -79,7 +79,7 @@ export function NotificationBell() {
         >
           <Bell className="size-4" strokeWidth={1.7} />
           {unread > 0 && (
-            <span className="numeric absolute -end-0.5 -top-0.5 flex min-w-4 items-center justify-center rounded-full bg-brass-deep px-1 text-[9px] font-bold leading-4 text-white">
+            <span className="numeric absolute -end-0.5 -top-0.5 flex min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold leading-4 text-primary-foreground">
               {unread > 99 ? "99+" : unread}
             </span>
           )}

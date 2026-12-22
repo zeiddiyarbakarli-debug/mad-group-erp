@@ -67,15 +67,19 @@ export function FlowCards({ totals }: { totals: Record<Currency, CurrencyFlow> }
           <dl className="mt-3 grid grid-cols-3 gap-3 text-sm">
             <div>
               <dt className="text-[11px] text-muted-foreground">{t("cashIn")}</dt>
-              <dd className="numeric font-semibold">{formatMoney(totals[currency].in, currency, language)}</dd>
+              <dd className="numeric font-semibold">
+                {formatMoney(totals[currency].in, currency, language)}
+              </dd>
             </div>
             <div>
               <dt className="text-[11px] text-muted-foreground">{t("cashOut")}</dt>
-              <dd className="numeric font-semibold">{formatMoney(totals[currency].out, currency, language)}</dd>
+              <dd className="numeric font-semibold">
+                {formatMoney(totals[currency].out, currency, language)}
+              </dd>
             </div>
             <div>
               <dt className="text-[11px] text-muted-foreground">{t("balance")}</dt>
-              <dd className="numeric font-semibold text-brass-deep">
+              <dd className="numeric font-semibold text-foreground">
                 {formatMoney(totals[currency].balance, currency, language)}
               </dd>
             </div>
