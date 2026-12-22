@@ -1,0 +1,7 @@
+[
+  { "in": { "length_m": 5, "width_m": 4, "height_m": 3, "openings_area_m2": 2.5 }, "out": { "floor": 20, "ceiling": 20, "wall": 51.5 } },
+  { "in": { "length_m": 3.35, "width_m": 2.15, "height_m": 2.8, "openings_area_m2": null }, "out": { "floor": 7.2, "ceiling": 7.2, "wall": 30.8 } },
+  { "in": { "length_m": 4, "width_m": 3, "height_m": null, "openings_area_m2": 1 }, "out": { "floor": 12, "ceiling": 12, "wall": null } },
+  { "in": { "length_m": 4, "width_m": null, "height_m": 3, "openings_area_m2": null }, "out": { "floor": null, "ceiling": null, "wall": null } },
+  { "in": { "length_m": 1, "width_m": 1, "height_m": 1, "openings_area_m2": 9 }, "out": { "floor": 1, "ceiling": 1, "wall": 0 } }
+]

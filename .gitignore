@@ -31,3 +31,6 @@ dist-ssr
 *.sln
 *.sw?
 .env
+
+# Client drawings and engineering working files: the repo is public, never commit them
+/work/

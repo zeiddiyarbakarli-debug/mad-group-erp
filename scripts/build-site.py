@@ -39,6 +39,12 @@ ITEMS = {
 
 css = (src / "site.css").read_text(encoding="utf8")
 js = (src / "site.js").read_text(encoding="utf8")
+# Development database for every address except the live domain. Empty means no connection.
+dev = dict(re.findall(r'^(SUPABASE_\w+)="?([^"\n]*)"?$', (root / ".env.development").read_text(encoding="utf8"), re.M))
+dev_url, dev_key = dev.get("SUPABASE_URL", ""), dev.get("SUPABASE_PUBLISHABLE_KEY", "")
+assert "kgnqsonykmrisibnoifi" not in dev_url, ".env.development points to the live database"
+assert re.fullmatch(r"(https?://[\w.:-]+)?", dev_url) and re.fullmatch(r"[\w.-]*", dev_key), "unexpected value in .env.development"
+js = js.replace("[[DEV_URL]]", dev_url).replace("[[DEV_KEY]]", dev_key)
 tpl = (src / "site.tpl.html").read_text(encoding="utf8")
 
 texts = []

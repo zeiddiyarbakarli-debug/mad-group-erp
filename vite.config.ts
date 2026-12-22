@@ -10,20 +10,49 @@
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 import { loadEnv } from "vite";
 import { fileURLToPath } from "node:url";
+import {
+  databaseProblem,
+  isPreviewBuild,
+  applyDevelopmentDatabase,
+  previewWorker,
+} from "./scripts/dev/database-guard";
+
+// Must run before the config is built, because process.env wins over every .env file.
+const preview = isPreviewBuild(process.env);
+if (preview) applyDevelopmentDatabase(process.env);
 
 export default defineConfig({
+  // `wrangler preview` needs its own settings block. The live build is left untouched.
+  ...(preview && { nitro: previewWorker(process.env) }),
   vite: {
-    plugins: [{
-      name: "email-server-env",
-      config: (_config, { mode }) => {
-        Object.assign(process.env, loadEnv(mode, process.cwd(), ""));
+    plugins: [
+      {
+        name: "email-server-env",
+        config: (_config, { command, mode }) => {
+          Object.assign(process.env, loadEnv(mode, process.cwd(), ""));
+          const problem = databaseProblem({ command, mode }, process.env);
+          if (problem) throw new Error(problem);
+        },
       },
-    }],
+    ],
     resolve: {
       alias: [
-        { find: "entities/lib/decode.js", replacement: fileURLToPath(new URL("./node_modules/entities/lib/decode.js", import.meta.url)) },
-        { find: "entities/lib/encode.js", replacement: fileURLToPath(new URL("./node_modules/entities/lib/encode.js", import.meta.url)) },
-        { find: /^entities$/, replacement: fileURLToPath(new URL("./node_modules/entities", import.meta.url)) },
+        {
+          find: "entities/lib/decode.js",
+          replacement: fileURLToPath(
+            new URL("./node_modules/entities/lib/decode.js", import.meta.url),
+          ),
+        },
+        {
+          find: "entities/lib/encode.js",
+          replacement: fileURLToPath(
+            new URL("./node_modules/entities/lib/encode.js", import.meta.url),
+          ),
+        },
+        {
+          find: /^entities$/,
+          replacement: fileURLToPath(new URL("./node_modules/entities", import.meta.url)),
+        },
       ],
     },
   },

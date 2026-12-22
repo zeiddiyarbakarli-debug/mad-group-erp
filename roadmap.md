@@ -1,5 +1,7 @@
 # MAD Group — Phase 2 and Phase 3
 
+> Older checklist, partly outdated (the quotation builder exists). Current plan: `docs/roadmap/ROADMAP.md`.
+
 Phase 1 and 1.5 are complete (see git history).
 
 - [x] P2 database: ledger rules, change-order workflow, BOQ catalog + quotations, contractor payouts, attachments

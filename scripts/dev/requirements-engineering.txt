@@ -1,0 +1,4 @@
+# Python libraries for the drawing and CAD/BIM skill scripts. Not used by the app.
+ezdxf==1.4.5
+ifcopenshell==0.9.0.post1
+pypdf==7.4.2
