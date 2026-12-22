@@ -85,6 +85,7 @@ export const navItems: NavItem[] = [
   { to: "/portal", label: "portal", icon: Home, roles: ["client"], section: "overview" },
   { to: "/ledger", label: "ledger", icon: BookOpenText, roles: ["super_admin", "accountant", "engineering_supervisor"], section: "navFinance", resource: "ledger" },
   { to: "/change-orders", label: "changeOrders", icon: FilePenLine, roles: ["super_admin", "engineering_supervisor", "accountant"], section: "navFinance", resource: "change_orders" },
+  { to: "/quotations", label: "qTitle", icon: FilePenLine, roles: ["super_admin", "accountant"], section: "navFinance", resource: "quotations" },
   { to: "/payouts", label: "payouts", icon: HandCoins, roles: ["super_admin", "accountant", "contractor", "craftsman"], section: "navFinance", resource: "payouts" },
   { to: "/labor", label: "labor", icon: Users, roles: ["super_admin", "accountant", "engineering_supervisor"], section: "navFinance", resource: "labor" },
   { to: "/petty-cash", label: "pettyCash", icon: Coins, roles: ["super_admin", "accountant", "engineering_supervisor", "site_engineer"], section: "navFinance", resource: "petty_cash" },
