@@ -10,6 +10,8 @@
 
 `db-test.sh` needs Postgres server binaries on the machine and never connects to a hosted database. It also runs the development-database setup and checks that it gives the same schema.
 
+AI engines are measured separately: [benchmark](benchmark.md).
+
 ## Baseline on 2026-12-22
 
 - Types and build pass. 34 unit tests pass (27 before this setup, 7 new for the Studio).

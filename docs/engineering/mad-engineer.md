@@ -64,7 +64,7 @@ Studio file, tab MAD ENGINEER, code in `src/lib/agent/`. The user describes the 
 | OpenAI     | `OPENAI_API_KEY`, `MAD_OPENAI_MODEL`, `MAD_OPENAI_PRICE`, `MAD_OPENAI_TASKS`, the monthly limit                 | No, until named in the setting below | Format only, with a stand-in |
 
 - `MAD_CONFIDENTIAL_ENGINES` lists the external engines that may receive drawings; without it only `anthropic`. Changing it is the owner's decision.
-- Kinds of work: `extract`, `reasoning`, `vision`, `review`. `MAD_<ENGINE>_TASKS` approves an engine for some of them; do that after a benchmark. `MAD_ROUTE_<KIND>` changes the order.
+- Kinds of work: `extract`, `reasoning`, `vision`, `review`. `MAD_<ENGINE>_TASKS` approves an engine for some of them; do that after the [benchmark](../testing/benchmark.md). `MAD_ROUTE_<KIND>` changes the order.
 - Price is `input/output` in USD per million tokens. `MAD_OPENAI_VISION=yes` or `MAD_OPENROUTER_VISION=yes` states that the model sees pictures. PDF is read only by Anthropic.
 - Limits in USD: `MAD_AGENT_MONTHLY_USD`, optional `MAD_AGENT_DAILY_USD`, `MAD_AGENT_PROJECT_USD`, `MAD_AGENT_RUN_USD` (default 5), `MAD_<ENGINE>_MONTHLY_USD`.
 - A Cloudflare Worker cannot reach a private address. A local engine therefore works only when the server runs on the company's network, or through a protected tunnel that still has to be designed.
