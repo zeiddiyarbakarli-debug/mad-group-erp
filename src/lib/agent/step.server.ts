@@ -166,6 +166,8 @@ function sameBefore(messages: Message[], name: string, input: unknown, answer: u
     }
   return n;
 }
+const CUT_OFF =
+  "Your answer reached the length limit and nothing of it was used. Send it again much shorter: compact JSON, evidence in two or three words, no entry twice, no routes the drawing does not show, no repetition of what the file already holds.";
 const SHOWN = "This drawing is already above in this conversation.";
 /** A question may come back a little more often than a mistake. */
 const SAME = { refused: 3, answered: 4 };
@@ -460,6 +462,11 @@ export async function agentStep(w: Work, runId: string): Promise<RunStatus> {
         role: "user",
         content: "Your task ends only when you hand in the result with the submit tool.",
       });
+      return save({});
+    }
+    // Cut off once: ask for a shorter answer. A second time the task ends as blocked.
+    if (reply.stop === "max_tokens" && !before.some((x) => x.content === CUT_OFF)) {
+      added.push({ role: "user", content: CUT_OFF });
       return save({});
     }
     // Cut off or declined: such a turn may hold half a tool call, so none of it is used.

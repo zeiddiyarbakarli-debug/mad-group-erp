@@ -255,7 +255,7 @@ export type TeamCtx = Ctx & {
 
 const finishing = {
   submit_result: tool(
-    "Hand in your result and end your task. complete only when every acceptance criterion is met; partial when something is missing; blocked when nothing could be done. outputs are the key values others build on, each with its source; use a key another discipline would also use, such as ceiling_height or net_area. Put open points in missing, needs_engineer and conflicts, one per line, in Arabic.",
+    "Hand in your result and end your task. complete only when every acceptance criterion is met; partial when something is missing; blocked when nothing could be done. outputs are the key values others build on, each with its source; use a key another discipline would also use, such as ceiling_height or net_area. At most 15, in few words: quantities, points and layers already saved in the file are not repeated. Put open points in missing, needs_engineer and conflicts, one per line, in Arabic.",
     resultInput,
     async (ctx, i) => {
       const c = ctx as TeamCtx;

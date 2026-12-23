@@ -3559,7 +3559,7 @@ Report only what you can support, quoting what the source says and what was ente
   })).max(40),
   confidence: z2.enum(["low", "medium", "high"])
 }), finishing = {
-  submit_result: tool("Hand in your result and end your task. complete only when every acceptance criterion is met; partial when something is missing; blocked when nothing could be done. outputs are the key values others build on, each with its source; use a key another discipline would also use, such as ceiling_height or net_area. Put open points in missing, needs_engineer and conflicts, one per line, in Arabic.", resultInput, async (ctx, i) => {
+  submit_result: tool("Hand in your result and end your task. complete only when every acceptance criterion is met; partial when something is missing; blocked when nothing could be done. outputs are the key values others build on, each with its source; use a key another discipline would also use, such as ceiling_height or net_area. At most 15, in few words: quantities, points and layers already saved in the file are not repeated. Put open points in missing, needs_engineer and conflicts, one per line, in Arabic.", resultInput, async (ctx, i) => {
     let c = ctx, lacking = TEAM[c.agent].proof.filter((t) => !c.done.has(t));
     if (i.status === "complete" && lacking.length)
       throw Error(`Not complete: ${lacking.join(", ")} did not succeed in this task. Do it, or report partial or blocked.`);
@@ -3739,7 +3739,7 @@ function sameBefore(messages, name, input, answer) {
     }
   return n;
 }
-var SHOWN = "This drawing is already above in this conversation.", SAME = { refused: 3, answered: 4 }, sinceOwner = (log) => log.slice(log.map((x) => x.k).lastIndexOf("owner") + 1);
+var CUT_OFF = "Your answer reached the length limit and nothing of it was used. Send it again much shorter: compact JSON, evidence in two or three words, no entry twice, no routes the drawing does not show, no repetition of what the file already holds.", SHOWN = "This drawing is already above in this conversation.", SAME = { refused: 3, answered: 4 }, sinceOwner = (log) => log.slice(log.map((x) => x.k).lastIndexOf("owner") + 1);
 
 class Unsure extends Error {
 }
@@ -3931,6 +3931,8 @@ ${JSON.stringify(needsReading(input).length ? withoutSizes(input) : publicState(
         role: "user",
         content: "Your task ends only when you hand in the result with the submit tool."
       }), save({});
+    if (reply.stop === "max_tokens" && !before.some((x) => x.content === CUT_OFF))
+      return added.push({ role: "user", content: CUT_OFF }), save({});
     return added = [], block(String(reply.stop).toUpperCase());
   }
   let ownerWords = () => run.log.filter((x) => x.k === "owner").map((x) => String(x.text ?? ""));

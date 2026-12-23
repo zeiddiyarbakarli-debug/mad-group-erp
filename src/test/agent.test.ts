@@ -602,7 +602,11 @@ describe("the team", () => {
       const f = fakeDb();
       const { engine } = script({
         lead: [assign("architect"), say("توقف المعماري")],
-        architect: [{ ...calls(["save_plan", plan()]), stop }],
+        // A cut answer gets one more try, the others none.
+        architect: Array(stop === "max_tokens" ? 2 : 1).fill({
+          ...calls(["save_plan", plan()]),
+          stop,
+        }),
         quality: [review()],
       });
       expect(await play(f, engine)).toBe("done");
