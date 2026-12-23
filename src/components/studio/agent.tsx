@@ -528,11 +528,13 @@ const FAILURES: Record<string, StudioKey> = {
   files: "agF_files",
   policy: "agF_policy",
   turns: "agF_turns",
+  repeated: "agR_repeated",
   access: "agF_access",
   crash: "agF_crash",
 };
 const REASONS: Record<string, StudioKey> = {
   PRECONDITION: "agR_need",
+  REPEATED: "agR_repeated",
   DEPENDENCY: "agR_wait",
   TURN_LIMIT: "agF_turns",
   STOPPED: "agF_crash",

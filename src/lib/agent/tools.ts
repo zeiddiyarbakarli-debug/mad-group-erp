@@ -11,6 +11,7 @@ import {
   ITEM_KINDS,
   POINT_KINDS,
   pointItemCode,
+  r2,
   ROUTE_KINDS,
   SURFACES,
   type Item,
@@ -231,6 +232,20 @@ export async function drawingBytes(db: Db, d: FsDrawing, max: number) {
 }
 
 /** Only unpriced drafts the system calculated are refreshed. Anything a person touched stays. */
+/** What a refused plan has to change. The codes alone were not enough for a small model. */
+const PLAN_HELP: Record<string, string> = {
+  overlap:
+    "both rooms cover the same ground. All rooms share one origin, so place each where the sheet shows it",
+  opening_high: "sill_m plus height_m is more than the room height. A door has sill_m 0",
+  opening_outside: "from_start_m plus width_m is longer than that wall",
+  opening_overlap: "two openings cover the same part of one wall. Enter a shared door once",
+  crossed: "the corners do not go around the room in order",
+  tiny: "the corners enclose almost nothing",
+};
+const extent = (pts: number[][], i: number) => {
+  const v = pts.map((p) => p[i]!);
+  return `${r2(Math.min(...v))} to ${r2(Math.max(...v))}`;
+};
 const isOwnDraft = (b: FsBoq) =>
   (/^ME-(FLR|WAL|CEI|PT)-/.test(b.item_code) || isPlanCode(b.item_code)) &&
   b.spec_status === "needs_confirmation" &&
@@ -534,7 +549,7 @@ export const AGENT_TOOLS = {
       const errors = issues.filter((x) => x.blocking);
       if (errors.length)
         throw new Error(
-          `Not saved. Geometry errors: ${errors.map((e) => `${e.code} (${e.names.join(", ")})`).join("; ")}`,
+          `Not saved. Geometry errors: ${errors.map((e) => `${e.code} (${e.names.join(", ")})${PLAN_HELP[e.code] ? `: ${PLAN_HELP[e.code]}` : ""}`).join("; ")}\nWhere your rooms are now: ${plan.rooms.map((r) => `${r.name} x ${extent(r.pts, 0)}, y ${extent(r.pts, 1)}`).join("; ")}`,
         );
       const version = await must<number>(
         ctx.db.rpc("me_save_plan", {

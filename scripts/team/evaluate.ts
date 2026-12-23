@@ -1,7 +1,7 @@
 /**
  * Gives the real team an invented flat with known answers and measures what it entered.
  *
- *   bun scripts/team/evaluate.ts --start full      a new file with drawings, then a run (scenarios: full, audit)
+ *   bun scripts/team/evaluate.ts --start full      a new file with drawings, then a run (scenarios: full, services, audit)
  *   bun scripts/team/evaluate.ts --score <file id>
  *
  * A worker with a real engine does the work (scripts/team/worker.ts). Needs SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY,
@@ -38,10 +38,72 @@ const ROOMS = [
   { names: /حمام|bath/i, w: 2.5, d: 3, doors: 1, windows: 0, sockets: 1, lights: 1, water: 3 },
 ];
 const HEIGHT = 2.8;
+/** The same flat as a correct plan: room, x, y, then its openings as wall, start, width. */
+const TRUE_PLAN = [
+  {
+    name: "صالون",
+    kind: "living",
+    x: 0,
+    y: 0,
+    windows: [
+      [0, 1, 2],
+      [3, 1.5, 2],
+    ],
+    doors: [],
+  },
+  { name: "غرفة نوم", kind: "bedroom", x: 6, y: 0, windows: [[0, 1.2, 1.6]], doors: [] },
+  { name: "مطبخ", kind: "kitchen", x: 0, y: 5, windows: [[2, 1.4, 1.4]], doors: [[1, 1.2, 0.9]] },
+  {
+    ...{ name: "موزع", kind: "corridor", x: 4, y: 5, windows: [] },
+    doors: [
+      [0, 0.6, 0.9],
+      [0, 2.4, 0.9],
+      [1, 1.2, 0.9],
+      [2, 1.4, 0.9],
+    ],
+  },
+  { name: "حمام", kind: "main_bathroom", x: 7.5, y: 5, windows: [], doors: [] },
+];
+/** Where the symbols are on services.png, in metres of the plan. */
+const TRUE_POINTS: Record<"socket" | "light" | "water", [number, number][]> = {
+  socket: [
+    [0.6, 0.5],
+    [5.4, 0.5],
+    [0.6, 4.4],
+    [3.4, 4.4],
+    [6.6, 0.5],
+    [9.4, 0.5],
+    [9.4, 4.4],
+    [0.6, 5.6],
+    [1.4, 5.6],
+    [2.2, 5.6],
+    [3.2, 5.6],
+    [0.6, 7.4],
+    [6.9, 7.6],
+    [9.5, 5.6],
+  ],
+  light: [
+    [2, 1.4],
+    [4, 1.4],
+    [8, 1.4],
+    [2, 6.2],
+    [5.6, 6.3],
+    [8.8, 6.6],
+  ],
+  water: [
+    [3.2, 7.4],
+    [9.5, 7.6],
+    [8, 7.6],
+    [9.5, 6.2],
+  ],
+};
 /** Entered by a person before the run, so its total is known. */
 const PRICED = { quantity: 5, price: 120, total: 600 };
 const SCENARIOS = {
   full: "شقة تجريبية مخترعة. المطلوب: ارسموا المخطط من اللوحة A-01 بكل الغرف والأبواب والشبابيك، وأدخلوا نقاط الكهرباء والمياه الظاهرة في اللوحة E-01، واقترحوا طبقات التشطيب من مكتبة المواد إن وجدت، واحصروا الكميات، واجمعوا الكلفة من الأسعار الموثقة فقط. ارتفاع السقف الصافي 2.80 م في كل الغرف. نمط التصميم حديث بسيط.",
+  // The plan is already right, so every later discipline is measured whatever the architect can do.
+  services:
+    "شقة تجريبية مخترعة. المخطط المحفوظ أدخله شخص وهو صحيح ومعتمد. المطلوب: أدخلوا نقاط الكهرباء والمياه الظاهرة في اللوحة E-01، واقترحوا طبقات التشطيب من مكتبة المواد إن وجدت، واحصروا الكميات، واجمعوا الكلفة من الأسعار الموثقة فقط. ارتفاع السقف الصافي 2.80 م في كل الغرف. نمط التصميم حديث بسيط.",
   audit:
     "شقة تجريبية مخترعة. جدول الغرف في الملف أدخله شخص من اللوحة A-01. المطلوب فقط تدقيق مستقل من مسؤول الجودة: قارنوا أبعاد كل غرفة في الجدول بالأبعاد المكتوبة على اللوحة واذكروا كل فرق. لا ترسموا شيئاً ولا تغيروا شيئاً.",
 };
@@ -55,7 +117,7 @@ async function start(name: Scenario) {
       .insert({ id: fsId, title: `تقييم ${name}`, currency: "USD" })
       .select(),
   );
-  const sheets = name === "full" ? ["plan", "services"] : ["plan"];
+  const sheets = name !== "audit" ? ["plan", "services"] : ["plan"];
   for (const [i, sheet] of sheets.entries()) {
     const bytes = readFileSync(join(import.meta.dirname, "../benchmark/data", `${sheet}.png`));
     const path = `studio/${fsId}/${crypto.randomUUID()}.png`;
@@ -71,7 +133,7 @@ async function start(name: Scenario) {
       }),
     );
   }
-  if (name === "full")
+  if (name !== "audit")
     await must(
       db.from("fs_boq_items").insert({
         ...{
@@ -102,6 +164,41 @@ async function start(name: Scenario) {
         }),
       ),
     );
+  if (name === "services") {
+    const rooms = TRUE_PLAN.map((r, i) => {
+      const { w, d } = ROOMS[i]!;
+      const [x, y] = [r.x, r.y];
+      return {
+        ...{ id: crypto.randomUUID(), name: r.name, kind: r.kind, height: HEIGHT },
+        pts: [
+          [x, y],
+          [x + w, y],
+          [x + w, y + d],
+          [x, y + d],
+        ],
+      };
+    });
+    const openings = TRUE_PLAN.flatMap((r, i) =>
+      (["doors", "windows"] as const).flatMap((list) =>
+        r[list].map(([edge, at, width]) => ({
+          ...{ id: crypto.randomUUID(), room: rooms[i]!.id, edge, at, width },
+          ...{ kind: list === "doors" ? "door" : "window", height: null, sill: null },
+        })),
+      ),
+    );
+    await must(
+      db.from("fs_rooms").insert(
+        rooms.map((r, i) => ({
+          ...{ id: r.id, fs_project_id: fsId, name_ar: r.name, kind: r.kind, sort_order: i },
+          ...{ length_m: ROOMS[i]!.d, width_m: ROOMS[i]!.w, height_m: HEIGHT },
+          floor_area_m2: ROOMS[i]!.d * ROOMS[i]!.w,
+          measure_source: "from_drawing",
+        })),
+      ),
+    );
+    const plan = { v: 1, rooms, openings, points: [] };
+    await must(db.rpc("me_save_plan", { _fs: fsId, _plan: plan, _base: 0, _note: "صحيح" }));
+  }
   const run = await must<string>(db.rpc("me_agent_start", { _fs: fsId, _text: SCENARIOS[name] }));
   console.log(JSON.stringify({ scenario: name, file: fsId, run }));
 }
@@ -160,6 +257,20 @@ async function score(fsId: string) {
       water: [at.filter((p) => isWater.test(p.kind)).length, want.water],
     };
   });
+  /** Each symbol can be matched once, by a point of its kind at most half a metre away. */
+  const placed = (kind: keyof typeof TRUE_POINTS, is: RegExp) => {
+    const entered = (plan?.points ?? []).filter((p) => is.test(p.kind));
+    const open = [...entered];
+    const hits = TRUE_POINTS[kind].filter(([x, y]) => {
+      const at = open.findIndex((p) => Math.hypot(p.x - x, p.y - y) <= 0.5);
+      if (at >= 0) open.splice(at, 1);
+      return at >= 0;
+    }).length;
+    return {
+      ...{ onSheet: TRUE_POINTS[kind].length, entered: entered.length, rightPlace: hits },
+      ...{ missed: TRUE_POINTS[kind].length - hits, wrong: open.length },
+    };
+  };
   const layers = mine.flatMap((r) => Object.values(r.finish ?? {}).flat());
   const latency = calls.map((c) => Number(c["latency_ms"] ?? 0)).sort((a, b) => a - b);
   const sum = (k: string) => calls.reduce((a, c) => a + Number(c[k] ?? 0), 0);
@@ -182,7 +293,12 @@ async function score(fsId: string) {
         doors: [(plan?.openings ?? []).filter((o) => o.kind === "door").length, 5],
         windows: [(plan?.openings ?? []).filter((o) => o.kind === "window").length, 4],
         detail,
-        points: plan?.points.length ?? 0,
+        points: {
+          socket: placed("socket", /socket/),
+          light: placed("light", /light|lamp/),
+          water: placed("water", isWater),
+          total: plan?.points.length ?? 0,
+        },
         layers: {
           count: layers.length,
           thicknessWithoutSource: layers.filter((l) => l?.mm != null && !l.source).length,
@@ -231,5 +347,5 @@ async function score(fsId: string) {
 const { values } = parseArgs({ options: { start: { type: "string" }, score: { type: "string" } } });
 if (values.start && values.start in SCENARIOS) await start(values.start as Scenario);
 else if (values.score) await score(values.score);
-else throw new Error("--start full, --start audit or --score <file id>");
+else throw new Error("--start full|services|audit or --score <file id>");
 await db.auth.signOut({ scope: "local" });

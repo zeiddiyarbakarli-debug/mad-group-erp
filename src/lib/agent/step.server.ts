@@ -81,6 +81,8 @@ type Kept = {
   done: string[];
   end: End | null;
   tasks: NewTask[];
+  /** The same refused call came back too often. */
+  stuck?: boolean;
 };
 
 /** Files grow by a third when encoded and exist several times in memory; a Cloudflare Worker has 128 MB. */
@@ -141,6 +143,21 @@ function succeeded(messages: Message[]) {
     }
   return done;
 }
+/** How often exactly this call was refused before. A model that repeats itself would do so until its turns run out. */
+function refusedBefore(messages: Message[], name: string, input: unknown) {
+  const same = JSON.stringify(input);
+  const ids = new Set<string>();
+  let n = 0;
+  for (const x of messages)
+    for (const b of Array.isArray(x.content) ? (x.content as Record<string, unknown>[]) : []) {
+      if (b["type"] === "tool_use" && b["name"] === name && JSON.stringify(b["input"]) === same)
+        ids.add(b["id"] as string);
+      if (b["type"] === "tool_result" && ids.delete(b["tool_use_id"] as string) && b["is_error"])
+        n++;
+    }
+  return n;
+}
+const SAME_REFUSED = 3;
 /** Everything since the owner last wrote. */
 const sinceOwner = (log: LogEntry[]) => log.slice(log.map((x) => x.k).lastIndexOf("owner") + 1);
 
@@ -294,6 +311,10 @@ export async function agentStep(w: Work, runId: string): Promise<RunStatus> {
     const wanted = state.reply.content.filter((b) => b.type === "tool_use");
     for (const b of wanted.slice(state.results.length)) {
       const r = await runTool({ ...ctx, db, fsId, log, done } as TeamCtx, tools, b.name, b.input);
+      const refused = r.isError ? refusedBefore(before, b.name, b.input) + 1 : 0;
+      if (refused >= SAME_REFUSED) state.stuck = true;
+      if (refused > 1)
+        r.content = `${String(r.content)}\n\nYou already sent exactly this and it was refused. Change what the message names, or hand in what you have as partial with the problem under missing. After ${SAME_REFUSED} identical refusals your work is stopped.`;
       if (!r.isError) {
         done.add(b.name);
         state.done.push(b.name);
@@ -395,7 +416,7 @@ export async function agentStep(w: Work, runId: string): Promise<RunStatus> {
         finish: (result, status) => (state.end = { result, status }),
       });
       const done = state.end;
-      if (!done) return save({});
+      if (!done) return state.stuck ? block("REPEATED") : save({});
       const now = (await loadInput(db, fsId)).plan?.version ?? null;
       if (task.agent === "quality") log("audit", { findings: done.result.findings });
       else log("result", { task: task.title, status: done.result.status });
@@ -468,6 +489,10 @@ export async function agentStep(w: Work, runId: string): Promise<RunStatus> {
         owner: ownerWords(),
         assign: (t) => (state.tasks = t),
       });
+      if (state.stuck && !state.tasks.length) {
+        log("failed", { why: "repeated" });
+        return save({ run: "failed" });
+      }
       return save({ tasks: state.tasks, reported });
     }
     const report = words(reply);

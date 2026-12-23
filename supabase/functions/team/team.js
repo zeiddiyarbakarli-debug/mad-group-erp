@@ -1182,6 +1182,7 @@ var ENGINEER_LABELS = {
   agB_proposed: ["مقترح", "Proposed"],
   agR_need: ["ينقصه شيء قبل أن يبدأ", "Something is missing before it can begin"],
   agR_wait: ["المهمة التي يعتمد عليها لم تكتمل", "The task it depends on did not finish"],
+  agR_repeated: ["كرر الخطأ نفسه فأوقفه النظام", "It repeated the same mistake and was stopped"],
   agR_other: ["لم يصل إلى نتيجة", "It did not reach a result"],
   agPoints: ["نقاط", "points"],
   agIssues: ["ملاحظات", "issues"],
@@ -2631,7 +2632,17 @@ async function drawingBytes(db, d, max) {
     throw Error(`The file is larger than ${max / 1e6} MB`);
   return bytes;
 }
-var isOwnDraft = (b) => (/^ME-(FLR|WAL|CEI|PT)-/.test(b.item_code) || isPlanCode(b.item_code)) && b.spec_status === "needs_confirmation" && !Number(b.selling_unit_price) && !Number(b.unit_cost) && !b.product_id && (!b.quantity_changed_reason || b.quantity_changed_reason.startsWith(AGENT_MARK)), m = z.number().finite(), uuid = z.string().uuid(), drawingRef = z.string().trim().min(1).max(60), evidence = z.string().trim().min(3).max(300), BASIS = ["written_on_drawing", "dxf", "stated_by_owner", "estimated"], planInput = z.object({
+var PLAN_HELP = {
+  overlap: "both rooms cover the same ground. All rooms share one origin, so place each where the sheet shows it",
+  opening_high: "sill_m plus height_m is more than the room height. A door has sill_m 0",
+  opening_outside: "from_start_m plus width_m is longer than that wall",
+  opening_overlap: "two openings cover the same part of one wall. Enter a shared door once",
+  crossed: "the corners do not go around the room in order",
+  tiny: "the corners enclose almost nothing"
+}, extent = (pts, i) => {
+  let v = pts.map((p) => p[i]);
+  return `${r2(Math.min(...v))} to ${r2(Math.max(...v))}`;
+}, isOwnDraft = (b) => (/^ME-(FLR|WAL|CEI|PT)-/.test(b.item_code) || isPlanCode(b.item_code)) && b.spec_status === "needs_confirmation" && !Number(b.selling_unit_price) && !Number(b.unit_cost) && !b.product_id && (!b.quantity_changed_reason || b.quantity_changed_reason.startsWith(AGENT_MARK)), m = z.number().finite(), uuid = z.string().uuid(), drawingRef = z.string().trim().min(1).max(60), evidence = z.string().trim().min(3).max(300), BASIS = ["written_on_drawing", "dxf", "stated_by_owner", "estimated"], planInput = z.object({
   base_version: z.number().int().min(0),
   rooms: z.array(z.object({
     id: z.string().min(1).max(60),
@@ -2814,7 +2825,8 @@ var AGENT_TOOLS = {
       points: last?.plan.points ?? []
     }, issues = checkPlan(plan), errors = issues.filter((x) => x.blocking);
     if (errors.length)
-      throw Error(`Not saved. Geometry errors: ${errors.map((e) => `${e.code} (${e.names.join(", ")})`).join("; ")}`);
+      throw Error(`Not saved. Geometry errors: ${errors.map((e) => `${e.code} (${e.names.join(", ")})${PLAN_HELP[e.code] ? `: ${PLAN_HELP[e.code]}` : ""}`).join("; ")}
+Where your rooms are now: ${plan.rooms.map((r) => `${r.name} x ${extent(r.pts, 0)}, y ${extent(r.pts, 1)}`).join("; ")}`);
     let version = await must(ctx.db.rpc("me_save_plan", {
       _fs: ctx.fsId,
       _plan: plan,
@@ -3617,7 +3629,18 @@ function succeeded(messages) {
     }
   return done;
 }
-var sinceOwner = (log) => log.slice(log.map((x) => x.k).lastIndexOf("owner") + 1);
+function refusedBefore(messages, name, input) {
+  let same = JSON.stringify(input), ids = /* @__PURE__ */ new Set, n = 0;
+  for (let x of messages)
+    for (let b of Array.isArray(x.content) ? x.content : []) {
+      if (b.type === "tool_use" && b.name === name && JSON.stringify(b.input) === same)
+        ids.add(b.id);
+      if (b.type === "tool_result" && ids.delete(b.tool_use_id) && b.is_error)
+        n++;
+    }
+  return n;
+}
+var SAME_REFUSED = 3, sinceOwner = (log) => log.slice(log.map((x) => x.k).lastIndexOf("owner") + 1);
 
 class Unsure extends Error {
 }
@@ -3710,7 +3733,13 @@ async function agentStep(w, runId) {
   }, applyTools = async (state, tools, ctx) => {
     let done = /* @__PURE__ */ new Set([...succeeded(before), ...state.done]), wanted = state.reply.content.filter((b) => b.type === "tool_use");
     for (let b of wanted.slice(state.results.length)) {
-      let r = await runTool({ ...ctx, db, fsId, log, done }, tools, b.name, b.input);
+      let r = await runTool({ ...ctx, db, fsId, log, done }, tools, b.name, b.input), refused = r.isError ? refusedBefore(before, b.name, b.input) + 1 : 0;
+      if (refused >= SAME_REFUSED)
+        state.stuck = !0;
+      if (refused > 1)
+        r.content = `${String(r.content)}
+
+You already sent exactly this and it was refused. Change what the message names, or hand in what you have as partial with the problem under missing. After ${SAME_REFUSED} identical refusals your work is stopped.`;
       if (!r.isError)
         done.add(b.name), state.done.push(b.name);
       state.results.push({
@@ -3783,7 +3812,7 @@ ${JSON.stringify(publicState(input))}`);
       });
       let done = state.end;
       if (!done)
-        return save({});
+        return state.stuck ? block("REPEATED") : save({});
       let now = (await loadInput(db, fsId)).plan?.version ?? null;
       if (task.agent === "quality")
         log("audit", { findings: done.result.findings });
@@ -3831,14 +3860,17 @@ Rounds left: ${Math.max(0, ROUNDS - rounds)}. Correct what the team can correct,
       messages: all
     }, { kind: "reasoning", vision: !1, pdf: !1 });
     let state = kept, { reply } = state;
-    if (reply.stop === "tool_use")
-      return await applyTools(state, LEAD_TOOLS, {
+    if (reply.stop === "tool_use") {
+      if (await applyTools(state, LEAD_TOOLS, {
         agent: "lead",
         tasks,
         roundsLeft: Math.max(0, ROUNDS - rounds),
         owner: ownerWords(),
         assign: (t) => state.tasks = t
-      }), save({ tasks: state.tasks, reported });
+      }), state.stuck && !state.tasks.length)
+        return log("failed", { why: "repeated" }), save({ run: "failed" });
+      return save({ tasks: state.tasks, reported });
+    }
     let report = words(reply);
     if (reply.stop === "end_turn" && report) {
       added.push({ role: "assistant", content: reply.content }), log("report", { text: report });

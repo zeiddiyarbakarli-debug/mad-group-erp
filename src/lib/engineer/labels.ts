@@ -639,6 +639,7 @@ export const ENGINEER_LABELS: Record<string, [string, string]> = {
   agB_proposed: ["مقترح", "Proposed"],
   agR_need: ["ينقصه شيء قبل أن يبدأ", "Something is missing before it can begin"],
   agR_wait: ["المهمة التي يعتمد عليها لم تكتمل", "The task it depends on did not finish"],
+  agR_repeated: ["كرر الخطأ نفسه فأوقفه النظام", "It repeated the same mistake and was stopped"],
   agR_other: ["لم يصل إلى نتيجة", "It did not reach a result"],
   agPoints: ["نقاط", "points"],
   agIssues: ["ملاحظات", "issues"],

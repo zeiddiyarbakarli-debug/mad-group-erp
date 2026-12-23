@@ -620,6 +620,38 @@ describe("the team", () => {
     expect(f.tasks[0]!.result!.reason).toBe("TURN_LIMIT");
   });
 
+  it("ends a specialist that sends the same refused work again and again", async () => {
+    const wrong = () =>
+      calls([
+        "save_plan",
+        plan(
+          {},
+          {
+            corners: [
+              [0, 0],
+              [5, 4],
+              [5, 0],
+              [0, 4],
+            ],
+          },
+        ),
+      ]);
+    const { engine, seen } = script({
+      lead: [assign("architect"), say("تقرير")],
+      architect: Array.from({ length: 9 }, wrong),
+      quality: [review()],
+    });
+    const f = fakeDb();
+    await play(f, engine);
+    expect(f.tasks[0]!.result!.reason).toBe("REPEATED");
+    expect(seen.filter((x) => x.who === "architect")).toHaveLength(3);
+    expect(String(answers(seen, "architect", 1)[0]!.content)).toContain(
+      "do not go around the room",
+    );
+    expect(String(answers(seen, "architect", 2)[0]!.content)).toContain(
+      "already sent exactly this",
+    );
+  });
   it("stops before the call when a limit is reached", async () => {
     const f = fakeDb({}, "LIMIT_day");
     const { engine, seen } = script({ lead: [say("x")] });
