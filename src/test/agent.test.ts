@@ -1003,6 +1003,29 @@ describe("tools on the file", () => {
     expect(plans[3]!.rooms[0]!.finish!.wall).toEqual([{ ...own, mm: 1, source: "معاينة" }]);
   });
 
+  it("accepts a result without its empty lists and with capitals in a key", async () => {
+    const f = fakeDb();
+    const output = {
+      label_ar: "أرضية",
+      value: "30",
+      unit: "m2",
+      basis: "calculated",
+      source: "BOQ",
+    };
+    const { engine } = script({
+      lead: [assign("architect"), say("انتهى")],
+      architect: [
+        result({
+          ...{ status: "partial", conflicts: undefined, missing: undefined },
+          outputs: [{ key: "ME-FLR-1", ...output }],
+        }),
+      ],
+      quality: [review()],
+    });
+    expect(await play(f, engine)).toBe("done");
+    expect(f.tasks[0]!.result).toMatchObject({ conflicts: [], missing: [], status: "partial" });
+    expect(f.tasks[0]!.result!.outputs![0]!.key).toBe("me-flr-1");
+  });
   it("keeps the layers of other rooms when the work goes room by room", async () => {
     const [a, b] = [
       "r0000000-0000-4000-8000-00000000000a",

@@ -199,7 +199,10 @@ const resultInput = z.object({
   outputs: z
     .array(
       z.object({
-        key: z.string().regex(/^[a-z0-9_.-]{1,80}$/),
+        key: z
+          .string()
+          .toLowerCase()
+          .regex(/^[a-z0-9_.-]{1,80}$/),
         label_ar: z.string().trim().min(1).max(200),
         value: z.string().trim().min(1).max(500),
         unit: z.string().max(20).nullable(),
@@ -255,7 +258,7 @@ export type TeamCtx = Ctx & {
 
 const finishing = {
   submit_result: tool(
-    "Hand in your result and end your task. complete only when every acceptance criterion is met; partial when something is missing; blocked when nothing could be done. outputs are the key values others build on, each with its source; use a key another discipline would also use, such as ceiling_height or net_area. At most 15, in few words: quantities, points and layers already saved in the file are not repeated. Put open points in missing, needs_engineer and conflicts, one per line, in Arabic.",
+    "Hand in your result and end your task. complete only when every acceptance criterion is met; partial when something is missing; blocked when nothing could be done. outputs are the key values others build on, each with its source and one of the listed values as basis (a BOQ quantity or total is calculated); use a key another discipline would also use, such as ceiling_height or net_area. At most 15, in few words: quantities, points and layers already saved in the file are not repeated. Put open points in missing, needs_engineer and conflicts, one per line, in Arabic.",
     resultInput,
     async (ctx, i) => {
       const c = ctx as TeamCtx;

@@ -3338,7 +3338,7 @@ function costSummary(boq, products) {
 var toolDefinitions = (tools = AGENT_TOOLS) => Object.entries(tools).map(([name, t]) => {
   let { $schema: _, ...schema } = z.toJSONSchema(t.schema);
   return { name, description: t.description, input_schema: schema };
-});
+}), OPEN_POINTS = ["assumptions", "missing", "needs_engineer", "conflicts"];
 function parseInput(schema, input) {
   let first = schema.safeParse(input);
   if (first.success)
@@ -3350,7 +3350,7 @@ function parseInput(schema, input) {
     let key = path.at(-1), parent = path.slice(0, -1).reduce((v, k) => v?.[k], copy);
     if (typeof key !== "string" || !parent || typeof parent !== "object")
       continue;
-    parent[key] ??= null;
+    parent[key] ??= OPEN_POINTS.includes(key) ? [] : null;
   }
   let second = schema.safeParse(copy);
   return second.success ? second : first;
@@ -3536,7 +3536,7 @@ Report only what you can support, quoting what the source says and what was ente
   status: z2.enum(["complete", "partial", "blocked"]),
   summary_ar: z2.string().trim().min(3).max(2000),
   outputs: z2.array(z2.object({
-    key: z2.string().regex(/^[a-z0-9_.-]{1,80}$/),
+    key: z2.string().toLowerCase().regex(/^[a-z0-9_.-]{1,80}$/),
     label_ar: z2.string().trim().min(1).max(200),
     value: z2.string().trim().min(1).max(500),
     unit: z2.string().max(20).nullable(),
@@ -3559,7 +3559,7 @@ Report only what you can support, quoting what the source says and what was ente
   })).max(40),
   confidence: z2.enum(["low", "medium", "high"])
 }), finishing = {
-  submit_result: tool("Hand in your result and end your task. complete only when every acceptance criterion is met; partial when something is missing; blocked when nothing could be done. outputs are the key values others build on, each with its source; use a key another discipline would also use, such as ceiling_height or net_area. At most 15, in few words: quantities, points and layers already saved in the file are not repeated. Put open points in missing, needs_engineer and conflicts, one per line, in Arabic.", resultInput, async (ctx, i) => {
+  submit_result: tool("Hand in your result and end your task. complete only when every acceptance criterion is met; partial when something is missing; blocked when nothing could be done. outputs are the key values others build on, each with its source and one of the listed values as basis (a BOQ quantity or total is calculated); use a key another discipline would also use, such as ceiling_height or net_area. At most 15, in few words: quantities, points and layers already saved in the file are not repeated. Put open points in missing, needs_engineer and conflicts, one per line, in Arabic.", resultInput, async (ctx, i) => {
     let c = ctx, lacking = TEAM[c.agent].proof.filter((t) => !c.done.has(t));
     if (i.status === "complete" && lacking.length)
       throw Error(`Not complete: ${lacking.join(", ")} did not succeed in this task. Do it, or report partial or blocked.`);

@@ -1322,6 +1322,8 @@ export const toolDefinitions = (tools: ToolSet = AGENT_TOOLS) =>
     return { name, description: t.description, input_schema: schema as { type: "object" } };
   });
 
+/** Lists of a result a model may leave out. Never a list whose emptiness would delete something. */
+const OPEN_POINTS = ["assumptions", "missing", "needs_engineer", "conflicts"];
 /**
  * Small models leave out fields they do not know instead of writing null. A left-out field becomes null, which every
  * tool treats as unknown; the schema still refuses it where null is not allowed.
@@ -1337,7 +1339,7 @@ function parseInput(schema: z.ZodType, input: unknown) {
       .slice(0, -1)
       .reduce<unknown>((v, k) => (v as Record<PropertyKey, unknown> | undefined)?.[k], copy);
     if (typeof key !== "string" || !parent || typeof parent !== "object") continue;
-    (parent as Record<string, unknown>)[key] ??= null;
+    (parent as Record<string, unknown>)[key] ??= OPEN_POINTS.includes(key) ? [] : null;
   }
   const second = schema.safeParse(copy);
   return second.success ? second : first;
