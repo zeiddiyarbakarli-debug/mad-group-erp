@@ -2954,17 +2954,20 @@ var AGENT_TOOLS = {
     let d = await loadDrawing(ctx, i.drawing_id);
     if (d.mime_type !== "image/vnd.dxf")
       throw Error("This drawing is not a DXF file");
-    let text = (/* @__PURE__ */ new TextDecoder()).decode(await drawingBytes(ctx.db, d, DXF_MAX_BYTES)), unit = i.metres_per_unit ? { unitM: i.metres_per_unit } : {}, found = readDxf(text, unit);
-    if (i.layer) {
-      let { layers } = found, named = layers.filter((l) => l.name.toLowerCase() === i.layer.toLowerCase()), layer = named.find((l) => l.name === i.layer) ?? named[0];
-      if (!layer)
-        throw Error(`No closed outlines on layer ${i.layer}. Layers with outlines: ${layers.map((l) => `${l.name} (${l.closed})`).join(", ") || "none"}. Name one of these, or null for all`);
-      found = readDxf(text, { ...unit, layer: layer.name });
+    let text = (/* @__PURE__ */ new TextDecoder()).decode(await drawingBytes(ctx.db, d, DXF_MAX_BYTES)), unit = i.metres_per_unit ? { unitM: i.metres_per_unit } : {}, found = readDxf(text, unit), whole = { ...found }, wanted = /^(null|none|all|\s*)$/i.test(i.layer ?? "") ? null : i.layer.toLowerCase();
+    if (wanted) {
+      let { layers } = found, named = layers.filter((l) => l.name.toLowerCase() === wanted), layer = named.find((l) => l.name === i.layer) ?? named[0], others = [...new Set([...found.symbols, ...found.openings].map((x) => x.layer))];
+      if (layer)
+        found = readDxf(text, { ...unit, layer: layer.name });
+      else if (others.some((x) => x.toLowerCase() === wanted))
+        found.symbols = found.symbols.filter((x) => x.layer.toLowerCase() === wanted);
+      else
+        throw Error(`Nothing on layer ${i.layer}. Layers with outlines: ${layers.map((l) => `${l.name} (${l.closed})`).join(", ") || "none"}. Layers with symbols or openings: ${others.join(", ") || "none"}. Name one of these, or null for all`);
     }
-    let top = Math.max(0, ...found.rooms.flatMap((r) => r.outline.map((p) => p[1]))), down = (v) => Math.round((top - v) * 1000) / 1000, symbols = found.symbols.map((x) => ({
+    let top = Math.max(0, ...found.rooms.flatMap((r) => r.outline.map((p) => p[1]))), down = (v) => Math.round((top - v) * 1000) / 1000, kindOf = (code) => KIND_OF_CODE.get(code ?? "") ?? null, symbols = found.symbols.map((x) => ({
       layer: x.layer,
       code: x.code,
-      kind: KIND_OF_CODE.get(x.code ?? "") ?? null,
+      kind: kindOf(x.code),
       x: x.x,
       y: down(x.y)
     })), { plan } = await loadInput(ctx.db, ctx.fsId);
@@ -2990,7 +2993,9 @@ var AGENT_TOOLS = {
         })),
         openings_not_placed: found.openingsNotPlaced,
         symbols: symbols.slice(0, 400),
-        ...plan ? { differences_from_saved_plan: dxfDifferences(plan.plan, found, symbols) } : {}
+        ...plan ? {
+          differences_from_saved_plan: dxfDifferences(plan.plan, whole, whole.symbols.map((x) => ({ kind: kindOf(x.code) })))
+        } : {}
       }
     };
   }),

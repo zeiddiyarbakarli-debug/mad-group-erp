@@ -35,7 +35,7 @@ type T = {
   reported: boolean;
 };
 
-/** The rules of database/mad_engineer_p5.sql in short. The real functions are tested by db-test.sh. */
+/** The rules of database/mad_engineer_p5.sql and p6 in short. The real functions are tested by db-test.sh. */
 function fakeDb(over: Record<string, Row[]> = {}, limit: string | null = null) {
   const tables: Record<string, Row[]> = {
     fs_projects: [
@@ -127,7 +127,11 @@ function fakeDb(over: Record<string, Row[]> = {}, limit: string | null = null) {
         if (
           t.status === "planned" &&
           t.agent !== "quality" &&
-          t.depends_on.some((k) => by(k).status === "blocked")
+          t.depends_on.some(
+            (k) =>
+              by(k).status === "blocked" &&
+              (by(k).agent === "architect" || (by(k).agent === "quantities" && t.agent === "cost")),
+          )
         )
           Object.assign(t, {
             status: "blocked",
@@ -562,8 +566,8 @@ describe("the team", () => {
     expect(await play(f, engine)).toBe("done");
     expect(f.tasks.map((t) => [t.agent, t.status, t.result?.reason])).toEqual([
       ["interior", "blocked", "PRECONDITION"],
-      ["cad", "blocked", "DEPENDENCY"],
-      ["quantities", "blocked", "DEPENDENCY"],
+      ["cad", "blocked", "PRECONDITION"],
+      ["quantities", "blocked", "PRECONDITION"],
       ["cost", "blocked", "DEPENDENCY"],
       ["quality", "done", undefined],
     ]);
@@ -1065,6 +1069,33 @@ describe("tools on the file", () => {
     expect(JSON.parse(r![0]!.content as string)).toMatchObject({ total_area_m2: 20 });
     expect(r![1]).toMatchObject({ is_error: true });
     expect(r![1]!.content).toContain("ROOMS (1)");
+  });
+  it("gives the symbols of a layer without outlines, and says what the saved plan lacks", async () => {
+    const pts = [
+      [0, 0],
+      [5, 0],
+      [5, 4],
+      [0, 4],
+    ];
+    const rooms = [{ id: "r1", name: "A", kind: "living", height: null, pts }];
+    const point = (kind: string, x: number) => ({ id: kind, kind, x, y: 1, z: null, note: "" });
+    const flat = { v: 1, openings: [], rooms, points: [point("socket", 1), point("drain", 2)] };
+    const sheet = { id: DRAWING, fs_project_id: FS, drawing_number: "A-01", file_path: "a.dxf" };
+    const text = planToDxf(flat as never);
+    const plan = { ...flat, points: [point("socket", 1)] };
+    const f = fakeDb({
+      fs_drawings: [{ ...sheet, mime_type: "image/vnd.dxf", text }],
+      me_plans: [{ fs_project_id: FS, version: 1, plan, note: "" }],
+    });
+    const read = (layer: string) => [
+      "read_dxf",
+      { drawing_id: DRAWING, layer, metres_per_unit: null },
+    ];
+    const [r] = await as("mechanical", f, [read("plumbing"), read("None")] as [string, unknown][]);
+    const [one, all] = r!.map((x) => JSON.parse(x.content as string));
+    expect(one.symbols).toEqual([{ layer: "PLUMBING", code: "DR", kind: "drain", x: 2, y: 1 }]);
+    expect(one.differences_from_saved_plan).toEqual(["drain points: 1 in the file, 0 in the plan"]);
+    expect(all.symbols).toHaveLength(2);
   });
   it("keeps the layers of other rooms when the work goes room by room", async () => {
     const [a, b] = [
