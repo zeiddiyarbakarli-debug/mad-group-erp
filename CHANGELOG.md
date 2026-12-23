@@ -8,6 +8,7 @@ Newest first. Add entries under Unreleased in the same commit as the change. Wor
 
 - The agent team works in the background: a worker carries out runs with leases, retries and recovery, and the page only shows them (`docs/engineering/agent-worker.md`, [0009](docs/decisions/0009-persistent-team-worker.md)). A paid call with an unknown end is never repeated by itself. Limits of 20 USD a month and 5 USD a run are in the database. Needs `database/mad_engineer_p5.sql`, `mad_engineer_worker.sql` and the Edge Function `team`, on development only.
 - Evaluation of the agent team with a real model and an invented flat with known answers (`scripts/team/evaluate.ts`, `docs/testing/team-evaluation.md`), the pilot procedure (`docs/engineering/pilot.md`) and a unified report to download. Fields that a small model leaves out are read as unknown instead of refused.
+- The lead's list no longer fails on a drawing number given as a dependency or a key used in an earlier round, a call repeated with the same answer ends the task early, and a tool call Ollama cannot parse is asked again with other settings.
 - A task whose files do not fit the model is blocked alone instead of ending the whole run.
 - The auditor first reads room sizes, doors and windows from the sheet without seeing what was entered; the system then compares and reports every difference itself, so a careless "pass" cannot hide one.
 - A specialist that sends the same refused work three times is stopped instead of repeating it for 25 turns, and a refused plan now says what to change and where the rooms lie.

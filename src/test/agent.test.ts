@@ -616,7 +616,7 @@ describe("the team", () => {
     const f = fakeDb();
     const { engine } = script({
       lead: [assign("products"), say("تقرير")],
-      products: Array.from({ length: 40 }, () => calls(["read_project", {}])),
+      products: Array.from({ length: 40 }, (_, i) => calls(["search_files", { words: `w${i}` }])),
       quality: [review()],
     });
     expect(await play(f, engine)).toBe("done");
@@ -1123,11 +1123,17 @@ describe("task graph and conflicts", () => {
     brief: { instructions: "", revises },
     depends_on,
   });
-  it("refuses circles, unknown keys and two tasks for one specialist", () => {
+  it("refuses circles and two tasks for one specialist, and repairs keys", () => {
     expect(() => planTasks([t("a", "architect", ["q"]), t("q", "quantities")], [])).toThrow("wait");
-    expect(() => planTasks([t("a", "architect", ["zz"])], [])).toThrow("unknown");
+    // A drawing number as a dependency, and a key of an earlier round: both seen from a real model.
+    expect(planTasks([t("a", "electrical", ["e-01"])], [])[0]!.depends_on).toEqual([]);
+    const again = planTasks(
+      [t("a", "architect"), t("b", "cad", ["a"])],
+      [{ key: "a", agent: "architect" }],
+    );
+    expect(again.map((x) => x.key).slice(0, 2)).toEqual(["a-2", "b"]);
+    expect(again[1]!.depends_on).toEqual(["a-2"]);
     expect(() => planTasks([t("a", "cad"), t("b", "cad")], [])).toThrow("at most one");
-    expect(() => planTasks([t("a", "cad")], [{ key: "a", agent: "cad" }])).toThrow("already");
   });
   it("sees old work and different values by itself", () => {
     const task = (agent: Specialist, plan_version: number, value?: string): TeamTask => ({

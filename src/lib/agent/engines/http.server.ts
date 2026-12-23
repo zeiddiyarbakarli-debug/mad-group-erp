@@ -158,31 +158,46 @@ export function ollama(o: {
         };
       }),
     ];
-    const r = await post(
-      new URL("/api/chat", o.url).href,
-      {
-        model: o.model,
-        messages,
-        stream: false,
-        options: { num_ctx: o.contextTokens, num_predict: o.maxOutput, temperature: 0, seed: 7 },
-        ...(req.schema ? { format: req.schema } : {}),
-        ...(req.tools
-          ? {
-              tools: req.tools.map((t) => ({
-                type: "function",
-                function: {
-                  name: t.name,
-                  description: t.description,
-                  parameters: t.input_schema,
-                },
-              })),
-            }
-          : {}),
-      },
-      {},
-      o.timeoutMs,
-      abort,
-    );
+    const ask = (attempt: number) =>
+      post(
+        new URL("/api/chat", o.url).href,
+        {
+          model: o.model,
+          messages,
+          stream: false,
+          options: {
+            num_ctx: o.contextTokens,
+            num_predict: o.maxOutput,
+            temperature: attempt * 0.3,
+            seed: 7 + attempt,
+          },
+          ...(req.schema ? { format: req.schema } : {}),
+          ...(req.tools
+            ? {
+                tools: req.tools.map((t) => ({
+                  type: "function",
+                  function: {
+                    name: t.name,
+                    description: t.description,
+                    parameters: t.input_schema,
+                  },
+                })),
+              }
+            : {}),
+        },
+        {},
+        o.timeoutMs,
+        abort,
+      );
+    // Ollama answers 500 when the model writes a tool call it cannot parse. The same settings give the same words
+    // again, so the next tries differ. It is our own machine: nothing is charged.
+    let r: Record<string, unknown> | null = null;
+    for (let attempt = 0; !r; attempt++)
+      try {
+        r = await ask(attempt);
+      } catch (e) {
+        if (attempt >= 2 || !(e instanceof EngineError) || e.message !== "provider") throw e;
+      }
     const m = (r["message"] ?? {}) as {
       content?: string;
       tool_calls?: { function: { name: string; arguments: unknown } }[];

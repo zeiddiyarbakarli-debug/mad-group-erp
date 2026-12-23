@@ -238,6 +238,16 @@ describe("engine formats", () => {
       content: [{ name: "look", input: { b: 2 } }],
     });
   });
+  it("asks Ollama again with other settings when it could not parse its own tool call", async () => {
+    const broken = { status: 500, body: { error: "parse" } };
+    answers = [broken, { body: { model: "m", message: { content: "ok" }, done_reason: "stop" } }];
+    const engine = ollama({ url, model: "m", contextTokens: 9, maxOutput: 9, timeoutMs: 2000 });
+    expect((await engine(conversation)).stop).toBe("end_turn");
+    const seeds = got.map((x) => (x.body["options"] as { seed: number }).seed);
+    expect(new Set(seeds.slice(-2)).size).toBe(2);
+    answers = [broken, broken, broken];
+    await expect(engine(conversation)).rejects.toMatchObject({ problem: "provider" });
+  });
 });
 
 describe("gateway", () => {

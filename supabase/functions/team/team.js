@@ -181,11 +181,16 @@ function ollama(o) {
           ...images.length ? { images } : {}
         };
       })
-    ], r = await post(new URL("/api/chat", o.url).href, {
+    ], ask = (attempt) => post(new URL("/api/chat", o.url).href, {
       model: o.model,
       messages,
       stream: !1,
-      options: { num_ctx: o.contextTokens, num_predict: o.maxOutput, temperature: 0, seed: 7 },
+      options: {
+        num_ctx: o.contextTokens,
+        num_predict: o.maxOutput,
+        temperature: attempt * 0.3,
+        seed: 7 + attempt
+      },
       ...req.schema ? { format: req.schema } : {},
       ...req.tools ? {
         tools: req.tools.map((t) => ({
@@ -197,7 +202,15 @@ function ollama(o) {
           }
         }))
       } : {}
-    }, {}, o.timeoutMs, abort), m = r.message ?? {}, usage = {
+    }, {}, o.timeoutMs, abort), r = null;
+    for (let attempt = 0;!r; attempt++)
+      try {
+        r = await ask(attempt);
+      } catch (e) {
+        if (attempt >= 2 || !(e instanceof EngineError) || e.message !== "provider")
+          throw e;
+      }
+    let m = r.message ?? {}, usage = {
       input: Number(r.prompt_eval_count ?? 0),
       cacheWrite: 0,
       cacheRead: 0,
@@ -500,15 +513,23 @@ function planTasks(wanted, existing) {
   let taken = new Set(existing.map((t) => t.key)), agents = wanted.map((t) => t.agent);
   if (new Set(agents).size !== agents.length)
     throw Error("Give each specialist at most one task per round");
+  if (new Set(wanted.map((t) => t.key)).size !== wanted.length)
+    throw Error("Two tasks have the same key");
+  let renamed = /* @__PURE__ */ new Map;
   for (let t of wanted) {
-    if (taken.has(t.key))
-      throw Error(`The key ${t.key} is already used`);
-    if (taken.add(t.key), t.brief.revises) {
+    let key = t.key;
+    for (let n = 2;taken.has(key); n++)
+      key = `${t.key.slice(0, 36)}-${n}`;
+    if (taken.add(key), renamed.set(t.key, key), t.brief.revises) {
       if (existing.find((x) => x.key === t.brief.revises)?.agent !== t.agent)
         throw Error(`${t.key}: revises must name an earlier task of the same specialist`);
     }
   }
-  let tasks = wanted.map((t) => ({ ...t }));
+  let tasks = wanted.map((t) => ({
+    ...t,
+    key: renamed.get(t.key),
+    depends_on: t.depends_on.map((k) => renamed.get(k) ?? k).filter((k) => taken.has(k))
+  }));
   if (!agents.includes("quality")) {
     let n = existing.length + 1;
     while (taken.has(`quality-${n}`))
@@ -522,9 +543,6 @@ function planTasks(wanted, existing) {
     });
   }
   for (let t of tasks) {
-    let strange = t.depends_on.filter((k) => !taken.has(k) && !tasks.some((x) => x.key === k));
-    if (strange.length)
-      throw Error(`${t.key} depends on unknown tasks: ${strange.join(", ")}`);
     let always = tasks.filter((x) => x !== t && RESTS_ON[t.agent].includes(x.agent)).map((x) => x.key);
     t.depends_on = [.../* @__PURE__ */ new Set([...t.depends_on, ...always])];
   }
@@ -3703,18 +3721,20 @@ function succeeded(messages) {
     }
   return done;
 }
-function refusedBefore(messages, name, input) {
+function sameBefore(messages, name, input, answer) {
+  if (typeof answer !== "string")
+    return 0;
   let same = JSON.stringify(input), ids = /* @__PURE__ */ new Set, n = 0;
   for (let x of messages)
     for (let b of Array.isArray(x.content) ? x.content : []) {
       if (b.type === "tool_use" && b.name === name && JSON.stringify(b.input) === same)
         ids.add(b.id);
-      if (b.type === "tool_result" && ids.delete(b.tool_use_id) && b.is_error)
+      if (b.type === "tool_result" && ids.delete(b.tool_use_id) && String(b.content).startsWith(answer))
         n++;
     }
   return n;
 }
-var SAME_REFUSED = 3, sinceOwner = (log) => log.slice(log.map((x) => x.k).lastIndexOf("owner") + 1);
+var SAME = { refused: 3, answered: 4 }, sinceOwner = (log) => log.slice(log.map((x) => x.k).lastIndexOf("owner") + 1);
 
 class Unsure extends Error {
 }
@@ -3807,13 +3827,13 @@ async function agentStep(w, runId) {
   }, applyTools = async (state, tools, ctx) => {
     let done = /* @__PURE__ */ new Set([...succeeded(before), ...state.done]), wanted = state.reply.content.filter((b) => b.type === "tool_use");
     for (let b of wanted.slice(state.results.length)) {
-      let r = await runTool({ ...ctx, db, fsId, log, done }, tools, b.name, b.input), refused = r.isError ? refusedBefore(before, b.name, b.input) + 1 : 0;
-      if (refused >= SAME_REFUSED)
+      let r = await runTool({ ...ctx, db, fsId, log, done }, tools, b.name, b.input), times = sameBefore(before, b.name, b.input, r.content) + 1, most = r.isError ? SAME.refused : SAME.answered;
+      if (times >= most)
         state.stuck = !0;
-      if (refused > 1)
-        r.content = `${String(r.content)}
+      if (times > 1 && typeof r.content === "string")
+        r.content += `
 
-You already sent exactly this and it was refused. Change what the message names, or hand in what you have as partial with the problem under missing. After ${SAME_REFUSED} identical refusals your work is stopped.`;
+You already sent exactly this and got this same answer. ${r.isError ? "Change what the message names, or hand in what you have as partial with the problem under missing." : "Asking again changes nothing. Go on, or hand in what you have."} After ${most} identical calls your work is stopped.`;
       if (!r.isError)
         done.add(b.name), state.done.push(b.name);
       state.results.push({

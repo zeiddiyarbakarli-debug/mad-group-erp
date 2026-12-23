@@ -38,23 +38,34 @@ export type NewTask = {
 
 /**
  * Turns the lead's list into a task graph: adds the dependencies that always hold and an independent quality check,
- * and refuses unknown keys and circles.
+ * and refuses circles.
  */
 export function planTasks(wanted: NewTask[], existing: { key: string; agent: string }[]) {
   const taken = new Set(existing.map((t) => t.key));
   const agents = wanted.map((t) => t.agent);
   if (new Set(agents).size !== agents.length)
     throw new Error("Give each specialist at most one task per round");
+  if (new Set(wanted.map((t) => t.key)).size !== wanted.length)
+    throw new Error("Two tasks have the same key");
+  // A key of an earlier round means a new task with the same name, which gets a number.
+  const renamed = new Map<string, string>();
   for (const t of wanted) {
-    if (taken.has(t.key)) throw new Error(`The key ${t.key} is already used`);
-    taken.add(t.key);
+    let key = t.key;
+    for (let n = 2; taken.has(key); n++) key = `${t.key.slice(0, 36)}-${n}`;
+    taken.add(key);
+    renamed.set(t.key, key);
     if (t.brief.revises) {
       const old = existing.find((x) => x.key === t.brief.revises);
       if (old?.agent !== t.agent)
         throw new Error(`${t.key}: revises must name an earlier task of the same specialist`);
     }
   }
-  const tasks = wanted.map((t) => ({ ...t }));
+  // What is no task, such as a drawing number, cannot be waited for. The order that matters is added below.
+  const tasks = wanted.map((t) => ({
+    ...t,
+    key: renamed.get(t.key)!,
+    depends_on: t.depends_on.map((k) => renamed.get(k) ?? k).filter((k) => taken.has(k)),
+  }));
   if (!agents.includes("quality")) {
     let n = existing.length + 1;
     while (taken.has(`quality-${n}`)) n++;
@@ -67,8 +78,6 @@ export function planTasks(wanted: NewTask[], existing: { key: string; agent: str
     });
   }
   for (const t of tasks) {
-    const strange = t.depends_on.filter((k) => !taken.has(k) && !tasks.some((x) => x.key === k));
-    if (strange.length) throw new Error(`${t.key} depends on unknown tasks: ${strange.join(", ")}`);
     const always = tasks
       .filter((x) => x !== t && RESTS_ON[t.agent].includes(x.agent))
       .map((x) => x.key);

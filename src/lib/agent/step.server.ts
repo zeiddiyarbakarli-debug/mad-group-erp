@@ -146,8 +146,9 @@ function succeeded(messages: Message[]) {
     }
   return done;
 }
-/** How often exactly this call was refused before. A model that repeats itself would do so until its turns run out. */
-function refusedBefore(messages: Message[], name: string, input: unknown) {
+/** How often exactly this call got exactly this answer. A model that repeats itself would do so until its turns run out. */
+function sameBefore(messages: Message[], name: string, input: unknown, answer: unknown) {
+  if (typeof answer !== "string") return 0;
   const same = JSON.stringify(input);
   const ids = new Set<string>();
   let n = 0;
@@ -155,12 +156,17 @@ function refusedBefore(messages: Message[], name: string, input: unknown) {
     for (const b of Array.isArray(x.content) ? (x.content as Record<string, unknown>[]) : []) {
       if (b["type"] === "tool_use" && b["name"] === name && JSON.stringify(b["input"]) === same)
         ids.add(b["id"] as string);
-      if (b["type"] === "tool_result" && ids.delete(b["tool_use_id"] as string) && b["is_error"])
+      if (
+        b["type"] === "tool_result" &&
+        ids.delete(b["tool_use_id"] as string) &&
+        String(b["content"]).startsWith(answer)
+      )
         n++;
     }
   return n;
 }
-const SAME_REFUSED = 3;
+/** A question may come back a little more often than a mistake. */
+const SAME = { refused: 3, answered: 4 };
 /** Everything since the owner last wrote. */
 const sinceOwner = (log: LogEntry[]) => log.slice(log.map((x) => x.k).lastIndexOf("owner") + 1);
 
@@ -314,10 +320,15 @@ export async function agentStep(w: Work, runId: string): Promise<RunStatus> {
     const wanted = state.reply.content.filter((b) => b.type === "tool_use");
     for (const b of wanted.slice(state.results.length)) {
       const r = await runTool({ ...ctx, db, fsId, log, done } as TeamCtx, tools, b.name, b.input);
-      const refused = r.isError ? refusedBefore(before, b.name, b.input) + 1 : 0;
-      if (refused >= SAME_REFUSED) state.stuck = true;
-      if (refused > 1)
-        r.content = `${String(r.content)}\n\nYou already sent exactly this and it was refused. Change what the message names, or hand in what you have as partial with the problem under missing. After ${SAME_REFUSED} identical refusals your work is stopped.`;
+      const times = sameBefore(before, b.name, b.input, r.content) + 1;
+      const most = r.isError ? SAME.refused : SAME.answered;
+      if (times >= most) state.stuck = true;
+      if (times > 1 && typeof r.content === "string")
+        r.content += `\n\nYou already sent exactly this and got this same answer. ${
+          r.isError
+            ? "Change what the message names, or hand in what you have as partial with the problem under missing."
+            : "Asking again changes nothing. Go on, or hand in what you have."
+        } After ${most} identical calls your work is stopped.`;
       if (!r.isError) {
         done.add(b.name);
         state.done.push(b.name);
