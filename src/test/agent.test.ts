@@ -94,6 +94,7 @@ function fakeDb(over: Record<string, Row[]> = {}, limit: string | null = null) {
       select: chain(() => {}),
       textSearch: chain(() => {}),
       eq: chain((k: string, v: unknown) => (rows = rows.filter((r) => r[k] === v))),
+      gte: chain(() => {}),
       in: chain((k: string, v: unknown[]) => (rows = rows.filter((r) => v.includes(r[k])))),
       order: chain((k: string, o?: { ascending: boolean }) => {
         rows = [...rows].sort((a, b) => Number(a[k] ?? 0) - Number(b[k] ?? 0));
@@ -283,6 +284,8 @@ const ENGINE: Omit<Engine, "call"> = {
   approved: ROUTE_KINDS,
   data: "confidential",
   monthUsd: null,
+  free: false,
+  dailyRequests: null,
 };
 const work = (f: ReturnType<typeof fakeDb>, ...list: Engine[]) => ({
   ...{ service: f.db, actAs: async () => f.db, limits: {}, worker: "test" },
@@ -1270,5 +1273,51 @@ describe("task graph and conflicts", () => {
         geometry: 3,
       }),
     ).toEqual([]);
+  });
+});
+
+describe("free engines", () => {
+  const free = (over: Partial<Engine>) => script({}, { free: true, dailyRequests: 50, ...over });
+  const calls = (n: number, cost = 0) => ({
+    me_agent_calls: Array.from({ length: n }, () => ({
+      ...{ run_id: "run", provider: "openrouter", cost_usd: cost, state: "settled" },
+    })),
+  });
+  const busy = (problem: "rate" | "quota") => async () => {
+    throw new EngineError(problem, problem === "rate");
+  };
+  const limits = (f: ReturnType<typeof fakeDb>) =>
+    f.run.log.filter((x) => x["k"] === "limit").map((x) => x["which"]);
+
+  it("never goes on to a paid engine when a free one is busy", async () => {
+    const paid = script({});
+    const f = fakeDb();
+    const first = free({ id: "openrouter", call: busy("rate") }).engine;
+    const w = work(f, paid.engine, first);
+    w.gateway.routes = { ...DEFAULT_ROUTES, reasoning: ["openrouter", "anthropic"] };
+    await agentStep(w, "run").catch(() => null);
+    expect(paid.seen).toHaveLength(0);
+    expect(f.charges.map((c) => c["_provider"])).toEqual(["openrouter"]);
+  });
+  it("waits for a person when the free requests of the day are used up", async () => {
+    const told = fakeDb();
+    expect(await play(told, free({ id: "openrouter", call: busy("quota") }).engine)).toBe(
+      "waiting",
+    );
+    expect(limits(told)).toEqual(["requests"]);
+    // Our own count stops before the provider has to.
+    const counted = fakeDb(calls(50));
+    expect(await play(counted, free({ id: "openrouter" }).engine)).toBe("waiting");
+    expect(counted.charges).toHaveLength(0);
+    expect(limits(counted)).toEqual(["requests"]);
+  });
+  it("stops when a free engine reports a cost, and when a run makes too many calls", async () => {
+    const f = fakeDb(calls(3, 0.01));
+    expect(await play(f, free({ id: "openrouter" }).engine)).toBe("waiting");
+    expect(limits(f)).toEqual(["charged"]);
+    const long = fakeDb(calls(7));
+    const w = { ...work(long, free({ id: "openrouter" }).engine), maxCalls: 7 };
+    expect(await agentStep(w, "run")).toBe("waiting");
+    expect(limits(long)).toEqual(["calls"]);
   });
 });

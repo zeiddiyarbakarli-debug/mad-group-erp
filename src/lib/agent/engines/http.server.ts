@@ -112,7 +112,12 @@ async function post(
   const s = res.status;
   if (s === 401 || s === 403) throw new EngineError("key", false);
   if (s === 402) throw new EngineError("credit", false);
-  if (s === 429) throw new EngineError("rate", true);
+  if (s === 429) {
+    // Per minute: try again soon. Per day: only the next day helps.
+    const text = await res.text().catch(() => "");
+    const daily = /per[ -_]?day|daily/i.test(text) || Number(res.headers.get("retry-after")) > 3600;
+    throw daily ? new EngineError("quota", false) : new EngineError("rate", true);
+  }
   // OpenRouter answers 404 when no provider meets the data policy. Never retried with a weaker policy.
   if (s === 404) throw new EngineError("policy", false);
   if (s < 500) {
@@ -232,6 +237,10 @@ export function openAiCompatible(o: {
   price: Price;
   maxOutput: number;
   timeoutMs: number;
+  /** A free offer. OpenRouter is also told to refuse any company that would charge for the request. */
+  free?: boolean;
+  /** Invented test data only: also companies that keep the request. Most free offers do. */
+  mayKeep?: boolean;
   /** Where the services differ. OpenRouter: only providers that neither store nor train on the request. */
   dialect: "openrouter" | "openai" | "gemini" | "groq";
 }): CallModel {
@@ -276,7 +285,11 @@ export function openAiCompatible(o: {
         ...(o.dialect === "openrouter"
           ? {
               max_tokens: o.maxOutput,
-              provider: { data_collection: "deny", zdr: true, require_parameters: true },
+              provider: {
+                ...(o.mayKeep ? {} : { data_collection: "deny", zdr: true }),
+                require_parameters: true,
+                ...(o.free ? { max_price: { prompt: 0, completion: 0 } } : {}),
+              },
               usage: { include: true },
             }
           : o.dialect === "gemini"

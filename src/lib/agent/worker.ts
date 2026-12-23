@@ -1,6 +1,14 @@
 import { createClient } from "@supabase/supabase-js";
-import { candidates, engines, routes, type Gateway } from "./gateway.server";
+import {
+  candidates,
+  engines,
+  isInvented,
+  paidApproved,
+  routes,
+  type Gateway,
+} from "./gateway.server";
 import { agentStep, type Limits, type RunStatus } from "./step.server";
+import type { DataClass } from "./engines/types";
 import type { Db } from "./tools";
 
 /**
@@ -27,9 +35,13 @@ const usd = (v: string | undefined) => {
   const n = Number(v);
   return v?.trim() && Number.isFinite(n) && n >= 0 ? n : undefined;
 };
-/** Settings of the worker can only lower the limits kept in the database. */
-const lower = (env: Env): Limits =>
-  Object.fromEntries(
+/**
+ * Settings of the worker can only lower the limits kept in the database. Without an approved paid model they are zero:
+ * then the database itself refuses to set money aside, whatever an engine claims to cost.
+ */
+export const lower = (env: Env): Limits => {
+  if (!paidApproved(env).length) return { month: 0, day: 0, project: 0, run: 0 };
+  return Object.fromEntries(
     Object.entries({
       month: usd(env["MAD_AGENT_MONTHLY_USD"]),
       day: usd(env["MAD_AGENT_DAILY_USD"]),
@@ -37,6 +49,8 @@ const lower = (env: Env): Limits =>
       run: usd(env["MAD_AGENT_RUN_USD"]),
     }).filter(([, v]) => v !== undefined),
   );
+};
+const dataClass = (env: Env) => (isInvented(env) ? "public" : "confidential");
 
 /** Real sessions of the people the runs work for, so the access rules of the database hold for every tool. */
 function people(o: Setup, service: Db) {
@@ -82,7 +96,7 @@ export function describe(env: Env, own?: Gateway) {
   const { ready, states } = engines(env);
   const g = own ?? { engines: ready, routes: routes(env) };
   const can = (kind: "reasoning" | "vision") =>
-    candidates(g, { kind, data: "confidential", vision: kind === "vision", pdf: false }).length > 0;
+    candidates(g, { kind, data: dataClass(env), vision: kind === "vision", pdf: false }).length > 0;
   return {
     ready: can("reasoning"),
     sees: can("vision"),
@@ -107,7 +121,13 @@ async function prepare(o: Setup, service: Db, timeoutSeconds?: number) {
   const told = await service.rpc("me_worker_report", { _state: { ...state, worker: o.worker } });
   if (told.error) throw new Error(told.error.message);
   const gateway = o.gateway ?? { engines: engines(env).ready, routes: routes(env) };
-  return { ready: state.ready, gateway, limits: lower(o.env) };
+  return {
+    ready: state.ready,
+    gateway,
+    limits: lower(o.env),
+    data: dataClass(o.env) as DataClass,
+    maxCalls: Number(o.env["MAD_RUN_CALLS"]) || 200,
+  };
 }
 
 /** Does steps of one run until nothing is ready, the run ends or `more` says no. */

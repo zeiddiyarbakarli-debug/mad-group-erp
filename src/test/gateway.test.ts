@@ -11,6 +11,7 @@ import {
   price,
   routes,
 } from "@/lib/agent/gateway.server";
+import { lower } from "@/lib/agent/worker";
 import { clashes } from "@/lib/engineer/clash";
 import type { Item, Plan } from "@/lib/engineer/plan";
 
@@ -194,6 +195,26 @@ describe("engine formats", () => {
     expect(got[2]!.body).not.toHaveProperty("store");
   });
 
+  it("tells OpenRouter to refuse paid companies, and asks for private handling except for invented data", async () => {
+    answers = [answer({ content: "x" }), answer({ content: "x" })];
+    await compatible({ free: true })(conversation);
+    await compatible({ free: true, mayKeep: true })(conversation);
+    const max_price = { prompt: 0, completion: 0 };
+    expect(got[0]!.body["provider"]).toMatchObject({
+      zdr: true,
+      data_collection: "deny",
+      max_price,
+    });
+    expect(got[1]!.body["provider"]).toEqual({ require_parameters: true, max_price });
+  });
+
+  it("tells a used-up day from a busy minute", async () => {
+    const day = { error: { message: "Rate limit exceeded: free-models-per-day" } };
+    answers = [{ status: 429, body: day }];
+    const e = await compatible()(conversation).catch((x) => x);
+    expect([e.problem, e.passing]).toEqual(["quota", false]);
+  });
+
   it("ends a call when the owner stops the run", async () => {
     const stop = new AbortController();
     stop.abort();
@@ -252,6 +273,8 @@ describe("engine formats", () => {
 
 describe("gateway", () => {
   const FULL = {
+    MAD_PAID_APPROVED:
+      "anthropic:claude-opus-5-6 openrouter:vendor/model openai:some-model gemini:gemini-some-model groq:vendor/some-model",
     MAD_ELIGIBLE_ENGINES: "anthropic openrouter openai gemini groq",
     GEMINI_API_KEY: "d",
     MAD_GEMINI_MODEL: "gemini-some-model",
@@ -303,6 +326,33 @@ describe("gateway", () => {
     );
     // Nothing secret in what the screen receives.
     expect(JSON.stringify(engines(FULL).states)).not.toMatch(/API_KEY|10\.0\.0|"(a|b|c|d|e)"/);
+  });
+
+  it("blocks everything that costs money until that exact model is approved", () => {
+    const { MAD_PAID_APPROVED: _none, ...free } = FULL;
+    // Keys, prices, limits and eligibility are all there, and still nothing external opens.
+    expect(why(free)).toEqual({
+      ...{ anthropic: "paid_blocked", openrouter: "paid_blocked", openai: "paid_blocked" },
+      ...{ gemini: "paid_blocked", groq: "paid_blocked", ollama: null },
+    });
+    expect(why({ ...free, MAD_PAID_APPROVED: "openai:other-model" })["openai"]).toBe(
+      "paid_blocked",
+    );
+    expect(why({ ...free, MAD_PAID_APPROVED: "openai:some-model" })["openai"]).toBe(null);
+    // A free model by name, but only with the price stated as zero.
+    const own = { ...free, MAD_OPENROUTER_MODEL: "vendor/model:free" };
+    expect(why(own)["openrouter"]).toBe(null);
+    expect(why({ ...own, MAD_OPENROUTER_PRICE: "0/1" })["openrouter"]).toBe("paid_blocked");
+    // At Gemini and Groq the account decides, so zero as a price is not enough.
+    const zero = { ...free, MAD_GROQ_PRICE: "0/0", MAD_OPENAI_PRICE: "0/0" };
+    expect(why(zero)).toMatchObject({ groq: "paid_blocked", openai: "paid_blocked" });
+    expect(why({ ...zero, MAD_GROQ_ACCOUNT: "no-billing" })["groq"]).toBe(null);
+    const e = engines(own).ready.find((x) => x.id === "openrouter")!;
+    expect(e).toMatchObject({ free: true, dailyRequests: 50 });
+    expect(highestCost(e, conversation)).toBe(0);
+    // The database gets limits of zero as well, so it refuses to set any money aside.
+    expect(lower(free)).toEqual({ month: 0, day: 0, project: 0, run: 0 });
+    expect(lower(FULL)).toEqual({ month: 20 });
   });
 
   it("accepts only private addresses for a local model", () => {

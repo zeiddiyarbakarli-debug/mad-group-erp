@@ -34,6 +34,10 @@ export type Engine = {
   id: EngineId;
   model: string;
   place: "local" | "external";
+  /** Costs nothing: our own machine, or a free offer. Work begun on a free engine never moves to a paid one. */
+  free: boolean;
+  /** Requests a day (UTC), so a free allowance is not run into blindly. Null for our own machine. */
+  dailyRequests: number | null;
   can: { vision: boolean; pdf: boolean; tools: boolean };
   /** USD per million tokens. Zero for a model on our own machine. */
   price: Price;
@@ -48,8 +52,12 @@ export type Engine = {
   call: CallModel;
 };
 
-/** Short codes for the screen: provider messages can contain account details. */
-export type Problem = "key" | "credit" | "rate" | "request" | "provider" | "policy" | "internal";
+/**
+ * Short codes for the screen: provider messages can contain account details.
+ * quota: the allowance of the day is used up, so trying again soon is useless.
+ */
+export type Problem =
+  "key" | "credit" | "rate" | "quota" | "request" | "provider" | "policy" | "internal";
 export class EngineError extends Error {
   constructor(
     readonly problem: Problem,

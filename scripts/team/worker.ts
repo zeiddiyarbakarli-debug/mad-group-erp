@@ -22,6 +22,9 @@ const practice = Number(process.env["MAD_REHEARSAL"]) || 0;
 if (practice && url.includes(PRODUCTION_REF)) throw new Error("No rehearsals on the LIVE project.");
 if (url.includes(PRODUCTION_REF) && process.env["MAD_WORKER_LIVE"] !== "yes")
   throw new Error("This is the LIVE project. Nothing was started.");
+// Free services that keep requests may see the invented flat only, so never together with the live project.
+if (process.env["MAD_TEST_DATA"] && url.includes(PRODUCTION_REF))
+  throw new Error("MAD_TEST_DATA is for test databases.");
 const stop = new AbortController();
 for (const signal of ["SIGINT", "SIGTERM"] as const)
   process.on(signal, () => {
@@ -35,7 +38,8 @@ const own = {
   url,
   serviceKey: need("SUPABASE_SERVICE_ROLE_KEY"),
   publicKey: need("SUPABASE_PUBLISHABLE_KEY"),
-  env: process.env,
+  // The invented price of a rehearsal needs a limit above zero. No engine has this name, so nothing is opened by it.
+  env: practice ? { ...process.env, MAD_PAID_APPROVED: "rehearsal" } : process.env,
   worker: `own:${hostname()}:${process.pid}`.slice(0, 70),
 };
 /**

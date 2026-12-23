@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ROOM_KINDS } from "@/lib/studio";
 import type { FsBoq, FsDrawing, FsProduct, FsProject, FsRoom, FsStep } from "@/lib/studio";
-import { DXF_MAX_BYTES, readDxf } from "@/lib/engineer/dxf";
+import { DXF_MAX_BYTES, readDxf, type DxfResult } from "@/lib/engineer/dxf";
 import { draftQuantities, review, type ProjectInput } from "@/lib/engineer/engine";
 import {
   checkPlan,
@@ -332,6 +332,36 @@ export function compareReadings(p: ProjectInput, read: z.infer<typeof readingInp
     }
   return out;
 }
+const KIND_OF_CODE = new Map(
+  (Object.keys(POINT_KINDS) as PointKind[]).map((k) => [POINT_KINDS[k].code as string, k]),
+);
+/** What the saved plan and the file do not agree on, by calculation. Nothing listed means nothing found. */
+function dxfDifferences(plan: Plan, dxf: DxfResult, symbols: { kind: PointKind | null }[]) {
+  const out: string[] = [];
+  const left = [...plan.rooms];
+  for (const r of dxf.rooms) {
+    const at = left.findIndex((x) => x.name === r.name);
+    if (at < 0) {
+      out.push(`${r.name ?? "unnamed room"}: in the file, not in the plan under this name`);
+      continue;
+    }
+    const area = figures(plan, left.splice(at, 1)[0]!).area ?? 0;
+    if (Math.abs(area - r.area_m2) > 0.02)
+      out.push(`${r.name}: ${r.area_m2} m2 in the file, ${area} m2 in the plan`);
+  }
+  for (const r of left) out.push(`${r.name}: in the plan, not in the file under this name`);
+  for (const kind of ["door", "window"] as const) {
+    const [a, b] = [dxf.openings, plan.openings].map(
+      (l) => l.filter((o) => o.kind === kind).length,
+    );
+    if (a !== b) out.push(`${kind}s: ${a} in the file, ${b} in the plan`);
+  }
+  for (const kind of KIND_OF_CODE.values()) {
+    const [a, b] = [symbols, plan.points].map((l) => l.filter((p) => p.kind === kind).length);
+    if (a !== b) out.push(`${kind} points: ${a} in the file, ${b} in the plan`);
+  }
+  return out;
+}
 /** What a refused plan has to change. The codes alone were not enough for a small model. */
 const PLAN_HELP: Record<string, string> = {
   overlap:
@@ -559,7 +589,7 @@ export const AGENT_TOOLS = {
     },
   ),
   read_dxf: tool(
-    "Measure the closed room outlines in a DXF drawing exactly. Returns layers and, per room, name, corners in metres (x right, y down), area and perimeter. If the file states no unit, pass metres_per_unit only when the owner or the drawing states it.",
+    "Measure a DXF drawing exactly. Returns, in metres (x right, y down) as save_plan and propose_services take them: per room the name, corners, area and perimeter; doors and windows drawn along a wall, with room, wall, from_start_m and width_m; and the symbols with layer, code and position. kind is given only where the code is one of ours; otherwise decide from layer and code, or list it as missing. Copy the numbers unchanged. When a plan is saved, differences between it and the file are listed too. If the file states no unit, pass metres_per_unit only when the owner or the drawing states it.",
     z.object({
       drawing_id: drawingRef,
       layer: z.string().max(200).nullable(),
@@ -582,6 +612,15 @@ export const AGENT_TOOLS = {
         found = readDxf(text, { ...unit, layer: layer.name });
       }
       const top = Math.max(0, ...found.rooms.flatMap((r) => r.outline.map((p) => p[1])));
+      const down = (v: number) => Math.round((top - v) * 1000) / 1000;
+      const symbols = found.symbols.map((x) => ({
+        layer: x.layer,
+        code: x.code,
+        kind: KIND_OF_CODE.get(x.code ?? "") ?? null,
+        x: x.x,
+        y: down(x.y),
+      }));
+      const { plan } = await loadInput(ctx.db, ctx.fsId);
       ctx.log("dxf", { drawing: d.drawing_number, rooms: found.rooms.length });
       return {
         content: {
@@ -594,11 +633,20 @@ export const AGENT_TOOLS = {
             layer: r.layer,
             area_m2: r.area_m2,
             perimeter_m: r.perimeter_m,
-            corners: r.outline.map(([x, y]) => [
-              Math.round(x * 1000) / 1000,
-              Math.round((top - y) * 1000) / 1000,
-            ]),
+            corners: r.outline.map(([x, y]) => [Math.round(x * 1000) / 1000, down(y)]),
           })),
+          openings: found.openings.slice(0, 200).map((o) => ({
+            kind: o.kind,
+            room: found.rooms[o.room]!.name ?? `room ${o.room + 1} of this list`,
+            wall: o.wall,
+            from_start_m: o.from_start_m,
+            width_m: o.width_m,
+          })),
+          openings_not_placed: found.openingsNotPlaced,
+          symbols: symbols.slice(0, 400),
+          ...(plan
+            ? { differences_from_saved_plan: dxfDifferences(plan.plan, found, symbols) }
+            : {}),
         },
       };
     },

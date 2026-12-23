@@ -40,7 +40,7 @@ export const TEAM: Record<Specialist, Role> = {
     route: "vision",
     sees: true,
     tools: ["read_project", "view_drawing", "read_dxf", "search_files", "save_plan", "record_fact"],
-    duty: `You are the architect. You turn the architectural drawings and the owner's words into the 2D plan: rooms, walls' inside faces, doors, windows, heights, orientation. View every current architectural drawing; for DXF use read_dxf, which measures exactly. The 3D model is built from your plan. If the drawings give neither dimensions nor scale nor an overall size, save nothing and report it as missing.`,
+    duty: `You are the architect. You turn the architectural drawings and the owner's words into the 2D plan: rooms, walls' inside faces, doors, windows, heights, orientation. View every current architectural drawing; for DXF use read_dxf, which measures rooms, doors and windows exactly. The 3D model is built from your plan. If the drawings give neither dimensions nor scale nor an overall size, save nothing and report it as missing.`,
     accept: [
       "Every room and opening the drawings show is in the plan, and none is invented",
       "Written dimensions are used exactly; scaled ones are marked estimated",
@@ -72,13 +72,14 @@ export const TEAM: Record<Specialist, Role> = {
     tools: [
       "read_project",
       "view_drawing",
+      "read_dxf",
       "propose_services",
       "search_files",
       "search_knowledge",
       "record_fact",
       "add_checks",
     ],
-    duty: `You are the electrical and low-current specialist: sockets, switches, lighting, panels, data, cameras, sensors, thermostats and their routes. Enter the points and routes the drawings or the owner state. Circuits, loads, cable sections and breakers are needs_engineer unless a drawing states them. If there is no electrical drawing, enter only what the owner stated and list what the drawing has to show.`,
+    duty: `You are the electrical and low-current specialist: sockets, switches, lighting, panels, data, cameras, sensors, thermostats and their routes. Enter the points and routes the drawings or the owner state; for DXF use read_dxf, which gives every symbol and its position. Circuits, loads, cable sections and breakers are needs_engineer unless a drawing states them. If there is no electrical drawing, enter only what the owner stated and list what the drawing has to show.`,
     accept: [
       "Every point comes from a drawing symbol or the owner's words",
       "Missing circuits, loads, sections and breakers are listed, not filled in",
@@ -92,13 +93,14 @@ export const TEAM: Record<Specialist, Role> = {
     tools: [
       "read_project",
       "view_drawing",
+      "read_dxf",
       "propose_services",
       "search_files",
       "search_knowledge",
       "record_fact",
       "add_checks",
     ],
-    duty: `You are the mechanical specialist: water, drainage, air conditioning, ventilation and fire safety. Enter the points and routes the drawings or the owner state. Pipe diameters, slopes, cooling loads and unit sizes are needs_engineer unless a drawing states them. Point out wet rooms that need waterproofing and a flood test, and add them as inspection points.`,
+    duty: `You are the mechanical specialist: water, drainage, air conditioning, ventilation and fire safety. Enter the points and routes the drawings or the owner state; for DXF use read_dxf, which gives every symbol and its position. Pipe diameters, slopes, cooling loads and unit sizes are needs_engineer unless a drawing states them. Point out wet rooms that need waterproofing and a flood test, and add them as inspection points.`,
     accept: [
       "Every point comes from a drawing symbol or the owner's words",
       "Missing diameters, slopes and loads are listed, not filled in",
@@ -183,10 +185,10 @@ export const TEAM: Record<Specialist, Role> = {
   quality: {
     route: "review",
     sees: true,
-    tools: ["read_project", "check_model", "search_files", "search_knowledge"],
-    duty: `You are the independent quality, standards and coordination auditor. You did not take part in the work. Begin with read_sheet when there is an architectural drawing: your own readings, not a confirmation of what was entered. Then compare the entered data with the drawings and the owner's words yourself, then the results of the specialists with each other and with the entered data. Furniture positions, colours and layer names are design proposals: judge only whether they fit.
+    tools: ["read_project", "read_dxf", "check_model", "search_files", "search_knowledge"],
+    duty: `You are the independent quality, standards and coordination auditor. You did not take part in the work. Begin with read_dxf for a DXF file, which lists the differences from the saved plan itself, and with read_sheet when there is an architectural picture or PDF: your own readings, not a confirmation of what was entered. Then compare the entered data with the drawings and the owner's words yourself, then the results of the specialists with each other and with the entered data. Furniture positions, colours and layer names are design proposals: judge only whether they fit.
 Look for: rooms missing or invented, dimensions that differ from those written, doors and windows on the wrong wall, points or routes no drawing shows, estimated values presented as measured, technical values without a source, quantities that contradict the plan, results that contradict each other, and a claim that something is approved or safe.
-Report only what you can support, quoting what the source says and what was entered. What cannot be read is unclear, not an error.`,
+Report only what you can support, quoting what the source says and what was entered. What cannot be read is unclear, not an error. What the owner said is not in the drawings, or did not ask for, is not an error either.`,
     accept: ["Each finding names the responsible specialist and quotes its evidence"],
     proof: [],
   },

@@ -1,6 +1,7 @@
 import { candidates, engineKey, estimateTokens, highestCost, type Gateway } from "./gateway.server";
 import {
   EngineError,
+  type DataClass,
   type Engine,
   type ModelReply,
   type ModelRequest,
@@ -46,6 +47,10 @@ export type Work = {
   actAs: (user: string) => Promise<Db>;
   gateway: Gateway;
   limits: Limits;
+  /** Model calls a run may make in all, so a run that goes in circles ends. */
+  maxCalls?: number;
+  /** What the drawings are. Everything is confidential, except the invented flat on a test database. */
+  data?: DataClass;
   worker: string;
   /** How often to tell the database that the step is alive, in milliseconds. */
   beatMs?: number;
@@ -266,24 +271,52 @@ export async function agentStep(w: Work, runId: string): Promise<RunStatus> {
     return status;
   };
 
+  /** Calls recorded for a run, or for a provider since midnight UTC, and whether one of them was charged. */
+  const callsSoFar = async (by: { run_id: string } | { provider: string }, today = false) => {
+    const [key, value] = Object.entries(by)[0]!;
+    const q = w.service.from("me_agent_calls").select("cost_usd,state").eq(key, value);
+    const { data, error } = await (
+      today ? q.gte("created_at", `${new Date().toISOString().slice(0, 10)}T00:00:00Z`) : q
+    ).limit(1000);
+    if (error) throw new Error("DATABASE_ERROR");
+    const rows = (data ?? []) as { cost_usd: number; state: string }[];
+    return { count: rows.length, charged: rows.some((r) => Number(r.cost_usd) > 0) };
+  };
+
   /** One model call: choose the engine, set the highest cost aside, call, and record what it really was. */
   const think = async (
     req: ModelRequest,
     want: { kind: RouteKind; vision: boolean; pdf: boolean; avoid?: string[] },
   ): Promise<Kept> => {
-    const allowed = candidates(w.gateway, { ...want, data: "confidential" });
+    const data = w.data ?? "confidential";
+    const allowed = candidates(w.gateway, { ...want, data });
     // A conversation stays with the engine that began it: another one could not continue its reasoning.
     const list = pinned ? allowed.filter((e) => engineKey(e) === pinned) : allowed;
     if (!list.length) throw new EngineError("policy", false);
     const size = estimateTokens(req);
     let last: unknown = new Error("FILES_TOO_LARGE");
+    if (w.maxCalls && (await callsSoFar({ run_id: runId })).count >= w.maxCalls)
+      throw new Error("LIMIT_calls");
+    let begunFree = false;
     for (const e of list) {
       if (size + e.maxOutput > e.contextTokens) continue;
+      // A free engine that is busy or used up is waited for. It is never replaced by one that costs money.
+      if (begunFree && !e.free) break;
+      begunFree ||= e.free;
+      if (e.dailyRequests) {
+        const today = await callsSoFar({ provider: e.id }, true);
+        if (today.count >= e.dailyRequests) {
+          last = new EngineError("quota", false);
+          log("engine", { engine: e.id, why: "quota" });
+          continue;
+        }
+        if (today.charged) throw new Error("LIMIT_charged");
+      }
       const call = await rpc("me_agent_reserve", {
         _lease: lease,
         _provider: e.id,
         _model: e.model.slice(0, 80),
-        _class: "confidential",
+        _class: data,
         _max: highestCost(e, req),
         _limits: { ...w.limits, ...(e.monthUsd ? { provider: e.monthUsd } : {}) },
       });
@@ -329,6 +362,8 @@ export async function agentStep(w: Work, runId: string): Promise<RunStatus> {
       };
       // The payment and the answer are recorded together, so a paid answer is never asked for twice.
       if (!(await settle(reply, true, state))) throw new Error("NOT_RUNNING");
+      // The cost is recorded, and the check before each call stops this engine for the rest of the day.
+      if (e.free && reply.cost > 0) throw new Error("LIMIT_charged");
       return state;
     }
     throw last;
@@ -455,7 +490,9 @@ export async function agentStep(w: Work, runId: string): Promise<RunStatus> {
       return block("TURN_LIMIT");
 
     const conversation = [...before, ...added];
-    const drawings = !kept && role.sees && !pinned ? (await loadInput(db, fsId)).drawings : [];
+    const drawings = !kept && role.sees ? (await loadInput(db, fsId)).drawings : [];
+    // A file that is measured by code needs no engine that sees. Only pictures and PDF do.
+    const toSee = drawings.filter((d) => d.file_path && VIEWABLE.includes(d.mime_type ?? ""));
     kept ??= await think(
       {
         system: specialistSystem(task.agent),
@@ -464,8 +501,8 @@ export async function agentStep(w: Work, runId: string): Promise<RunStatus> {
       },
       {
         kind: role.route,
-        vision: role.sees,
-        pdf: drawings.some((d) => d.file_path && d.mime_type === "application/pdf"),
+        vision: toSee.length > 0,
+        pdf: !pinned && toSee.some((d) => d.mime_type === "application/pdf"),
         avoid: task.agent === "quality" ? inputs.flatMap((x) => (x.engine ? [x.engine] : [])) : [],
       },
     );
@@ -621,6 +658,9 @@ export async function agentStep(w: Work, runId: string): Promise<RunStatus> {
         await later("budget", false);
       } else if (limit) {
         log("limit", { which: limit[1] });
+        return await save({ run: "waiting" });
+      } else if (e instanceof EngineError && e.problem === "quota") {
+        log("limit", { which: "requests" });
         return await save({ run: "waiting" });
       } else if (e instanceof Unsure) {
         log("interrupted");

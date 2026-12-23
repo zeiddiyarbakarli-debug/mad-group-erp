@@ -36,6 +36,8 @@ const engine = (answer: (c: Case, n: number) => unknown, more: Partial<Engine> =
     approved: [],
     data: "confidential",
     monthUsd: null,
+    free: true,
+    dailyRequests: null,
     call,
     ...more,
   };

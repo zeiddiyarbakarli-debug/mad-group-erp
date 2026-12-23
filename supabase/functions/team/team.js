@@ -146,8 +146,10 @@ async function post(url, body, headers, ms, stop) {
     throw new EngineError("key", !1);
   if (s === 402)
     throw new EngineError("credit", !1);
-  if (s === 429)
-    throw new EngineError("rate", !0);
+  if (s === 429) {
+    let text = await res.text().catch(() => "");
+    throw /per[ -_]?day|daily/i.test(text) || Number(res.headers.get("retry-after")) > 3600 ? new EngineError("quota", !1) : new EngineError("rate", !0);
+  }
   if (s === 404)
     throw new EngineError("policy", !1);
   if (s < 500) {
@@ -261,7 +263,11 @@ function openAiCompatible(o) {
       messages,
       ...o.dialect === "openrouter" ? {
         max_tokens: o.maxOutput,
-        provider: { data_collection: "deny", zdr: !0, require_parameters: !0 },
+        provider: {
+          ...o.mayKeep ? {} : { data_collection: "deny", zdr: !0 },
+          require_parameters: !0,
+          ...o.free ? { max_price: { prompt: 0, completion: 0 } } : {}
+        },
         usage: { include: !0 }
       } : o.dialect === "gemini" ? { max_tokens: o.maxOutput } : { max_completion_tokens: o.maxOutput },
       ...o.dialect === "openai" ? { store: !1 } : {},
@@ -336,8 +342,9 @@ function isPrivateAddress(v) {
   let h = u.hostname;
   return h === "localhost" || h === "[::1]" || /^127\.\d+\.\d+\.\d+$/.test(h) || /^10\.\d+\.\d+\.\d+$/.test(h) || /^192\.168\.\d+\.\d+$/.test(h) || /^172\.(1[6-9]|2\d|3[01])\.\d+\.\d+$/.test(h);
 }
+var paidApproved = (env) => words(env.MAD_PAID_APPROVED), isInvented = (env) => env.MAD_TEST_DATA === "invented";
 function engines(env) {
-  let trusted = new Set(words(env.MAD_CONFIDENTIAL_ENGINES ?? "anthropic")), eligible = new Set(words(env.MAD_ELIGIBLE_ENGINES)), hasLimit = usd(env.MAD_AGENT_MONTHLY_USD) !== null, ready = [], states = [], add = (why, model, make, off) => {
+  let trusted = new Set(words(env.MAD_CONFIDENTIAL_ENGINES ?? "anthropic")), eligible = new Set(words(env.MAD_ELIGIBLE_ENGINES)), paid = new Set(paidApproved(env)), hasLimit = usd(env.MAD_AGENT_MONTHLY_USD) !== null, ready = [], states = [], add = (why, model, make, off) => {
     let e = why ? null : make();
     if (e)
       ready.push(e);
@@ -348,11 +355,13 @@ function engines(env) {
       id: "anthropic",
       place: "external",
       approved: kinds("MAD_ANTHROPIC_TASKS", ROUTE_KINDS),
-      data: trusted.has("anthropic") ? "confidential" : "internal"
+      data: trusted.has("anthropic") ? "confidential" : "internal",
+      free: !1
     };
-    add(!eligible.has("anthropic") ? "not_eligible" : !env.ANTHROPIC_API_KEY ? "no_key" : !hasLimit ? "no_limit" : null, CLAUDE, () => ({
+    add(!eligible.has("anthropic") ? "not_eligible" : !env.ANTHROPIC_API_KEY ? "no_key" : !paid.has(`anthropic:${CLAUDE}`) ? "paid_blocked" : !hasLimit ? "no_limit" : null, CLAUDE, () => ({
       ...off,
       model: CLAUDE,
+      dailyRequests: null,
       can: { vision: !0, pdf: !0, tools: !0 },
       price: CLAUDE_MAX_PRICE,
       maxOutput: CLAUDE_MAX_OUTPUT,
@@ -366,11 +375,13 @@ function engines(env) {
       id: "ollama",
       place: "local",
       approved: kinds("MAD_OLLAMA_TASKS"),
-      data: "confidential"
+      data: "confidential",
+      free: !0
     }, contextTokens = whole(env.MAD_OLLAMA_CONTEXT, 16384), maxOutput = Math.min(4096, Math.floor(contextTokens / 3));
     add(!model ? "no_model" : !isPrivateAddress(url) ? "bad_address" : null, model, () => ({
       ...off,
       model,
+      dailyRequests: null,
       can: { vision: /vl|vision|llava|gemma/i.test(model), pdf: !1, tools: !0 },
       price: { input: 0, cacheWrite: 0, cacheRead: 0, output: 0 },
       maxOutput,
@@ -385,15 +396,17 @@ function engines(env) {
     { id: "gemini", url: "https://generativelanguage.googleapis.com/v1beta/openai" },
     { id: "groq", url: "https://api.groq.com/openai/v1" }
   ]) {
-    let up = x.id.toUpperCase(), key = env[`${up}_API_KEY`], model = env[`MAD_${up}_MODEL`] || null, cost = price(env[`MAD_${up}_PRICE`]), off = {
+    let up = x.id.toUpperCase(), key = env[`${up}_API_KEY`], model = env[`MAD_${up}_MODEL`] || null, cost = price(env[`MAD_${up}_PRICE`]), free = cost?.input === 0 && cost.output === 0 && (x.id === "openrouter" ? /:free$/.test(model ?? "") : x.id !== "openai" && env[`MAD_${up}_ACCOUNT`] === "no-billing"), off = {
       id: x.id,
       place: "external",
       approved: kinds(`MAD_${up}_TASKS`),
-      data: trusted.has(x.id) ? "confidential" : "public"
+      data: trusted.has(x.id) ? "confidential" : "public",
+      free
     }, maxOutput = whole(env[`MAD_${up}_MAX_OUTPUT`], 8192);
-    add(!eligible.has(x.id) ? "not_eligible" : !key ? "no_key" : !model ? "no_model" : /^openrouter\/|(^|[-/])latest$/.test(model) ? "bad_model" : !cost ? "no_price" : !hasLimit ? "no_limit" : null, model, () => ({
+    add(!eligible.has(x.id) ? "not_eligible" : !key ? "no_key" : !model ? "no_model" : /^openrouter\/|(^|[-/])latest$/.test(model) ? "bad_model" : !cost ? "no_price" : !free && !paid.has(`${x.id}:${model}`) ? "paid_blocked" : !free && !hasLimit ? "no_limit" : null, model, () => ({
       ...off,
       model,
+      dailyRequests: free ? whole(env[`MAD_${up}_DAILY_REQUESTS`], 50) : null,
       can: { vision: env[`MAD_${up}_VISION`] === "yes", pdf: !1, tools: !0 },
       price: cost,
       maxOutput,
@@ -406,7 +419,9 @@ function engines(env) {
         model,
         price: cost,
         maxOutput,
-        timeoutMs
+        timeoutMs,
+        free,
+        mayKeep: isInvented(env)
       })
     }), off);
   }
@@ -1043,10 +1058,8 @@ var ENGINEER_LABELS = {
   enK_review: ["تدقيق", "review"],
   enNotApproved: ["لم يُعتمد لأي عمل بعد", "Not approved for any work yet"],
   enW_no_key: ["لا يوجد مفتاح", "No key"],
-  enW_not_eligible: [
-    "بانتظار التأكد أن المزود يخدم بلدنا وشركتنا",
-    "Waiting for confirmation that the provider serves our country and company"
-  ],
+  enW_not_eligible: ["لم يفعّله صاحب العمل", "Not switched on by the owner"],
+  enW_paid_blocked: ["مدفوع، ولم يوافق عليه صاحب العمل", "Paid, and not approved by the owner"],
   enW_no_limit: ["لا يوجد حد إنفاق شهري", "No monthly limit"],
   enW_no_model: ["لم يُحدد النموذج", "No model stated"],
   enW_bad_model: ["نموذج متغير غير مسموح", "A changing model is not allowed"],
@@ -1212,6 +1225,15 @@ var ENGINEER_LABELS = {
   agW_project: ["حد المشروع", "Project limit"],
   agW_run: ["حد المهمة", "Task limit"],
   agW_provider: ["حد المزود", "Provider limit"],
+  agW_requests: [
+    "انتهت الطلبات المجانية لهذا اليوم. اضغط متابعة غداً، ولم يُستخدم أي نموذج مدفوع",
+    "Today's free requests are used up. Press Continue tomorrow; no paid model was used"
+  ],
+  agW_calls: ["بلغ أقصى عدد من الطلبات لهذه المهمة", "Most requests for one task reached"],
+  agW_charged: [
+    "سجّل المزود كلفة على نموذج مجاني، فتوقف العمل",
+    "The provider charged for a free model, so the work stopped"
+  ],
   agL_assign: ["وزّع العمل", "Assigned work"],
   agL_task: ["بدأ", "Began"],
   agL_result: ["سلّم نتيجته", "Handed in the result"],
@@ -1224,7 +1246,7 @@ var ENGINEER_LABELS = {
   agL_left_out: ["مذكور في طلبك ولم يُكلَّف به أحد", "Named by you, given to nobody"],
   agL_engine: ["محرك لم يستجب", "An engine did not answer"],
   agL_error: ["خطوة لم تنجح", "A step did not work"],
-  agL_limit: ["بلغ حد الإنفاق", "Spending limit reached"],
+  agL_limit: ["بلغ الحد", "Limit reached"],
   agL_failed: ["توقف العمل", "Work stopped"],
   agRooms: ["غرف", "rooms"],
   agEstimated: ["أبعاد مقدّرة", "Estimated dimensions"],
@@ -1790,12 +1812,36 @@ function rectangle(pts) {
     return a.l > 0 && b.l > 0 && Math.abs((a.x * b.x + a.y * b.y) / (a.l * b.l)) < 0.005;
   }) ? [Math.max(v[0].l, v[1].l), Math.min(v[0].l, v[1].l)] : null;
 }
-var clean = (t) => t.replace(/\\U\+([0-9A-Fa-f]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16))).replace(/\\P/g, " ").replace(/\\[A-Za-z][^;\\]*;/g, "").replace(/[{}]/g, "").replace(/\s+/g, " ").trim().slice(0, 120);
+var clean = (t) => t.replace(/\\U\+([0-9A-Fa-f]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16))).replace(/\\P/g, " ").replace(/\\[A-Za-z][^;\\]*;/g, "").replace(/[{}]/g, "").replace(/\s+/g, " ").trim().slice(0, 120), OPENING_LAYERS = [
+  { kind: "door", name: /door|\bdr\b|باب|أبواب|ابواب/i },
+  { kind: "window", name: /window|glaz|\bwin\b|شباك|شبابيك|نافذ|نوافذ/i }
+], openingKind = (layer) => OPENING_LAYERS.find((x) => x.name.test(layer))?.kind;
+function wallOf(p, q, rooms) {
+  let best = null;
+  return rooms.forEach((r, room) => r.outline.forEach(([ax, ay], wall) => {
+    let [bx, by] = r.outline[(wall + 1) % r.outline.length], length = Math.hypot(bx - ax, by - ay);
+    if (!length)
+      return;
+    let [ux, uy] = [(bx - ax) / length, (by - ay) / length], along = [p, q].map((t) => (t.x - ax) * ux + (t.y - ay) * uy), away = [p, q].map((t) => (t.x - ax) * uy - (t.y - ay) * ux), [from, to] = [Math.min(...along), Math.max(...along)], far = Math.max(...away.map(Math.abs));
+    if (Math.abs(away[0] - away[1]) > 0.02 || far > 0.35)
+      return;
+    if (from < -0.02 || to > length + 0.02 || to - from < 0.3)
+      return;
+    if (!best || far < best.far - 0.001)
+      best = {
+        room,
+        wall,
+        from_start_m: round(Math.max(0, from), 3),
+        width_m: round(to - from, 3),
+        far
+      };
+  })), best;
+}
 function readDxf(text, opts = {}) {
   let doc = new DxfParser().parseSync(text);
   if (!doc)
     throw Error("DXF_UNREADABLE");
-  let code = Number(doc.header?.$INSUNITS ?? 0), stated = UNIT_M[code] ?? (text.slice(0, 200).includes(DXF_METRES) ? 1 : null), unit = opts.unitM ?? stated, shapes = [], labels = [];
+  let code = Number(doc.header?.$INSUNITS ?? 0), stated = UNIT_M[code] ?? (text.slice(0, 200).includes(DXF_METRES) ? 1 : null), unit = opts.unitM ?? stated, shapes = [], labels = [], texts = [], lines = [], marks = [];
   for (let raw of doc.entities) {
     let e = raw;
     if ((e.type === "LWPOLYLINE" || e.type === "POLYLINE") && e.shape && e.vertices?.length) {
@@ -1807,9 +1853,16 @@ function readDxf(text, opts = {}) {
         shapes.push({ layer: e.layer, pts, area });
     } else if ((e.type === "TEXT" || e.type === "MTEXT") && e.text) {
       let at = e.startPoint ?? e.position, t = clean(e.text);
+      if (at && t)
+        texts.push({ x: at.x, y: at.y, text: t, layer: e.layer });
       if (at && t && /\p{L}/u.test(t))
         labels.push({ x: at.x, y: at.y, text: t });
-    }
+    } else if (e.type === "LINE" && e.vertices?.length === 2)
+      lines.push({ layer: e.layer, p: e.vertices[0], q: e.vertices[1] });
+    else if (e.type === "CIRCLE" && e.center)
+      marks.push({ x: e.center.x, y: e.center.y, layer: e.layer, block: null });
+    else if (e.type === "INSERT" && e.position)
+      marks.push({ x: e.position.x, y: e.position.y, layer: e.layer, block: e.name ?? null });
   }
   let count = /* @__PURE__ */ new Map;
   shapes.forEach((s) => count.set(s.layer, (count.get(s.layer) ?? 0) + 1));
@@ -1834,7 +1887,46 @@ function readDxf(text, opts = {}) {
   }).filter((r) => r.area_m2 > 0).sort((a, b) => b.area_m2 - a.area_m2);
   if (rooms.some((r) => !r.name))
     warnings.push("unnamed");
-  return { metresPerUnit: unit, unitStated: stated !== null, layers, rooms, warnings };
+  let openings = [], notPlaced = /* @__PURE__ */ new Map, missed = (layer) => void notPlaced.set(layer, (notPlaced.get(layer) ?? 0) + 1), symbols = [];
+  if (unit) {
+    let metres = (p) => ({ x: p.x * unit, y: p.y * unit });
+    for (let l of lines) {
+      let kind = openingKind(l.layer);
+      if (!kind)
+        continue;
+      let at = wallOf(metres(l.p), metres(l.q), rooms);
+      if (!at) {
+        missed(l.layer);
+        continue;
+      }
+      let { far: _far, ...where } = at;
+      if (!openings.some((o) => o.kind === kind && o.room === where.room && o.wall === where.wall && Math.abs(o.from_start_m - where.from_start_m) < 0.05 && Math.abs(o.width_m - where.width_m) < 0.05))
+        openings.push({ kind, layer: l.layer, ...where });
+    }
+    for (let k of marks) {
+      if (openingKind(k.layer)) {
+        missed(k.layer);
+        continue;
+      }
+      let near = texts.filter((t) => t.layer === k.layer).map((t) => ({ t, d: Math.hypot(t.x - k.x, t.y - k.y) * unit })).filter((x) => x.d <= 0.35).sort((a, b) => a.d - b.d)[0], at = metres(k);
+      symbols.push({
+        layer: k.layer,
+        code: k.block ?? near?.t.text ?? null,
+        x: round(at.x, 3),
+        y: round(at.y, 3)
+      });
+    }
+  }
+  return {
+    metresPerUnit: unit,
+    unitStated: stated !== null,
+    layers,
+    rooms,
+    openings,
+    openingsNotPlaced: [...notPlaced].map(([layer, n]) => ({ layer, count: n })),
+    symbols,
+    warnings
+  };
 }
 
 // src/lib/engineer/plan.ts
@@ -2706,6 +2798,33 @@ function compareReadings(p, read) {
     }
   return out;
 }
+var KIND_OF_CODE = new Map(Object.keys(POINT_KINDS).map((k) => [POINT_KINDS[k].code, k]));
+function dxfDifferences(plan, dxf, symbols) {
+  let out = [], left = [...plan.rooms];
+  for (let r of dxf.rooms) {
+    let at = left.findIndex((x) => x.name === r.name);
+    if (at < 0) {
+      out.push(`${r.name ?? "unnamed room"}: in the file, not in the plan under this name`);
+      continue;
+    }
+    let area = figures(plan, left.splice(at, 1)[0]).area ?? 0;
+    if (Math.abs(area - r.area_m2) > 0.02)
+      out.push(`${r.name}: ${r.area_m2} m2 in the file, ${area} m2 in the plan`);
+  }
+  for (let r of left)
+    out.push(`${r.name}: in the plan, not in the file under this name`);
+  for (let kind of ["door", "window"]) {
+    let [a, b] = [dxf.openings, plan.openings].map((l) => l.filter((o) => o.kind === kind).length);
+    if (a !== b)
+      out.push(`${kind}s: ${a} in the file, ${b} in the plan`);
+  }
+  for (let kind of KIND_OF_CODE.values()) {
+    let [a, b] = [symbols, plan.points].map((l) => l.filter((p) => p.kind === kind).length);
+    if (a !== b)
+      out.push(`${kind} points: ${a} in the file, ${b} in the plan`);
+  }
+  return out;
+}
 var PLAN_HELP = {
   overlap: "both rooms cover the same ground. All rooms share one origin, so place each where the sheet shows it",
   opening_high: "sill_m plus height_m is more than the room height. A door has sill_m 0",
@@ -2827,7 +2946,7 @@ var AGENT_TOOLS = {
       throw Error("The engine used for this task cannot open PDF files; report it as missing");
     return ctx.log("view", { drawing: d.drawing_number }), { content: [{ type: "mad_drawing", id: d.id }] };
   }),
-  read_dxf: tool("Measure the closed room outlines in a DXF drawing exactly. Returns layers and, per room, name, corners in metres (x right, y down), area and perimeter. If the file states no unit, pass metres_per_unit only when the owner or the drawing states it.", z.object({
+  read_dxf: tool("Measure a DXF drawing exactly. Returns, in metres (x right, y down) as save_plan and propose_services take them: per room the name, corners, area and perimeter; doors and windows drawn along a wall, with room, wall, from_start_m and width_m; and the symbols with layer, code and position. kind is given only where the code is one of ours; otherwise decide from layer and code, or list it as missing. Copy the numbers unchanged. When a plan is saved, differences between it and the file are listed too. If the file states no unit, pass metres_per_unit only when the owner or the drawing states it.", z.object({
     drawing_id: drawingRef,
     layer: z.string().max(200).nullable(),
     metres_per_unit: m.positive().nullable()
@@ -2842,7 +2961,13 @@ var AGENT_TOOLS = {
         throw Error(`No closed outlines on layer ${i.layer}. Layers with outlines: ${layers.map((l) => `${l.name} (${l.closed})`).join(", ") || "none"}. Name one of these, or null for all`);
       found = readDxf(text, { ...unit, layer: layer.name });
     }
-    let top = Math.max(0, ...found.rooms.flatMap((r) => r.outline.map((p) => p[1])));
+    let top = Math.max(0, ...found.rooms.flatMap((r) => r.outline.map((p) => p[1]))), down = (v) => Math.round((top - v) * 1000) / 1000, symbols = found.symbols.map((x) => ({
+      layer: x.layer,
+      code: x.code,
+      kind: KIND_OF_CODE.get(x.code ?? "") ?? null,
+      x: x.x,
+      y: down(x.y)
+    })), { plan } = await loadInput(ctx.db, ctx.fsId);
     return ctx.log("dxf", { drawing: d.drawing_number, rooms: found.rooms.length }), {
       content: {
         unit_known: found.metresPerUnit !== null,
@@ -2854,11 +2979,18 @@ var AGENT_TOOLS = {
           layer: r.layer,
           area_m2: r.area_m2,
           perimeter_m: r.perimeter_m,
-          corners: r.outline.map(([x, y]) => [
-            Math.round(x * 1000) / 1000,
-            Math.round((top - y) * 1000) / 1000
-          ])
-        }))
+          corners: r.outline.map(([x, y]) => [Math.round(x * 1000) / 1000, down(y)])
+        })),
+        openings: found.openings.slice(0, 200).map((o) => ({
+          kind: o.kind,
+          room: found.rooms[o.room].name ?? `room ${o.room + 1} of this list`,
+          wall: o.wall,
+          from_start_m: o.from_start_m,
+          width_m: o.width_m
+        })),
+        openings_not_placed: found.openingsNotPlaced,
+        symbols: symbols.slice(0, 400),
+        ...plan ? { differences_from_saved_plan: dxfDifferences(plan.plan, found, symbols) } : {}
       }
     };
   }),
@@ -3387,7 +3519,7 @@ var noPlan = (p) => p.plan ? null : "لا يوجد مخطط ثنائي الأب�
     route: "vision",
     sees: !0,
     tools: ["read_project", "view_drawing", "read_dxf", "search_files", "save_plan", "record_fact"],
-    duty: "You are the architect. You turn the architectural drawings and the owner's words into the 2D plan: rooms, walls' inside faces, doors, windows, heights, orientation. View every current architectural drawing; for DXF use read_dxf, which measures exactly. The 3D model is built from your plan. If the drawings give neither dimensions nor scale nor an overall size, save nothing and report it as missing.",
+    duty: "You are the architect. You turn the architectural drawings and the owner's words into the 2D plan: rooms, walls' inside faces, doors, windows, heights, orientation. View every current architectural drawing; for DXF use read_dxf, which measures rooms, doors and windows exactly. The 3D model is built from your plan. If the drawings give neither dimensions nor scale nor an overall size, save nothing and report it as missing.",
     accept: [
       "Every room and opening the drawings show is in the plan, and none is invented",
       "Written dimensions are used exactly; scaled ones are marked estimated",
@@ -3419,13 +3551,14 @@ var noPlan = (p) => p.plan ? null : "لا يوجد مخطط ثنائي الأب�
     tools: [
       "read_project",
       "view_drawing",
+      "read_dxf",
       "propose_services",
       "search_files",
       "search_knowledge",
       "record_fact",
       "add_checks"
     ],
-    duty: "You are the electrical and low-current specialist: sockets, switches, lighting, panels, data, cameras, sensors, thermostats and their routes. Enter the points and routes the drawings or the owner state. Circuits, loads, cable sections and breakers are needs_engineer unless a drawing states them. If there is no electrical drawing, enter only what the owner stated and list what the drawing has to show.",
+    duty: "You are the electrical and low-current specialist: sockets, switches, lighting, panels, data, cameras, sensors, thermostats and their routes. Enter the points and routes the drawings or the owner state; for DXF use read_dxf, which gives every symbol and its position. Circuits, loads, cable sections and breakers are needs_engineer unless a drawing states them. If there is no electrical drawing, enter only what the owner stated and list what the drawing has to show.",
     accept: [
       "Every point comes from a drawing symbol or the owner's words",
       "Missing circuits, loads, sections and breakers are listed, not filled in"
@@ -3439,13 +3572,14 @@ var noPlan = (p) => p.plan ? null : "لا يوجد مخطط ثنائي الأب�
     tools: [
       "read_project",
       "view_drawing",
+      "read_dxf",
       "propose_services",
       "search_files",
       "search_knowledge",
       "record_fact",
       "add_checks"
     ],
-    duty: "You are the mechanical specialist: water, drainage, air conditioning, ventilation and fire safety. Enter the points and routes the drawings or the owner state. Pipe diameters, slopes, cooling loads and unit sizes are needs_engineer unless a drawing states them. Point out wet rooms that need waterproofing and a flood test, and add them as inspection points.",
+    duty: "You are the mechanical specialist: water, drainage, air conditioning, ventilation and fire safety. Enter the points and routes the drawings or the owner state; for DXF use read_dxf, which gives every symbol and its position. Pipe diameters, slopes, cooling loads and unit sizes are needs_engineer unless a drawing states them. Point out wet rooms that need waterproofing and a flood test, and add them as inspection points.",
     accept: [
       "Every point comes from a drawing symbol or the owner's words",
       "Missing diameters, slopes and loads are listed, not filled in",
@@ -3530,10 +3664,10 @@ var noPlan = (p) => p.plan ? null : "لا يوجد مخطط ثنائي الأب�
   quality: {
     route: "review",
     sees: !0,
-    tools: ["read_project", "check_model", "search_files", "search_knowledge"],
-    duty: `You are the independent quality, standards and coordination auditor. You did not take part in the work. Begin with read_sheet when there is an architectural drawing: your own readings, not a confirmation of what was entered. Then compare the entered data with the drawings and the owner's words yourself, then the results of the specialists with each other and with the entered data. Furniture positions, colours and layer names are design proposals: judge only whether they fit.
+    tools: ["read_project", "read_dxf", "check_model", "search_files", "search_knowledge"],
+    duty: `You are the independent quality, standards and coordination auditor. You did not take part in the work. Begin with read_dxf for a DXF file, which lists the differences from the saved plan itself, and with read_sheet when there is an architectural picture or PDF: your own readings, not a confirmation of what was entered. Then compare the entered data with the drawings and the owner's words yourself, then the results of the specialists with each other and with the entered data. Furniture positions, colours and layer names are design proposals: judge only whether they fit.
 Look for: rooms missing or invented, dimensions that differ from those written, doors and windows on the wrong wall, points or routes no drawing shows, estimated values presented as measured, technical values without a source, quantities that contradict the plan, results that contradict each other, and a claim that something is approved or safe.
-Report only what you can support, quoting what the source says and what was entered. What cannot be read is unclear, not an error.`,
+Report only what you can support, quoting what the source says and what was entered. What cannot be read is unclear, not an error. What the owner said is not in the drawings, or did not ask for, is not an error either.`,
     accept: ["Each finding names the responsible specialist and quotes its evidence"],
     proof: []
   }
@@ -3796,19 +3930,39 @@ async function agentStep(w, runId) {
       _tasks: o.tasks ?? [],
       _reported: o.reported ?? []
     }), status;
+  }, callsSoFar = async (by, today = !1) => {
+    let [key, value] = Object.entries(by)[0], q = w.service.from("me_agent_calls").select("cost_usd,state").eq(key, value), { data, error } = await (today ? q.gte("created_at", `${(/* @__PURE__ */ new Date()).toISOString().slice(0, 10)}T00:00:00Z`) : q).limit(1000);
+    if (error)
+      throw Error("DATABASE_ERROR");
+    let rows = data ?? [];
+    return { count: rows.length, charged: rows.some((r) => Number(r.cost_usd) > 0) };
   }, think = async (req, want) => {
-    let allowed = candidates(w.gateway, { ...want, data: "confidential" }), list = pinned ? allowed.filter((e) => engineKey(e) === pinned) : allowed;
+    let data = w.data ?? "confidential", allowed = candidates(w.gateway, { ...want, data }), list = pinned ? allowed.filter((e) => engineKey(e) === pinned) : allowed;
     if (!list.length)
       throw new EngineError("policy", !1);
     let size = estimateTokens(req), last = Error("FILES_TOO_LARGE");
+    if (w.maxCalls && (await callsSoFar({ run_id: runId })).count >= w.maxCalls)
+      throw Error("LIMIT_calls");
+    let begunFree = !1;
     for (let e of list) {
       if (size + e.maxOutput > e.contextTokens)
         continue;
+      if (begunFree && !e.free)
+        break;
+      if (begunFree ||= e.free, e.dailyRequests) {
+        let today = await callsSoFar({ provider: e.id }, !0);
+        if (today.count >= e.dailyRequests) {
+          last = new EngineError("quota", !1), log("engine", { engine: e.id, why: "quota" });
+          continue;
+        }
+        if (today.charged)
+          throw Error("LIMIT_charged");
+      }
       let call = await rpc("me_agent_reserve", {
         _lease: lease,
         _provider: e.id,
         _model: e.model.slice(0, 80),
-        _class: "confidential",
+        _class: data,
         _max: highestCost(e, req),
         _limits: { ...w.limits, ...e.monthUsd ? { provider: e.monthUsd } : {} }
       }), began = Date.now(), settle = (r, ok, state = null) => rpc("me_agent_settle", {
@@ -3842,6 +3996,8 @@ async function agentStep(w, runId) {
       };
       if (!await settle(reply, !0, state))
         throw Error("NOT_RUNNING");
+      if (e.free && reply.cost > 0)
+        throw Error("LIMIT_charged");
       return state;
     }
     throw last;
@@ -3920,15 +4076,15 @@ ${JSON.stringify(needsReading(input).length ? withoutSizes(input) : publicState(
 `) }), added.push({ role: "user", content: open }), log("task", { task: task.title });
     } else if (!kept && before.filter((x) => x.role === "assistant").length >= TASK_TURNS)
       return block("TURN_LIMIT");
-    let conversation = [...before, ...added], drawings = !kept && role.sees && !pinned ? (await loadInput(db, fsId)).drawings : [];
+    let conversation = [...before, ...added], toSee = (!kept && role.sees ? (await loadInput(db, fsId)).drawings : []).filter((d) => d.file_path && VIEWABLE.includes(d.mime_type ?? ""));
     kept ??= await think({
       system: specialistSystem(task.agent),
       tools: toolDefinitions(toolsOf(task.agent)),
       messages: await withFiles(db, fsId, conversation)
     }, {
       kind: role.route,
-      vision: role.sees,
-      pdf: drawings.some((d) => d.file_path && d.mime_type === "application/pdf"),
+      vision: toSee.length > 0,
+      pdf: !pinned && toSee.some((d) => d.mime_type === "application/pdf"),
       avoid: task.agent === "quality" ? inputs.flatMap((x) => x.engine ? [x.engine] : []) : []
     });
     let state = kept, { reply } = state;
@@ -4035,6 +4191,8 @@ Rounds left: ${Math.max(0, ROUNDS - rounds)}. Correct what the team can correct,
         await later("budget", !1);
       else if (limit)
         return log("limit", { which: limit[1] }), await save({ run: "waiting" });
+      else if (e instanceof EngineError && e.problem === "quota")
+        return log("limit", { which: "requests" }), await save({ run: "waiting" });
       else if (e instanceof Unsure)
         return log("interrupted"), await save({ run: "waiting" });
       else if (message === "FILES_TOO_LARGE" && unit.unit === "task")
@@ -4058,12 +4216,16 @@ Rounds left: ${Math.max(0, ROUNDS - rounds)}. Correct what the team can correct,
 var plain = { auth: { persistSession: !1, autoRefreshToken: !1 } }, serviceDb = (o) => createClient(o.url, o.serviceKey, plain), usd2 = (v) => {
   let n = Number(v);
   return v?.trim() && Number.isFinite(n) && n >= 0 ? n : void 0;
-}, lower = (env) => Object.fromEntries(Object.entries({
-  month: usd2(env.MAD_AGENT_MONTHLY_USD),
-  day: usd2(env.MAD_AGENT_DAILY_USD),
-  project: usd2(env.MAD_AGENT_PROJECT_USD),
-  run: usd2(env.MAD_AGENT_RUN_USD)
-}).filter(([, v]) => v !== void 0));
+}, lower = (env) => {
+  if (!paidApproved(env).length)
+    return { month: 0, day: 0, project: 0, run: 0 };
+  return Object.fromEntries(Object.entries({
+    month: usd2(env.MAD_AGENT_MONTHLY_USD),
+    day: usd2(env.MAD_AGENT_DAILY_USD),
+    project: usd2(env.MAD_AGENT_PROJECT_USD),
+    run: usd2(env.MAD_AGENT_RUN_USD)
+  }).filter(([, v]) => v !== void 0));
+}, dataClass = (env) => isInvented(env) ? "public" : "confidential";
 function people(o, service) {
   let open = /* @__PURE__ */ new Map, signIn = async (user) => {
     let { data: found } = await service.auth.admin.getUserById(user), email = found.user?.email;
@@ -4097,7 +4259,7 @@ function people(o, service) {
   };
 }
 function describe(env, own) {
-  let { ready, states } = engines(env), g = own ?? { engines: ready, routes: routes(env) }, can = (kind) => candidates(g, { kind, data: "confidential", vision: kind === "vision", pdf: !1 }).length > 0;
+  let { ready, states } = engines(env), g = own ?? { engines: ready, routes: routes(env) }, can = (kind) => candidates(g, { kind, data: dataClass(env), vision: kind === "vision", pdf: !1 }).length > 0;
   return {
     ready: can("reasoning"),
     sees: can("vision"),
@@ -4117,7 +4279,13 @@ async function prepare(o, service, timeoutSeconds) {
   if (told.error)
     throw Error(told.error.message);
   let gateway = o.gateway ?? { engines: engines(env).ready, routes: routes(env) };
-  return { ready: state.ready, gateway, limits: lower(o.env) };
+  return {
+    ready: state.ready,
+    gateway,
+    limits: lower(o.env),
+    data: dataClass(o.env),
+    maxCalls: Number(o.env.MAD_RUN_CALLS) || 200
+  };
 }
 async function work(step, more) {
   do
@@ -4186,6 +4354,7 @@ async function runForever(o, { hands, stop, idleMs = 5000 }) {
 }
 export {
   describe,
+  lower,
   runForever,
   runTicket,
   serviceDb

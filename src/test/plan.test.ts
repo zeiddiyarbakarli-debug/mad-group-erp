@@ -136,6 +136,36 @@ describe("DXF export", () => {
     const back = planFromOutlines(r.rooms, () => "id");
     expect(back.map((x) => x.pts)).toEqual(p.rooms.map((x) => x.pts));
   });
+  it("measures doors, windows and symbols back, and only counts what it cannot place", () => {
+    const p = two([
+      { id: "d", room: "A", edge: 1, at: 1.2, kind: "door", width: 0.9, height: null, sill: null },
+      { id: "w", room: "A", edge: 0, at: 1, kind: "window", width: 2, height: null, sill: null },
+    ]);
+    p.points = [
+      { id: "p", kind: "socket", x: 1, y: 1, z: null, note: "" },
+      { id: "q", kind: "floor_drain", x: 2, y: 3, z: null, note: "" },
+    ];
+    // A door leaf stands away from the wall, so it is no opening of its own.
+    const leaf = "0\nLINE\n8\nDOORS\n10\n2\n20\n-1\n30\n0\n11\n2\n21\n-1.9\n31\n0\n";
+    const text = planToDxf(p);
+    const end = text.lastIndexOf("0\r\nENDSEC");
+    const r = readDxf(text.slice(0, end) + leaf + text.slice(end));
+    const found = r.openings.map((o) => {
+      const [x, y] = r.rooms[o.room]!.outline[o.wall]!;
+      const [x2, y2] = r.rooms[o.room]!.outline[(o.wall + 1) % 4]!;
+      const n = o.from_start_m / Math.hypot(x2 - x, y2 - y);
+      return [o.kind, x + (x2 - x) * n, -(y + (y2 - y) * n), o.width_m];
+    });
+    expect(found).toEqual([
+      ["door", 5, 1.2, 0.9],
+      ["window", 1, expect.closeTo(0), 2],
+    ]);
+    expect(r.openingsNotPlaced).toEqual([{ layer: "DOORS", count: 1 }]);
+    expect(r.symbols.map((x) => [x.code, x.x, x.y])).toEqual([
+      ["S", 1, -1],
+      ["FD", 2, -3],
+    ]);
+  });
   it("keeps the area of a curved outline", () => {
     const text = planToDxf(emptyPlan()).replace(
       "0\r\nENDSEC\r\n0\r\nEOF",

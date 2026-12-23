@@ -3,7 +3,7 @@
  *
  *   bun scripts/benchmark/run.ts --list
  *   MAD_OLLAMA_URL=http://127.0.0.1:11434 MAD_OLLAMA_MODEL=qwen3-vl:4b bun scripts/benchmark/run.ts --engine ollama
- *   bun scripts/benchmark/run.ts --engine anthropic --max-usd 3     (a paid engine never runs without --max-usd)
+ *   bun scripts/benchmark/run.ts --engine anthropic --max-usd 3     (a paid engine never runs without --max-usd, nor without MAD_PAID_APPROVED)
  *   bun scripts/benchmark/run.ts --engine ollama --gate      (four questions, ends at the first failure)
  *   bun scripts/benchmark/run.ts --report
  *
@@ -188,7 +188,7 @@ async function main() {
   }
   const e = ready.find((x) => x.id === a.engine);
   if (!e) throw new Error(`${a.engine} is not set up. See --list.`);
-  if (e.place === "external" && !maxUsd)
+  if (!e.free && !maxUsd)
     throw new Error("This engine costs money. State the limit with --max-usd.");
   if (a.gate) {
     const cases = GATE.map((id) => CASES.find((c) => c.id === id)!);

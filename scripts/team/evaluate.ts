@@ -1,7 +1,7 @@
 /**
  * Gives the real team an invented flat with known answers and measures what it entered.
  *
- *   bun scripts/team/evaluate.ts --start full      a new file with drawings, then a run (scenarios: full, services, dxf, audit)
+ *   bun scripts/team/evaluate.ts --start full      a new file with drawings, then a run (scenarios: full, services, dxf, dxf_full, audit)
  *   bun scripts/team/evaluate.ts --score <file id>
  *
  * A worker with a real engine does the work (scripts/team/worker.ts). Needs SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY,
@@ -106,6 +106,9 @@ const SCENARIOS = {
     "شقة تجريبية مخترعة. المخطط المحفوظ أدخله شخص وهو صحيح ومعتمد. المطلوب: أدخلوا نقاط الكهرباء والمياه الظاهرة في اللوحة E-01، واقترحوا طبقات التشطيب من مكتبة المواد إن وجدت، واحصروا الكميات، واجمعوا الكلفة من الأسعار الموثقة فقط. ارتفاع السقف الصافي 2.80 م في كل الغرف. نمط التصميم حديث بسيط.",
   // Only the outlines, exact and with room names: does the team use a measured drawing without changing it?
   dxf: "شقة تجريبية مخترعة. المطلوب: اقرؤوا الغرف من ملف DXF رقم A-01 واحفظوا المخطط كما هو في الملف، ثم احصروا الكميات. لا أبواب ولا شبابيك في الملف. ارتفاع السقف الصافي 2.80 م في كل الغرف.",
+  // Everything measured by code: doors, windows and symbols are in the file too.
+  dxf_full:
+    "شقة تجريبية مخترعة. المطلوب: اقرؤوا الغرف والأبواب والشبابيك من ملف DXF رقم A-01 واحفظوا المخطط كما هو في الملف، وأدخلوا نقاط الكهرباء والمياه الموجودة في الملف نفسه، ثم احصروا الكميات واجمعوا الكلفة من الأسعار الموثقة فقط. ارتفاع السقف الصافي 2.80 م في كل الغرف. مناسيب النقاط غير معروفة.",
   audit:
     "شقة تجريبية مخترعة. جدول الغرف في الملف أدخله شخص من اللوحة A-01. المطلوب فقط تدقيق مستقل من مسؤول الجودة: قارنوا أبعاد كل غرفة في الجدول بالأبعاد المكتوبة على اللوحة واذكروا كل فرق. لا ترسموا شيئاً ولا تغيروا شيئاً.",
 };
@@ -136,6 +139,14 @@ function truePlan() {
   return { rooms, openings };
 }
 
+const WATER = ["water_cold", "water_cold", "floor_drain", "drain"];
+function dxfPlan() {
+  const points = Object.entries(TRUE_POINTS).flatMap(([kind, list]) =>
+    list.map(([x, y], i) => ({ kind: kind === "water" ? WATER[i] : kind, x, y, z: null })),
+  );
+  return { ...truePlan(), points };
+}
+
 async function start(name: Scenario) {
   const fsId = crypto.randomUUID();
   await must(
@@ -144,10 +155,14 @@ async function start(name: Scenario) {
       .insert({ id: fsId, title: `تقييم ${name}`, currency: "USD" })
       .select(),
   );
-  const sheets = name === "dxf" ? [] : name !== "audit" ? ["plan", "services"] : ["plan"];
-  if (name === "dxf") {
+  const isDxf = name === "dxf" || name === "dxf_full";
+  const sheets = isDxf ? [] : name !== "audit" ? ["plan", "services"] : ["plan"];
+  if (isDxf) {
     const bytes = new TextEncoder().encode(
-      planToDxf({ v: 1, rooms: truePlan().rooms, openings: [], points: [] } as never),
+      planToDxf({
+        v: 1,
+        ...(name === "dxf" ? { rooms: truePlan().rooms, openings: [], points: [] } : dxfPlan()),
+      } as never),
     );
     const path = `studio/${fsId}/${crypto.randomUUID()}.dxf`;
     const contentType = "image/vnd.dxf";
@@ -175,7 +190,7 @@ async function start(name: Scenario) {
       }),
     );
   }
-  if (name === "full" || name === "services")
+  if (["full", "services", "dxf_full"].includes(name))
     await must(
       db.from("fs_boq_items").insert({
         ...{
@@ -348,6 +363,16 @@ async function score(fsId: string) {
         ),
         calls: {
           count: calls.length,
+          byAgent: calls.reduce<
+            Record<string, { calls: number; failed: number; in: number; out: number }>
+          >((a, c) => {
+            const x = (a[c["agent"]] ??= { calls: 0, failed: 0, in: 0, out: 0 });
+            x.calls++;
+            if (c["state"] !== "settled") x.failed++;
+            x.in += Number(c["input_tokens"]);
+            x.out += Number(c["output_tokens"]);
+            return a;
+          }, {}),
           engines: [...new Set(calls.map((c) => `${c["provider"]}:${c["model"]}`))],
           input: sum("input_tokens"),
           output: sum("output_tokens"),
@@ -369,5 +394,5 @@ async function score(fsId: string) {
 const { values } = parseArgs({ options: { start: { type: "string" }, score: { type: "string" } } });
 if (values.start && values.start in SCENARIOS) await start(values.start as Scenario);
 else if (values.score) await score(values.score);
-else throw new Error("--start full|services|audit or --score <file id>");
+else throw new Error("--start full|services|dxf|dxf_full|audit or --score <file id>");
 await db.auth.signOut({ scope: "local" });

@@ -31,9 +31,11 @@ export type EngineState = {
     | "bad_model"
     | "bad_address"
     | "no_price"
+    | "paid_blocked"
     | null;
   approved: RouteKind[];
   data: DataClass;
+  free: boolean;
 };
 
 const RANK: Record<DataClass, number> = { public: 0, internal: 1, confidential: 2 };
@@ -70,10 +72,19 @@ export function isPrivateAddress(v: string | undefined) {
   );
 }
 
+/**
+ * Paid use is off. It needs MAD_PAID_APPROVED to name the exact engine and model, such as "openrouter:vendor/model",
+ * after the owner approved that one. Without any, the worker also sets every spending limit to zero.
+ */
+export const paidApproved = (env: Env) => words(env["MAD_PAID_APPROVED"]);
+/** Invented drawings on a test database. Set by the worker's program, which refuses the live project with it. */
+export const isInvented = (env: Env) => env["MAD_TEST_DATA"] === "invented";
+
 export function engines(env: Env): { ready: Engine[]; states: EngineState[] } {
   const trusted = new Set(words(env["MAD_CONFIDENTIAL_ENGINES"] ?? "anthropic"));
   // External services sell to some countries and owners only. Each stays off until the owner has checked its terms.
   const eligible = new Set(words(env["MAD_ELIGIBLE_ENGINES"]));
+  const paid = new Set(paidApproved(env));
   const hasLimit = usd(env["MAD_AGENT_MONTHLY_USD"]) !== null;
   const ready: Engine[] = [];
   const states: EngineState[] = [];
@@ -82,7 +93,7 @@ export function engines(env: Env): { ready: Engine[]; states: EngineState[] } {
     if (e) ready.push(e);
     states.push({ ...off, model, why, ready: !why });
   };
-  type Off = Pick<EngineState, "id" | "place" | "approved" | "data">;
+  type Off = Pick<EngineState, "id" | "place" | "approved" | "data" | "free">;
   const kinds = (name: string, fallback: RouteKind[] = []) =>
     env[name] === undefined ? fallback : ROUTE_KINDS.filter((k) => words(env[name]).includes(k));
   const timeoutMs = whole(env["MAD_AI_TIMEOUT_SECONDS"], 300) * 1000;
@@ -93,19 +104,23 @@ export function engines(env: Env): { ready: Engine[]; states: EngineState[] } {
       place: "external",
       approved: kinds("MAD_ANTHROPIC_TASKS", ROUTE_KINDS),
       data: trusted.has("anthropic") ? "confidential" : "internal",
+      free: false,
     };
     add(
       !eligible.has("anthropic")
         ? "not_eligible"
         : !env["ANTHROPIC_API_KEY"]
           ? "no_key"
-          : !hasLimit
-            ? "no_limit"
-            : null,
+          : !paid.has(`anthropic:${CLAUDE}`)
+            ? "paid_blocked"
+            : !hasLimit
+              ? "no_limit"
+              : null,
       CLAUDE,
       () => ({
         ...off,
         model: CLAUDE,
+        dailyRequests: null,
         can: { vision: true, pdf: true, tools: true },
         price: CLAUDE_MAX_PRICE,
         maxOutput: CLAUDE_MAX_OUTPUT,
@@ -124,6 +139,7 @@ export function engines(env: Env): { ready: Engine[]; states: EngineState[] } {
       place: "local",
       approved: kinds("MAD_OLLAMA_TASKS"),
       data: "confidential",
+      free: true,
     };
     const contextTokens = whole(env["MAD_OLLAMA_CONTEXT"], 16384);
     const maxOutput = Math.min(4096, Math.floor(contextTokens / 3));
@@ -133,6 +149,7 @@ export function engines(env: Env): { ready: Engine[]; states: EngineState[] } {
       () => ({
         ...off,
         model: model!,
+        dailyRequests: null,
         can: { vision: /vl|vision|llava|gemma/i.test(model!), pdf: false, tools: true },
         price: { input: 0, cacheWrite: 0, cacheRead: 0, output: 0 },
         maxOutput,
@@ -153,11 +170,22 @@ export function engines(env: Env): { ready: Engine[]; states: EngineState[] } {
     const key = env[`${up}_API_KEY`];
     const model = env[`MAD_${up}_MODEL`] || null;
     const cost = price(env[`MAD_${up}_PRICE`]);
+    /**
+     * OpenRouter marks its free models in the name. At Gemini and Groq the same model is free or paid depending on the
+     * account, which no answer tells, so somebody has to state that the account has no billing. OpenAI has nothing free.
+     */
+    const free =
+      cost?.input === 0 &&
+      cost.output === 0 &&
+      (x.id === "openrouter"
+        ? /:free$/.test(model ?? "")
+        : x.id !== "openai" && env[`MAD_${up}_ACCOUNT`] === "no-billing");
     const off: Off = {
       id: x.id,
       place: "external",
       approved: kinds(`MAD_${up}_TASKS`),
       data: trusted.has(x.id) ? "confidential" : "public",
+      free,
     };
     const maxOutput = whole(env[`MAD_${up}_MAX_OUTPUT`], 8192);
     add(
@@ -172,13 +200,16 @@ export function engines(env: Env): { ready: Engine[]; states: EngineState[] } {
               ? "bad_model"
               : !cost
                 ? "no_price"
-                : !hasLimit
-                  ? "no_limit"
-                  : null,
+                : !free && !paid.has(`${x.id}:${model}`)
+                  ? "paid_blocked"
+                  : !free && !hasLimit
+                    ? "no_limit"
+                    : null,
       model,
       () => ({
         ...off,
         model: model!,
+        dailyRequests: free ? whole(env[`MAD_${up}_DAILY_REQUESTS`], 50) : null,
         can: { vision: env[`MAD_${up}_VISION`] === "yes", pdf: false, tools: true },
         price: cost!,
         maxOutput,
@@ -192,6 +223,8 @@ export function engines(env: Env): { ready: Engine[]; states: EngineState[] } {
           price: cost!,
           maxOutput,
           timeoutMs,
+          free,
+          mayKeep: isInvented(env),
         }),
       }),
       off,

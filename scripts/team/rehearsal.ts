@@ -53,6 +53,7 @@ function next(who: string, turn: number, base: number): [string, unknown] | stri
 export function rehearsal(seconds: number, onCall?: (who: string, turn: number) => void): Gateway {
   const engine: Engine = {
     ...{ id: "openai", model: "rehearsal-no-ai", place: "external", monthUsd: null },
+    ...{ free: false, dailyRequests: null },
     can: { vision: true, pdf: true, tools: true },
     price: { input: 0.01, cacheWrite: 0.01, cacheRead: 0.01, output: 0.01 },
     ...{ maxOutput: 1000, contextTokens: 1e6, data: "confidential" },
