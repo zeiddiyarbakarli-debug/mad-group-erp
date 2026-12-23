@@ -96,6 +96,8 @@ async function post(
       signal: AbortSignal.any([AbortSignal.timeout(ms), ...(stop ? [stop] : [])]),
       // A redirect could carry a drawing to another host.
       redirect: "error",
+      // Bun gives up after five silent minutes, whatever the signal says. A local model can think longer.
+      ...({ timeout: false } as object),
     });
   } catch {
     throw new EngineError("provider", true, "unreachable or too slow", true);

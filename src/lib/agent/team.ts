@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { ProjectInput } from "@/lib/engineer/engine";
 import type { RouteKind } from "./engines/types";
+import { uncovered } from "./scope";
 import { planTasks, SPECIALISTS, type NewTask, type Specialist, type TaskStatus } from "./roles";
 import { AGENT_TOOLS, tool, type Ctx, type ToolName, type ToolSet } from "./tools";
 
@@ -235,6 +236,8 @@ export type TeamCtx = Ctx & {
   finish?: (r: TaskResult, status: "done" | "blocked") => void;
   tasks?: TeamTask[];
   roundsLeft?: number;
+  /** The owner's messages, to notice a discipline that nobody was given. */
+  owner?: string[];
   assign?: (t: NewTask[]) => void;
 };
 
@@ -272,7 +275,7 @@ const reviewing = {
 const name = z.string().trim().toLowerCase();
 const leading = {
   assign_tasks: tool(
-    "Give tasks to specialists. They work in parallel where the dependencies allow. Dependencies that always hold (for example quantities after the plan, cost after the quantities) and an independent quality check are added by the system. Give work only to the specialists the request needs. For a correction set revises to the earlier task's key and say exactly what to correct.",
+    "Give tasks to specialists. They work in parallel where the dependencies allow. Dependencies that always hold (for example quantities after the plan, cost after the quantities) and an independent quality check are added by the system. Give work only to the specialists the request needs. For a correction set revises to the earlier task's key and say exactly what to correct. Go through the owner's words one by one: every deliverable they name needs a specialist. One you leave out goes into not_needed with the reason, which the owner sees.",
     z.object({
       tasks: z
         .array(
@@ -287,10 +290,25 @@ const leading = {
         )
         .min(1)
         .max(10),
+      not_needed: z
+        .array(z.object({ agent: z.enum(SPECIALISTS), reason: z.string().trim().min(5).max(300) }))
+        .max(10)
+        .nullable(),
     }),
     async (ctx, i) => {
       const c = ctx as TeamCtx;
       if (!c.roundsLeft) throw new Error("No more rounds. Write the report with what is open.");
+      const without = (i.not_needed ?? []).filter((x) => !i.tasks.some((t) => t.agent === x.agent));
+      const forgotten = uncovered(c.owner ?? [], [
+        ...c.tasks!.map((t) => t.agent),
+        ...[...i.tasks, ...without].map((x) => x.agent),
+      ]);
+      if (forgotten.length)
+        throw new Error(
+          `Nothing was assigned. The owner's words name work that nobody has: ${forgotten
+            .map((f) => `${f.by.join(" or ")} ("${f.word}")`)
+            .join(", ")}. Send the whole list again with these, or put them in not_needed.`,
+        );
       const tasks = planTasks(
         i.tasks.map((t) => ({
           key: t.key,
@@ -307,6 +325,7 @@ const leading = {
       c.roundsLeft = 0;
       c.assign!(tasks);
       c.log("assign", { agents: tasks.map((t) => t.agent) });
+      if (without.length) c.log("left_out", { left: without });
       return {
         content: {
           accepted: tasks.map((t) => ({ key: t.key, agent: t.agent, after: t.depends_on })),

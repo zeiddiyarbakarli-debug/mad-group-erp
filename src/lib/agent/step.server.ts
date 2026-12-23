@@ -8,6 +8,7 @@ import {
 } from "./engines/types";
 import { LEAD_SYSTEM, specialistSystem } from "./prompts";
 import type { NewTask, Specialist } from "./roles";
+import { uncovered } from "./scope";
 import {
   findConflicts,
   LEAD_TOOLS,
@@ -331,7 +332,7 @@ export async function agentStep(w: Work, runId: string): Promise<RunStatus> {
       const input = await loadInput(db, fsId);
       const missing = role.needs?.(input) ?? null;
       if (missing) return block("PRECONDITION", [missing]);
-      const owner = run.log.filter((x) => x.k === "owner").map((x) => x["text"]);
+      const owner = ownerWords();
       const text = [
         `Your task: ${task.title}\n${task.brief.instructions}`,
         task.brief.revises
@@ -413,6 +414,9 @@ export async function agentStep(w: Work, runId: string): Promise<RunStatus> {
     return block(String(reply.stop).toUpperCase());
   }
 
+  const ownerWords = () =>
+    run.log.filter((x) => x.k === "owner").map((x) => String(x["text"] ?? ""));
+
   async function leadStep(): Promise<RunStatus> {
     const tasks = (unit as Extract<Unit, { unit: "lead" }>).tasks;
     const recent = sinceOwner(run.log);
@@ -461,6 +465,7 @@ export async function agentStep(w: Work, runId: string): Promise<RunStatus> {
         agent: "lead",
         tasks,
         roundsLeft: Math.max(0, ROUNDS - rounds),
+        owner: ownerWords(),
         assign: (t) => (state.tasks = t),
       });
       return save({ tasks: state.tasks, reported });
@@ -469,6 +474,13 @@ export async function agentStep(w: Work, runId: string): Promise<RunStatus> {
     if (reply.stop === "end_turn" && report) {
       added.push({ role: "assistant", content: reply.content });
       log("report", { text: report });
+      // The lead may report without giving out work. What the owner named is then still not done.
+      const decided = [...run.log, ...entries].flatMap((x) =>
+        x.k === "left_out" ? (x["left"] as { agent: string }[]).map((l) => l.agent) : [],
+      );
+      const open = uncovered(ownerWords(), [...tasks.map((t) => t.agent), ...decided]);
+      if (open.length)
+        log("left_out", { left: open.map((o) => ({ agent: o.by[0], reason: o.word })) });
       const asked = [...recent, ...entries].some((x) => x.k === "question");
       return save({ run: asked ? "waiting" : "done", reported });
     }

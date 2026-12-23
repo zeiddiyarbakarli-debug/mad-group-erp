@@ -1184,8 +1184,8 @@ function parseInput(schema: z.ZodType, input: unknown) {
     const parent = path
       .slice(0, -1)
       .reduce<unknown>((v, k) => (v as Record<PropertyKey, unknown> | undefined)?.[k], copy);
-    if (typeof key !== "string" || !parent || typeof parent !== "object" || key in parent) continue;
-    (parent as Record<string, unknown>)[key] = null;
+    if (typeof key !== "string" || !parent || typeof parent !== "object") continue;
+    (parent as Record<string, unknown>)[key] ??= null;
   }
   const second = schema.safeParse(copy);
   return second.success ? second : first;

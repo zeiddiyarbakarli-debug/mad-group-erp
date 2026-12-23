@@ -38,6 +38,7 @@ type Entry = {
   routes?: number;
   estimated?: string[];
   findings?: { severity: string; text: string; evidence: string }[];
+  left?: { agent: string; reason: string }[];
 };
 type Run = {
   id: string;
@@ -81,6 +82,7 @@ const PROMINENT = new Set([
   "question",
   "audit",
   "conflicts",
+  "left_out",
   "blocked",
   "limit",
   "failed",
@@ -276,6 +278,10 @@ export function AgentPanel({
     if (e.k === "cost") return `${s("agPriced")}: ${e.priced} · ${s("agUnpriced")}: ${e.unpriced}`;
     if (e.k === "assign") return (e.agents ?? []).map((a) => s(`agA_${a}` as StudioKey)).join("، ");
     if (e.k === "conflicts") return (e.texts ?? []).join("\n");
+    if (e.k === "left_out")
+      return (e.left ?? [])
+        .map((x) => `${s(`agA_${x.agent}` as StudioKey)}: ${x.reason}`)
+        .join("\n");
     if (e.k === "engine") return e.engine ?? "";
     if (e.k === "blocked") return [e.task, reason(e.why)].filter(Boolean).join(": ");
     if (e.k === "interrupted") return s("agInterrupted");

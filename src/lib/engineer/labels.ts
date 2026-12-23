@@ -659,6 +659,7 @@ export const ENGINEER_LABELS: Record<string, [string, string]> = {
   agL_cost: ["جمع الكلفة", "Added up the cost"],
   agL_conflict: ["قيمتان مختلفتان", "Two different values"],
   agL_conflicts: ["تعارضات بين المختصين", "Conflicts between specialists"],
+  agL_left_out: ["مذكور في طلبك ولم يُكلَّف به أحد", "Named by you, given to nobody"],
   agL_engine: ["محرك لم يستجب", "An engine did not answer"],
   agL_error: ["خطوة لم تنجح", "A step did not work"],
   agL_limit: ["بلغ حد الإنفاق", "Spending limit reached"],

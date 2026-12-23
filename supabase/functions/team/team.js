@@ -129,7 +129,8 @@ async function post(url, body, headers, ms, stop) {
       headers: { "content-type": "application/json", ...headers },
       body: JSON.stringify(body),
       signal: AbortSignal.any([AbortSignal.timeout(ms), ...stop ? [stop] : []]),
-      redirect: "error"
+      redirect: "error",
+      ...{ timeout: !1 }
     });
   } catch {
     throw new EngineError("provider", !0, "unreachable or too slow", !0);
@@ -443,6 +444,33 @@ var highestCost = (e, req) => costOf({ input: 0, cacheWrite: estimateTokens(req)
 
 // src/lib/agent/team.ts
 import { z as z2 } from "zod";
+
+// src/lib/agent/scope.ts
+var NAMED = [
+  { by: ["architect"], words: /رسم|\bdraw\b|floor plan/i },
+  { by: ["structural"], words: /إنشائي|انشائي|جدار حامل|هدم|structural|load-bearing/i },
+  { by: ["electrical"], words: /كهرب|إنارة|انارة|إضاءة|مقابس|\belectric|lighting|sockets?\b/i },
+  {
+    by: ["mechanical"],
+    words: /مياه|صحية|صرف صحي|تصريف|تكييف|تدفئة|plumbing|\bwater\b|drainage|air.?condition|\bhvac\b/i
+  },
+  { by: ["interior"], words: /تشطيب|إكساء|اكساء|أثاث|اثاث|ديكور|finishing|furniture|interior/i },
+  { by: ["products", "interior"], words: /المواد|منتجات|\bmaterials?\b|\bproducts?\b/i },
+  { by: ["quantities"], words: /كميات|\bquantit|\bboq\b/i },
+  { by: ["cost"], words: /كلفة|تكاليف|تسعير|\bcosts?\b|\bpric/i }
+], REFUSED = /^\s*(و?لا|بدون|بلا|دون|no|not|don't|do not|without)\s/i;
+function named(owner) {
+  let clauses = owner.join(`
+`).split(/[.،,؛;:\n]/).filter((c) => !REFUSED.test(c));
+  return NAMED.flatMap(({ by, words }) => {
+    let word = clauses.map((c) => words.exec(c)?.[0]).find(Boolean);
+    return word ? [{ by, word }] : [];
+  });
+}
+var uncovered = (owner, covered) => {
+  let has = new Set(covered);
+  return named(owner).filter(({ by }) => !by.some((a) => has.has(a)));
+};
 
 // src/lib/agent/roles.ts
 var SPECIALISTS = [
@@ -1174,6 +1202,7 @@ var ENGINEER_LABELS = {
   agL_cost: ["جمع الكلفة", "Added up the cost"],
   agL_conflict: ["قيمتان مختلفتان", "Two different values"],
   agL_conflicts: ["تعارضات بين المختصين", "Conflicts between specialists"],
+  agL_left_out: ["مذكور في طلبك ولم يُكلَّف به أحد", "Named by you, given to nobody"],
   agL_engine: ["محرك لم يستجب", "An engine did not answer"],
   agL_error: ["خطوة لم تنجح", "A step did not work"],
   agL_limit: ["بلغ حد الإنفاق", "Spending limit reached"],
@@ -3222,9 +3251,9 @@ function parseInput(schema, input) {
     if (code !== "invalid_type" && code !== "invalid_value" && code !== "invalid_union")
       continue;
     let key = path.at(-1), parent = path.slice(0, -1).reduce((v, k) => v?.[k], copy);
-    if (typeof key !== "string" || !parent || typeof parent !== "object" || key in parent)
+    if (typeof key !== "string" || !parent || typeof parent !== "object")
       continue;
-    parent[key] = null;
+    parent[key] ??= null;
   }
   let second = schema.safeParse(copy);
   return second.success ? second : first;
@@ -3448,7 +3477,7 @@ Report only what you can support, quoting what the source says and what was ente
     return ctx.finish(i, "done"), { content: "Received" };
   })
 }, name = z2.string().trim().toLowerCase(), leading = {
-  assign_tasks: tool("Give tasks to specialists. They work in parallel where the dependencies allow. Dependencies that always hold (for example quantities after the plan, cost after the quantities) and an independent quality check are added by the system. Give work only to the specialists the request needs. For a correction set revises to the earlier task's key and say exactly what to correct.", z2.object({
+  assign_tasks: tool("Give tasks to specialists. They work in parallel where the dependencies allow. Dependencies that always hold (for example quantities after the plan, cost after the quantities) and an independent quality check are added by the system. Give work only to the specialists the request needs. For a correction set revises to the earlier task's key and say exactly what to correct. Go through the owner's words one by one: every deliverable they name needs a specialist. One you leave out goes into not_needed with the reason, which the owner sees.", z2.object({
     tasks: z2.array(z2.object({
       key: name.regex(/^[a-z0-9_-]{1,40}$/),
       agent: z2.enum(SPECIALISTS),
@@ -3456,11 +3485,18 @@ Report only what you can support, quoting what the source says and what was ente
       instructions: z2.string().trim().min(10).max(3000),
       depends_on: z2.array(name.max(40)).max(10),
       revises: name.max(40).nullable()
-    })).min(1).max(10)
+    })).min(1).max(10),
+    not_needed: z2.array(z2.object({ agent: z2.enum(SPECIALISTS), reason: z2.string().trim().min(5).max(300) })).max(10).nullable()
   }), async (ctx, i) => {
     let c = ctx;
     if (!c.roundsLeft)
       throw Error("No more rounds. Write the report with what is open.");
+    let without = (i.not_needed ?? []).filter((x) => !i.tasks.some((t) => t.agent === x.agent)), forgotten = uncovered(c.owner ?? [], [
+      ...c.tasks.map((t) => t.agent),
+      ...[...i.tasks, ...without].map((x) => x.agent)
+    ]);
+    if (forgotten.length)
+      throw Error(`Nothing was assigned. The owner's words name work that nobody has: ${forgotten.map((f) => `${f.by.join(" or ")} ("${f.word}")`).join(", ")}. Send the whole list again with these, or put them in not_needed.`);
     let tasks = planTasks(i.tasks.map((t) => ({
       key: t.key,
       agent: t.agent,
@@ -3470,7 +3506,9 @@ Report only what you can support, quoting what the source says and what was ente
     })), c.tasks);
     if (c.tasks.length + tasks.length > 40)
       throw Error("This run has too many tasks. Write the report with what is open.");
-    return c.roundsLeft = 0, c.assign(tasks), c.log("assign", { agents: tasks.map((t) => t.agent) }), {
+    if (c.roundsLeft = 0, c.assign(tasks), c.log("assign", { agents: tasks.map((t) => t.agent) }), without.length)
+      c.log("left_out", { left: without });
+    return {
       content: {
         accepted: tasks.map((t) => ({ key: t.key, agent: t.agent, after: t.depends_on })),
         next: "Their results follow when all have finished."
@@ -3697,7 +3735,7 @@ async function agentStep(w, runId) {
       let input = await loadInput(db, fsId), missing = role.needs?.(input) ?? null;
       if (missing)
         return block("PRECONDITION", [missing]);
-      let owner = run.log.filter((x) => x.k === "owner").map((x) => x.text), text = [
+      let owner = ownerWords(), text = [
         `Your task: ${task.title}
 ${task.brief.instructions}`,
         task.brief.revises ? `This corrects your earlier task ${task.brief.revises}. Change only what the instructions ask for.` : "",
@@ -3760,6 +3798,7 @@ ${JSON.stringify(publicState(input))}`);
       }), save({});
     return added = [], block(String(reply.stop).toUpperCase());
   }
+  let ownerWords = () => run.log.filter((x) => x.k === "owner").map((x) => String(x.text ?? ""));
   async function leadStep() {
     let tasks = unit.tasks, recent = sinceOwner(run.log), fresh = tasks.filter((t) => !t.reported), rounds = recent.filter((x) => x.k === "assign").length;
     if (!kept && fresh.length) {
@@ -3797,11 +3836,15 @@ Rounds left: ${Math.max(0, ROUNDS - rounds)}. Correct what the team can correct,
         agent: "lead",
         tasks,
         roundsLeft: Math.max(0, ROUNDS - rounds),
+        owner: ownerWords(),
         assign: (t) => state.tasks = t
       }), save({ tasks: state.tasks, reported });
     let report = words(reply);
     if (reply.stop === "end_turn" && report) {
       added.push({ role: "assistant", content: reply.content }), log("report", { text: report });
+      let decided = [...run.log, ...entries].flatMap((x) => x.k === "left_out" ? x.left.map((l) => l.agent) : []), open = uncovered(ownerWords(), [...tasks.map((t) => t.agent), ...decided]);
+      if (open.length)
+        log("left_out", { left: open.map((o) => ({ agent: o.by[0], reason: o.word })) });
       let asked = [...recent, ...entries].some((x) => x.k === "question");
       return save({ run: asked ? "waiting" : "done", reported });
     }
