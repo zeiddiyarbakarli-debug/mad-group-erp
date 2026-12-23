@@ -25,10 +25,12 @@ Each value counts as correct, wrong, missing or **invented** (given although the
 ```bash
 bun scripts/benchmark/run.ts --list
 MAD_OLLAMA_URL=http://127.0.0.1:11434 MAD_OLLAMA_MODEL=qwen3-vl:4b bun scripts/benchmark/run.ts --engine ollama
+bun scripts/benchmark/run.ts --engine ollama --gate
 bun scripts/benchmark/run.ts --engine anthropic --max-usd 3
 bun scripts/benchmark/run.ts --report
 ```
 
+- `--gate` asks the four questions the team cannot work without and ends at the first one below 90 %. Run it before the whole benchmark and before the [team evaluation](team-evaluation.md). The 4B model failed it after two minutes; the team evaluation had taken most of a day to show the same.
 - A paid engine does not run without `--max-usd`. A call is made only if its highest possible cost still fits.
 - Results go to `work/benchmark/`, which git ignores. Each run records engine, answering model, set of sheets, date, tokens, time, cost and the most sensitive data the engine may receive.
 - `node scripts/benchmark/draw.cjs` redraws the sheets. Any change gives the set a new number, and the report compares only runs on the same set.

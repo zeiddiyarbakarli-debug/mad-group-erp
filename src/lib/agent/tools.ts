@@ -569,10 +569,18 @@ export const AGENT_TOOLS = {
       const d = await loadDrawing(ctx, i.drawing_id);
       if (d.mime_type !== "image/vnd.dxf") throw new Error("This drawing is not a DXF file");
       const text = new TextDecoder().decode(await drawingBytes(ctx.db, d, DXF_MAX_BYTES));
-      const found = readDxf(text, {
-        ...(i.layer ? { layer: i.layer } : {}),
-        ...(i.metres_per_unit ? { unitM: i.metres_per_unit } : {}),
-      });
+      const unit = i.metres_per_unit ? { unitM: i.metres_per_unit } : {};
+      let found = readDxf(text, unit);
+      if (i.layer) {
+        const { layers } = found;
+        const named = layers.filter((l) => l.name.toLowerCase() === i.layer!.toLowerCase());
+        const layer = named.find((l) => l.name === i.layer) ?? named[0];
+        if (!layer)
+          throw new Error(
+            `No closed outlines on layer ${i.layer}. Layers with outlines: ${layers.map((l) => `${l.name} (${l.closed})`).join(", ") || "none"}. Name one of these, or null for all`,
+          );
+        found = readDxf(text, { ...unit, layer: layer.name });
+      }
       const top = Math.max(0, ...found.rooms.flatMap((r) => r.outline.map((p) => p[1])));
       ctx.log("dxf", { drawing: d.drawing_number, rooms: found.rooms.length });
       return {
@@ -580,6 +588,7 @@ export const AGENT_TOOLS = {
           unit_known: found.metresPerUnit !== null,
           layers: found.layers,
           warnings: found.warnings,
+          total_area_m2: r2(found.rooms.reduce((a, r) => a + r.area_m2, 0)),
           rooms: found.rooms.slice(0, 80).map((r) => ({
             name: r.name,
             layer: r.layer,

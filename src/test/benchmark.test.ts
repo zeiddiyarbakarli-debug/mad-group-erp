@@ -119,6 +119,14 @@ describe("benchmark", () => {
     expect(skipped).toHaveLength(CASES.length - 2);
     expect(suitability(outcomes).vision.fit).toBe("not measured");
   });
+  it("ends at the first question below the limit when asked to", async () => {
+    const { outcomes, skipped } = await measure(
+      engine((c) => (c.id === "arabic" ? { text: "x" } : c.expect)),
+      { maxUsd: 0, repeat: 1, least: 0.9 },
+    );
+    expect(outcomes.map((o) => o.case)).toEqual(["letter", "arabic"]);
+    expect(skipped[0]).toContain("arabic below 0.9");
+  });
   it("does not send pictures to an engine that cannot see", async () => {
     const { outcomes } = await measure(
       engine((c) => c.expect, { can: { vision: false, pdf: false, tools: true } }),

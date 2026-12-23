@@ -176,6 +176,13 @@ export async function runForever(
         const { data, error } = await service.rpc("me_waiting");
         if (error) throw new Error(error.message);
         const open = ((data ?? []) as { run: string; n: number }[]).filter((x) => x.n > 0);
+        // Interrupted work before new work: a long new step would hide it.
+        const { data: begun } = await service
+          .from("me_agent_steps")
+          .select("run_id")
+          .eq("outcome", "working");
+        const rank = (r: string) => ((begun ?? []).some((s) => s["run_id"] === r) ? 0 : 1);
+        open.sort((a, b) => rank(a.run) - rank(b.run));
         const next = open[n % (open.length || 1)];
         if (ready && next) {
           const w = { service, actAs: users.actAs, worker: `${o.worker}/${n + 1}`, ...rest };

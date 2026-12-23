@@ -9,6 +9,10 @@ Newest first. Add entries under Unreleased in the same commit as the change. Wor
 - The agent team works in the background: a worker carries out runs with leases, retries and recovery, and the page only shows them (`docs/engineering/agent-worker.md`, [0009](docs/decisions/0009-persistent-team-worker.md)). A paid call with an unknown end is never repeated by itself. Limits of 20 USD a month and 5 USD a run are in the database. Needs `database/mad_engineer_p5.sql`, `mad_engineer_worker.sql` and the Edge Function `team`, on development only.
 - Evaluation of the agent team with a real model and an invented flat with known answers (`scripts/team/evaluate.ts`, `docs/testing/team-evaluation.md`), the pilot procedure (`docs/engineering/pilot.md`) and a unified report to download. Fields that a small model leaves out are read as unknown instead of refused.
 - The lead's list no longer fails on a drawing number given as a dependency or a key used in an earlier round, a call repeated with the same answer ends the task early, and a tool call Ollama cannot parse is asked again with other settings.
+- DXF: a layer is found whatever its case, a wrong layer name is answered with the names that exist, and the total area comes from the code. The team evaluation has a DXF scenario.
+- A worker restarted after a crash takes over the interrupted step before it begins new work.
+- Searches that find nothing several times in a row are refused, then end the task.
+- `scripts/benchmark/run.ts --gate`: a short test that ends at the first failure.
 - Evaluation of the agent team with a real local model finished: not passed, no pilot. Results per discipline in `docs/testing/team-evaluation.md`.
 - A result is no longer refused because an empty list was left out or a key has capitals.
 - An answer cut at the length limit gets one more try with the request to be shorter; the task no longer ends at the first. Results no longer repeat quantities, points and layers the file already holds.

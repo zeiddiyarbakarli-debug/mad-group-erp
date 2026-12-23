@@ -166,6 +166,27 @@ function sameBefore(messages: Message[], name: string, input: unknown, answer: u
     }
   return n;
 }
+/** The list a search answers with, and how many searches in a row may find nothing: a library is asked for many things. */
+const SEARCH: Record<string, { list: string; most: number }> = {
+  search_files: { list: "hits", most: 5 },
+  search_materials: { list: "products", most: 12 },
+};
+/** Searches with this tool since the last one that found something, refused ones included. */
+function fruitless(messages: Message[], name: string) {
+  const blocks = messages.flatMap((x) =>
+    Array.isArray(x.content) ? (x.content as Record<string, unknown>[]) : [],
+  );
+  const ids = new Set(
+    blocks.filter((b) => b["type"] === "tool_use" && b["name"] === name).map((b) => b["id"]),
+  );
+  let n = 0;
+  for (const b of blocks)
+    if (b["type"] === "tool_result" && ids.has(b["tool_use_id"])) {
+      const nothing = b["is_error"] || String(b["content"]).includes(`"${SEARCH[name]!.list}":[]`);
+      n = nothing ? n + 1 : 0;
+    }
+  return n;
+}
 const CUT_OFF =
   "Your answer reached the length limit and nothing of it was used. Send it again much shorter: compact JSON, evidence in two or three words, no entry twice, no routes the drawing does not show, no repetition of what the file already holds.";
 const SHOWN = "This drawing is already above in this conversation.";
@@ -323,17 +344,37 @@ export async function agentStep(w: Work, runId: string): Promise<RunStatus> {
     // One after the other: later calls often depend on what earlier ones saved.
     const wanted = state.reply.content.filter((b) => b.type === "tool_use");
     for (const b of wanted.slice(state.results.length)) {
-      const r = await runTool({ ...ctx, db, fsId, log, done } as TeamCtx, tools, b.name, b.input);
+      const empty = Object.hasOwn(SEARCH, b.name)
+        ? fruitless(
+            [
+              ...before,
+              { role: "assistant", content: state.reply.content },
+              { role: "user", content: state.results },
+            ],
+            b.name,
+          )
+        : 0;
+      const most = SEARCH[b.name]?.most ?? Infinity;
+      // Asking on after three refusals ends the work.
+      if (empty >= most + 2) state.stuck = true;
+      const r =
+        empty >= most
+          ? {
+              content: `Not searched: ${empty} searches in a row found nothing, so other words will not help. Hand in what you have and name what was not found under missing.`,
+              isError: true,
+              wrote: false,
+            }
+          : await runTool({ ...ctx, db, fsId, log, done } as TeamCtx, tools, b.name, b.input);
       const times = sameBefore(before, b.name, b.input, r.content) + 1;
-      const most = r.isError ? SAME.refused : SAME.answered;
-      if (times >= most) state.stuck = true;
+      const again = r.isError ? SAME.refused : SAME.answered;
+      if (times >= again) state.stuck = true;
       if (times > 1 && typeof r.content !== "string") r.content = SHOWN;
       if (times > 1)
         r.content += `\n\nYou already sent exactly this and got this same answer. ${
           r.isError
             ? "Change what the message names, or hand in what you have as partial with the problem under missing."
             : "Asking again changes nothing. Go on, or hand in what you have."
-        } After ${most} identical calls your work is stopped.`;
+        } After ${again} identical calls your work is stopped.`;
       if (!r.isError) {
         done.add(b.name);
         state.done.push(b.name);

@@ -4,6 +4,7 @@
  *   bun scripts/benchmark/run.ts --list
  *   MAD_OLLAMA_URL=http://127.0.0.1:11434 MAD_OLLAMA_MODEL=qwen3-vl:4b bun scripts/benchmark/run.ts --engine ollama
  *   bun scripts/benchmark/run.ts --engine anthropic --max-usd 3     (a paid engine never runs without --max-usd)
+ *   bun scripts/benchmark/run.ts --engine ollama --gate      (four questions, ends at the first failure)
  *   bun scripts/benchmark/run.ts --report
  *
  * Results go to work/benchmark/, which git ignores. Settings are those of the gateway: docs/engineering/mad-engineer.md.
@@ -16,10 +17,15 @@ import { engines, highestCost } from "@/lib/agent/gateway.server";
 import { EngineError, type Engine, type ModelRequest } from "@/lib/agent/engines/types";
 import { CASES, SYSTEM, type Case } from "./cases";
 import { report } from "./report";
-import { judge, readAnswer, type Outcome } from "./score";
+import { judge, LIMIT, readAnswer, type Outcome } from "./score";
 
 const DATA = join(import.meta.dirname, "data");
 const OUT = join(process.cwd(), "work", "benchmark");
+/**
+ * What the team cannot work without: openings, symbols, dimensions, finding an error. An engine that fails here fails
+ * the evaluation of the whole team too, which takes hours.
+ */
+const GATE = ["plan-dimensions", "plan-openings", "services-count", "quotation-check"];
 export type RunFile = {
   engine: string;
   model: string;
@@ -72,7 +78,13 @@ export const requestOf = (c: Case): ModelRequest => ({
 /** One call per case and repeat, no second tries. Stops before a call that could pass the spending limit. */
 export async function measure(
   e: Engine,
-  o: { maxUsd: number; repeat: number; cases?: Case[]; log?: (line: string) => void },
+  o: {
+    maxUsd: number;
+    repeat: number;
+    cases?: Case[];
+    least?: number;
+    log?: (line: string) => void;
+  },
 ) {
   const outcomes: Outcome[] = [];
   const skipped: string[] = [];
@@ -113,6 +125,7 @@ export async function measure(
       }
       const answer = reply && readAnswer(c, reply);
       const { score, ...tally } = judge(c, answer);
+      if (score < (o.least ?? 0)) broken = `stopped: ${c.id} below ${o.least}`;
       outcomes.push({
         case: c.id,
         category: c.category,
@@ -151,6 +164,7 @@ async function main() {
       engine: { type: "string" },
       "max-usd": { type: "string", default: "0" },
       repeat: { type: "string", default: "2" },
+      gate: { type: "boolean" },
       list: { type: "boolean" },
       report: { type: "boolean" },
     },
@@ -176,6 +190,14 @@ async function main() {
   if (!e) throw new Error(`${a.engine} is not set up. See --list.`);
   if (e.place === "external" && !maxUsd)
     throw new Error("This engine costs money. State the limit with --max-usd.");
+  if (a.gate) {
+    const cases = GATE.map((id) => CASES.find((c) => c.id === id)!);
+    const g = await measure(e, { maxUsd, repeat: 1, cases, least: LIMIT, log: console.log });
+    const passed = !g.skipped.length && g.outcomes.every((x) => x.score >= LIMIT);
+    console.log(passed ? "PASSED: go on with the whole benchmark" : "NOT PASSED: stop here");
+    process.exitCode = passed ? 0 : 1;
+    return;
+  }
   const { outcomes, skipped } = await measure(e, { maxUsd, repeat, log: console.log });
   const date = new Date().toISOString();
   const file: RunFile = {

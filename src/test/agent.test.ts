@@ -12,7 +12,7 @@ import { DEFAULT_ROUTES } from "@/lib/agent/gateway.server";
 import { LEAD_SYSTEM, specialistSystem } from "@/lib/agent/prompts";
 import { planTasks, SPECIALISTS, type Specialist } from "@/lib/agent/roles";
 import { findConflicts, TEAM, toolsOf, type TaskResult, type TeamTask } from "@/lib/agent/team";
-import type { Plan } from "@/lib/engineer/plan";
+import { planToDxf, type Plan } from "@/lib/engineer/plan";
 import { AGENT_TOOLS, costSummary, toolDefinitions, type Db } from "@/lib/agent/tools";
 
 /* An invented project, an in-memory database and a scripted model. No real model is called. */
@@ -118,6 +118,7 @@ function fakeDb(over: Record<string, Row[]> = {}, limit: string | null = null) {
   const rpc = async (name: string, a: Row) => {
     const no = (message: string) => ({ data: null, error: { message } });
     const yes = (data: unknown = null) => ({ data, error: null });
+    if (name === "kn_search") return yes([]);
     if (name === "me_team_next") {
       if (run.status !== "running") return yes(null);
       const by = (k: string) => tasks.find((t) => t.key === k)!;
@@ -223,10 +224,11 @@ function fakeDb(over: Record<string, Row[]> = {}, limit: string | null = null) {
     }
     return no(`unexpected ${name}`);
   };
+  const content = (tables["fs_drawings"]?.[0]?.["text"] as string) ?? "abcd";
   const storage = {
     from: () => ({
       download: async () => ({
-        data: { arrayBuffer: async () => new TextEncoder().encode("abcd").buffer },
+        data: { arrayBuffer: async () => new TextEncoder().encode(content).buffer },
         error: null,
       }),
     }),
@@ -620,7 +622,9 @@ describe("the team", () => {
     const f = fakeDb();
     const { engine } = script({
       lead: [assign("products"), say("تقرير")],
-      products: Array.from({ length: 40 }, (_, i) => calls(["search_files", { words: `w${i}` }])),
+      products: Array.from({ length: 40 }, (_, i) =>
+        calls(["search_knowledge", { words: `w${i}` }]),
+      ),
       quality: [review()],
     });
     expect(await play(f, engine)).toBe("done");
@@ -670,6 +674,19 @@ describe("the team", () => {
     expect(f.tasks[0]!.result!.reason).toBe("REPEATED");
     const last = seen.filter((x) => x.who === "structural").at(-1)!;
     expect(JSON.stringify(last.messages).match(/"type":"image"/g)).toHaveLength(1);
+  });
+  it("ends a search that finds nothing, whatever the words", async () => {
+    const { engine, seen } = script({
+      lead: [assign("structural"), say("تقرير")],
+      structural: Array.from({ length: 12 }, (_, i) => calls(["search_files", { words: `w${i}` }])),
+      quality: [review()],
+    });
+    const f = fakeDb();
+    await play(f, engine);
+    expect(f.tasks[0]!.result!.reason).toBe("REPEATED");
+    expect(seen.filter((x) => x.who === "structural")).toHaveLength(8);
+    expect(answers(seen, "structural", 5)[0]!.is_error).toBeUndefined();
+    expect(answers(seen, "structural", 6)[0]).toMatchObject({ is_error: true });
   });
   it("ends a specialist that sends the same refused work again and again", async () => {
     const wrong = () =>
@@ -1025,6 +1042,26 @@ describe("tools on the file", () => {
     expect(await play(f, engine)).toBe("done");
     expect(f.tasks[0]!.result).toMatchObject({ conflicts: [], missing: [], status: "partial" });
     expect(f.tasks[0]!.result!.outputs![0]!.key).toBe("me-flr-1");
+  });
+  it("finds a DXF layer whatever its case, and names the layers when there is none", async () => {
+    const pts = [
+      [0, 0],
+      [5, 0],
+      [5, 4],
+      [0, 4],
+    ];
+    const flat = { v: 1, openings: [], points: [], rooms: [{ id: "r1", name: "A", pts }] };
+    const sheet = { id: DRAWING, fs_project_id: FS, drawing_number: "A-01", file_path: "a.dxf" };
+    const text = planToDxf(flat as never);
+    const f = fakeDb({ fs_drawings: [{ ...sheet, mime_type: "image/vnd.dxf", text }] });
+    const read = (layer: string | null) => [
+      "read_dxf",
+      { drawing_id: DRAWING, layer, metres_per_unit: null },
+    ];
+    const [r] = await as("architect", f, [read("rooms"), read("walls")] as [string, unknown][]);
+    expect(JSON.parse(r![0]!.content as string)).toMatchObject({ total_area_m2: 20 });
+    expect(r![1]).toMatchObject({ is_error: true });
+    expect(r![1]!.content).toContain("ROOMS (1)");
   });
   it("keeps the layers of other rooms when the work goes room by room", async () => {
     const [a, b] = [

@@ -7,7 +7,7 @@
  * Refuses the live project unless MAD_WORKER_LIVE=yes. Guide: docs/engineering/agent-worker.md.
  */
 import { hostname } from "node:os";
-import { runForever } from "@/lib/agent/worker";
+import { runForever, serviceDb } from "@/lib/agent/worker";
 import { PRODUCTION_REF } from "../dev/database-guard";
 import { rehearsal } from "./rehearsal";
 
@@ -31,18 +31,49 @@ for (const signal of ["SIGINT", "SIGTERM"] as const)
   });
 const hands = Math.min(3, Math.max(1, Number(process.env["MAD_WORKER_HANDS"]) || 1));
 console.log(`Worker started for ${new URL(url).host}, steps at once: ${hands}`);
+const own = {
+  url,
+  serviceKey: need("SUPABASE_SERVICE_ROLE_KEY"),
+  publicKey: need("SUPABASE_PUBLISHABLE_KEY"),
+  env: process.env,
+  worker: `own:${hostname()}:${process.pid}`.slice(0, 70),
+};
+/**
+ * A worker that crashed here holds its step for two more minutes. With few hands, new work begun in that time can hide
+ * the lost step behind a long call, so a new worker waits until the step is free and takes it over first.
+ */
+const isAlive = (pid: number) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return (e as { code?: string }).code === "EPERM";
+  }
+};
+const held = await serviceDb(own)
+  .from("me_agent_steps")
+  .select("worker")
+  .eq("outcome", "working")
+  .like("worker", `own:${hostname()}:%`);
+if (held.error) console.error("team worker", held.error.message);
+// A program that was just killed counts as alive for a moment.
+if (held.data?.length) await Bun.sleep(3000);
+const crashed = (held.data ?? []).some(({ worker }) => {
+  const pid = Number(/:(\d+)\/\d+$/.exec(worker)?.[1]);
+  return pid && (pid === process.pid || !isAlive(pid));
+});
+if (crashed) {
+  console.log("An earlier worker was interrupted. Waiting two minutes to take over its step");
+  for (let i = 0; i < 125 && !stop.signal.aborted; i++) await Bun.sleep(1000);
+}
 await runForever(
   {
-    url,
-    serviceKey: need("SUPABASE_SERVICE_ROLE_KEY"),
-    publicKey: need("SUPABASE_PUBLISHABLE_KEY"),
-    env: process.env,
+    ...own,
     ...(practice && {
       gateway: rehearsal(practice, (who, turn) =>
         console.log(`${new Date().toISOString()} call ${who} ${turn}`),
       ),
     }),
-    worker: `own:${hostname()}:${process.pid}`.slice(0, 70),
   },
   { hands, stop: stop.signal },
 );

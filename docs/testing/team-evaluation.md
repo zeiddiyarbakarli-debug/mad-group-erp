@@ -33,7 +33,21 @@ One or two runs of one flat show what fails. They are too few for an accuracy fi
 | Audit, reading blind | 2 planted errors                   | "Fail", both found                                                                                                    | 2 false alarms: living room and corridor misread. On a correct plan it misread the same two rooms                                                                                                                                 |
 | After the audit      | Correct the two sizes              | The architect declared the sizes checked, confidence high, and repeated the two wrong ones                            | Recorded as a proposal only; the room table was not changed                                                                                                                                                                       |
 
-Not measured with a real model: products and price research, structural review, DXF, IFC and scans.
+Not measured with a real model: products and price research, structural review, IFC and scans.
+
+## The same flat as a DXF file
+
+One run with the same model. The task was given directly to the architect; the file holds room outlines and names, no doors or windows.
+
+| Step                 | Result                                                                                                                                              |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| First try            | Asked for a layer called "rooms", then "walls". The file has "ROOMS". Ended as repeated                                                             |
+| Second try           | The lead gave the task out again. 5 of 5 rooms saved with every corner right, about four minutes after the new task. The corridor was typed storage |
+| Independent reading  | 5 of 5 sizes right, no false alarm about sizes                                                                                                      |
+| Verdict of the audit | "Fail" although nothing was wrong: it listed five times, as an error, that there are no doors, which is what the owner had said                     |
+| Report by the lead   | None: the run was stopped on the owner's instruction to end the trials with the local model                                                         |
+
+A measured drawing takes the hardest part away from the model. Ask for DXF first. Since then a layer is found whatever its case, a wrong name is answered with the names that exist, and the total area comes from the code. These three were tested with scripted answers, not again with a model. The scenario `dxf` now also asks for quantities; it has not been run in that form.
 
 ## Four different questions
 
@@ -64,7 +78,7 @@ Now `assign_tasks` refuses a list that leaves out a discipline the owner named, 
 | Removed the layers of one room when proposing the next                        | Other rooms stay                                                    |
 | Left out empty lists, wrote capitals in keys, named a sheet instead of its id | Accepted                                                            |
 
-Not solved: searching again and again with other words ends only at the limit of turns of the task.
+Searching again and again with other words is refused after 5 searches in the files, or 12 in the library, that found nothing in a row.
 
 One defect was not the model's: a call longer than five minutes was cut by the runtime. The limit is now the one that is set.
 

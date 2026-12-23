@@ -1,7 +1,7 @@
 /**
  * Gives the real team an invented flat with known answers and measures what it entered.
  *
- *   bun scripts/team/evaluate.ts --start full      a new file with drawings, then a run (scenarios: full, services, audit)
+ *   bun scripts/team/evaluate.ts --start full      a new file with drawings, then a run (scenarios: full, services, dxf, audit)
  *   bun scripts/team/evaluate.ts --score <file id>
  *
  * A worker with a real engine does the work (scripts/team/worker.ts). Needs SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY,
@@ -11,7 +11,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { createClient } from "@supabase/supabase-js";
-import type { Plan } from "@/lib/engineer/plan";
+import { planToDxf, type Plan } from "@/lib/engineer/plan";
 import { PRODUCTION_REF } from "../dev/database-guard";
 
 const env = (k: string) => process.env[k] ?? "";
@@ -104,10 +104,37 @@ const SCENARIOS = {
   // The plan is already right, so every later discipline is measured whatever the architect can do.
   services:
     "شقة تجريبية مخترعة. المخطط المحفوظ أدخله شخص وهو صحيح ومعتمد. المطلوب: أدخلوا نقاط الكهرباء والمياه الظاهرة في اللوحة E-01، واقترحوا طبقات التشطيب من مكتبة المواد إن وجدت، واحصروا الكميات، واجمعوا الكلفة من الأسعار الموثقة فقط. ارتفاع السقف الصافي 2.80 م في كل الغرف. نمط التصميم حديث بسيط.",
+  // Only the outlines, exact and with room names: does the team use a measured drawing without changing it?
+  dxf: "شقة تجريبية مخترعة. المطلوب: اقرؤوا الغرف من ملف DXF رقم A-01 واحفظوا المخطط كما هو في الملف، ثم احصروا الكميات. لا أبواب ولا شبابيك في الملف. ارتفاع السقف الصافي 2.80 م في كل الغرف.",
   audit:
     "شقة تجريبية مخترعة. جدول الغرف في الملف أدخله شخص من اللوحة A-01. المطلوب فقط تدقيق مستقل من مسؤول الجودة: قارنوا أبعاد كل غرفة في الجدول بالأبعاد المكتوبة على اللوحة واذكروا كل فرق. لا ترسموا شيئاً ولا تغيروا شيئاً.",
 };
 type Scenario = keyof typeof SCENARIOS;
+
+function truePlan() {
+  const rooms = TRUE_PLAN.map((r, i) => {
+    const { w, d } = ROOMS[i]!;
+    const [x, y] = [r.x, r.y];
+    return {
+      ...{ id: crypto.randomUUID(), name: r.name, kind: r.kind, height: HEIGHT },
+      pts: [
+        [x, y],
+        [x + w, y],
+        [x + w, y + d],
+        [x, y + d],
+      ],
+    };
+  });
+  const openings = TRUE_PLAN.flatMap((r, i) =>
+    (["doors", "windows"] as const).flatMap((list) =>
+      r[list].map(([edge, at, width]) => ({
+        ...{ id: crypto.randomUUID(), room: rooms[i]!.id, edge, at, width },
+        ...{ kind: list === "doors" ? "door" : "window", height: null, sill: null },
+      })),
+    ),
+  );
+  return { rooms, openings };
+}
 
 async function start(name: Scenario) {
   const fsId = crypto.randomUUID();
@@ -117,7 +144,22 @@ async function start(name: Scenario) {
       .insert({ id: fsId, title: `تقييم ${name}`, currency: "USD" })
       .select(),
   );
-  const sheets = name !== "audit" ? ["plan", "services"] : ["plan"];
+  const sheets = name === "dxf" ? [] : name !== "audit" ? ["plan", "services"] : ["plan"];
+  if (name === "dxf") {
+    const bytes = new TextEncoder().encode(
+      planToDxf({ v: 1, rooms: truePlan().rooms, openings: [], points: [] } as never),
+    );
+    const path = `studio/${fsId}/${crypto.randomUUID()}.dxf`;
+    const contentType = "image/vnd.dxf";
+    await must(db.storage.from("project-files").upload(path, bytes, { contentType }));
+    await must(
+      db.from("fs_drawings").insert({
+        ...{ fs_project_id: fsId, drawing_number: "A-01", title: "Floor plan" },
+        ...{ discipline: "architectural", file_path: path, file_name: "plan.dxf" },
+        ...{ mime_type: contentType, file_size: bytes.byteLength },
+      }),
+    );
+  }
   for (const [i, sheet] of sheets.entries()) {
     const bytes = readFileSync(join(import.meta.dirname, "../benchmark/data", `${sheet}.png`));
     const path = `studio/${fsId}/${crypto.randomUUID()}.png`;
@@ -133,7 +175,7 @@ async function start(name: Scenario) {
       }),
     );
   }
-  if (name !== "audit")
+  if (name === "full" || name === "services")
     await must(
       db.from("fs_boq_items").insert({
         ...{
@@ -147,7 +189,7 @@ async function start(name: Scenario) {
         price_basis: "عرض تجريبي T-100 بتاريخ 2026-12-01",
       }),
     );
-  else
+  if (name === "audit")
     // Two planted errors: the bedroom is 4.00 wide and the kitchen 3.00 deep on the sheet.
     await must(
       db.from("fs_rooms").insert(
@@ -165,27 +207,7 @@ async function start(name: Scenario) {
       ),
     );
   if (name === "services") {
-    const rooms = TRUE_PLAN.map((r, i) => {
-      const { w, d } = ROOMS[i]!;
-      const [x, y] = [r.x, r.y];
-      return {
-        ...{ id: crypto.randomUUID(), name: r.name, kind: r.kind, height: HEIGHT },
-        pts: [
-          [x, y],
-          [x + w, y],
-          [x + w, y + d],
-          [x, y + d],
-        ],
-      };
-    });
-    const openings = TRUE_PLAN.flatMap((r, i) =>
-      (["doors", "windows"] as const).flatMap((list) =>
-        r[list].map(([edge, at, width]) => ({
-          ...{ id: crypto.randomUUID(), room: rooms[i]!.id, edge, at, width },
-          ...{ kind: list === "doors" ? "door" : "window", height: null, sill: null },
-        })),
-      ),
-    );
+    const { rooms, openings } = truePlan();
     await must(
       db.from("fs_rooms").insert(
         rooms.map((r, i) => ({

@@ -176,7 +176,7 @@ const NEEDS: Record<RouteKind, Category[]> = {
   reasoning: ["reasoning", "errors", "json"],
   review: ["errors", "reasoning", "consistency", "json"],
 };
-const LIMIT = 0.9;
+export const LIMIT = 0.9;
 export type Verdict = { fit: "yes" | "no" | "not measured"; why: string };
 export function suitability(outcomes: Outcome[]): Record<RouteKind, Verdict> {
   const { scores } = summarize(outcomes);

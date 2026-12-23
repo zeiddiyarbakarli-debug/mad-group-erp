@@ -2835,15 +2835,20 @@ var AGENT_TOOLS = {
     let d = await loadDrawing(ctx, i.drawing_id);
     if (d.mime_type !== "image/vnd.dxf")
       throw Error("This drawing is not a DXF file");
-    let text = (/* @__PURE__ */ new TextDecoder()).decode(await drawingBytes(ctx.db, d, DXF_MAX_BYTES)), found = readDxf(text, {
-      ...i.layer ? { layer: i.layer } : {},
-      ...i.metres_per_unit ? { unitM: i.metres_per_unit } : {}
-    }), top = Math.max(0, ...found.rooms.flatMap((r) => r.outline.map((p) => p[1])));
+    let text = (/* @__PURE__ */ new TextDecoder()).decode(await drawingBytes(ctx.db, d, DXF_MAX_BYTES)), unit = i.metres_per_unit ? { unitM: i.metres_per_unit } : {}, found = readDxf(text, unit);
+    if (i.layer) {
+      let { layers } = found, named = layers.filter((l) => l.name.toLowerCase() === i.layer.toLowerCase()), layer = named.find((l) => l.name === i.layer) ?? named[0];
+      if (!layer)
+        throw Error(`No closed outlines on layer ${i.layer}. Layers with outlines: ${layers.map((l) => `${l.name} (${l.closed})`).join(", ") || "none"}. Name one of these, or null for all`);
+      found = readDxf(text, { ...unit, layer: layer.name });
+    }
+    let top = Math.max(0, ...found.rooms.flatMap((r) => r.outline.map((p) => p[1])));
     return ctx.log("dxf", { drawing: d.drawing_number, rooms: found.rooms.length }), {
       content: {
         unit_known: found.metresPerUnit !== null,
         layers: found.layers,
         warnings: found.warnings,
+        total_area_m2: r2(found.rooms.reduce((a, r) => a + r.area_m2, 0)),
         rooms: found.rooms.slice(0, 80).map((r) => ({
           name: r.name,
           layer: r.layer,
@@ -3739,6 +3744,17 @@ function sameBefore(messages, name, input, answer) {
     }
   return n;
 }
+var SEARCH = {
+  search_files: { list: "hits", most: 5 },
+  search_materials: { list: "products", most: 12 }
+};
+function fruitless(messages, name) {
+  let blocks = messages.flatMap((x) => Array.isArray(x.content) ? x.content : []), ids = new Set(blocks.filter((b) => b.type === "tool_use" && b.name === name).map((b) => b.id)), n = 0;
+  for (let b of blocks)
+    if (b.type === "tool_result" && ids.has(b.tool_use_id))
+      n = b.is_error || String(b.content).includes(`"${SEARCH[name].list}":[]`) ? n + 1 : 0;
+  return n;
+}
 var CUT_OFF = "Your answer reached the length limit and nothing of it was used. Send it again much shorter: compact JSON, evidence in two or three words, no entry twice, no routes the drawing does not show, no repetition of what the file already holds.", SHOWN = "This drawing is already above in this conversation.", SAME = { refused: 3, answered: 4 }, sinceOwner = (log) => log.slice(log.map((x) => x.k).lastIndexOf("owner") + 1);
 
 class Unsure extends Error {
@@ -3832,15 +3848,26 @@ async function agentStep(w, runId) {
   }, applyTools = async (state, tools, ctx) => {
     let done = /* @__PURE__ */ new Set([...succeeded(before), ...state.done]), wanted = state.reply.content.filter((b) => b.type === "tool_use");
     for (let b of wanted.slice(state.results.length)) {
-      let r = await runTool({ ...ctx, db, fsId, log, done }, tools, b.name, b.input), times = sameBefore(before, b.name, b.input, r.content) + 1, most = r.isError ? SAME.refused : SAME.answered;
-      if (times >= most)
+      let empty = Object.hasOwn(SEARCH, b.name) ? fruitless([
+        ...before,
+        { role: "assistant", content: state.reply.content },
+        { role: "user", content: state.results }
+      ], b.name) : 0, most = SEARCH[b.name]?.most ?? 1 / 0;
+      if (empty >= most + 2)
+        state.stuck = !0;
+      let r = empty >= most ? {
+        content: `Not searched: ${empty} searches in a row found nothing, so other words will not help. Hand in what you have and name what was not found under missing.`,
+        isError: !0,
+        wrote: !1
+      } : await runTool({ ...ctx, db, fsId, log, done }, tools, b.name, b.input), times = sameBefore(before, b.name, b.input, r.content) + 1, again = r.isError ? SAME.refused : SAME.answered;
+      if (times >= again)
         state.stuck = !0;
       if (times > 1 && typeof r.content !== "string")
         r.content = SHOWN;
       if (times > 1)
         r.content += `
 
-You already sent exactly this and got this same answer. ${r.isError ? "Change what the message names, or hand in what you have as partial with the problem under missing." : "Asking again changes nothing. Go on, or hand in what you have."} After ${most} identical calls your work is stopped.`;
+You already sent exactly this and got this same answer. ${r.isError ? "Change what the message names, or hand in what you have as partial with the problem under missing." : "Asking again changes nothing. Go on, or hand in what you have."} After ${again} identical calls your work is stopped.`;
       if (!r.isError)
         done.add(b.name), state.done.push(b.name);
       state.results.push({
@@ -4140,7 +4167,9 @@ async function runForever(o, { hands, stop, idleMs = 5000 }) {
         let { ready, ...rest } = now, { data, error } = await service.rpc("me_waiting");
         if (error)
           throw Error(error.message);
-        let open = (data ?? []).filter((x) => x.n > 0), next = open[n % (open.length || 1)];
+        let open = (data ?? []).filter((x) => x.n > 0), { data: begun } = await service.from("me_agent_steps").select("run_id").eq("outcome", "working"), rank = (r) => (begun ?? []).some((s) => s.run_id === r) ? 0 : 1;
+        open.sort((a, b) => rank(a.run) - rank(b.run));
+        let next = open[n % (open.length || 1)];
         if (ready && next) {
           let w = { service, actAs: users.actAs, worker: `${o.worker}/${n + 1}`, ...rest }, status = await work(() => agentStep(w, next.run), () => !stop.aborted);
           if (status !== "busy" && status !== "error")
