@@ -535,6 +535,7 @@ const FAILURES: Record<string, StudioKey> = {
 const REASONS: Record<string, StudioKey> = {
   PRECONDITION: "agR_need",
   REPEATED: "agR_repeated",
+  TOO_LARGE: "agF_files",
   DEPENDENCY: "agR_wait",
   TURN_LIMIT: "agF_turns",
   STOPPED: "agF_crash",

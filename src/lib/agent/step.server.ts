@@ -560,6 +560,11 @@ export async function agentStep(w: Work, runId: string): Promise<RunStatus> {
       } else if (e instanceof Unsure) {
         log("interrupted");
         return await save({ run: "waiting" });
+      } else if (message === "FILES_TOO_LARGE" && unit.unit === "task") {
+        // One task that does not fit must not take the finished work of the others with it. The lead reports it.
+        log("blocked", { task: unit.task.title, why: "TOO_LARGE", missing: [] });
+        const result = { status: "blocked" as const, reason: "TOO_LARGE", missing: [] };
+        return await save({ task: { status: "blocked", result } });
       } else if (message === "FILES_TOO_LARGE" || (e instanceof EngineError && !e.passing)) {
         log("failed", { why: e instanceof EngineError ? e.problem : "files" });
         return await save({ run: "failed" });

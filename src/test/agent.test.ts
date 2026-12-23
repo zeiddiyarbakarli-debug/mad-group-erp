@@ -686,6 +686,18 @@ describe("the team", () => {
       "already sent exactly this",
     );
   });
+  it("blocks only the task whose files do not fit, and still reports", async () => {
+    const { engine } = script(
+      { lead: [assign("products"), say("تقرير")], products: [result({ status: "partial" })] },
+      { contextTokens: 9000 },
+    );
+    const f = fakeDb();
+    expect(await play(f, engine)).toBe("done");
+    expect(f.tasks.map((t) => [t.agent, t.result!.reason])).toEqual([
+      ["products", undefined],
+      ["quality", "TOO_LARGE"],
+    ]);
+  });
   it("stops before the call when a limit is reached", async () => {
     const f = fakeDb({}, "LIMIT_day");
     const { engine, seen } = script({ lead: [say("x")] });

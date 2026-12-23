@@ -1216,7 +1216,10 @@ var ENGINEER_LABELS = {
   agF_key: ["مفتاح المزود غير صالح", "The provider key is not valid"],
   agF_credit: ["رصيد حساب المزود انتهى", "The provider account has no credit left"],
   agF_rate: ["المزود مشغول، تابع بعد قليل", "The provider is busy, continue shortly"],
-  agF_files: ["المخططات كبيرة، استخدم ملفات أصغر", "The drawings are too large, use smaller files"],
+  agF_files: [
+    "الملفات والبيانات أكبر مما يستوعبه النموذج",
+    "The files and data are more than the model can take in"
+  ],
   agF_policy: [
     "لا يوجد محرك مسموح له بهذه البيانات. لم يُرسل شيء",
     "No engine is allowed to receive this data. Nothing was sent"
@@ -3978,6 +3981,8 @@ Rounds left: ${Math.max(0, ROUNDS - rounds)}. Correct what the team can correct,
         return log("limit", { which: limit[1] }), await save({ run: "waiting" });
       else if (e instanceof Unsure)
         return log("interrupted"), await save({ run: "waiting" });
+      else if (message === "FILES_TOO_LARGE" && unit.unit === "task")
+        return log("blocked", { task: unit.task.title, why: "TOO_LARGE", missing: [] }), await save({ task: { status: "blocked", result: { status: "blocked", reason: "TOO_LARGE", missing: [] } } });
       else if (message === "FILES_TOO_LARGE" || e instanceof EngineError && !e.passing)
         return log("failed", { why: e instanceof EngineError ? e.problem : "files" }), await save({ run: "failed" });
       else

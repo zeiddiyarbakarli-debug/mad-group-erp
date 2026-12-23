@@ -673,7 +673,10 @@ export const ENGINEER_LABELS: Record<string, [string, string]> = {
   agF_key: ["مفتاح المزود غير صالح", "The provider key is not valid"],
   agF_credit: ["رصيد حساب المزود انتهى", "The provider account has no credit left"],
   agF_rate: ["المزود مشغول، تابع بعد قليل", "The provider is busy, continue shortly"],
-  agF_files: ["المخططات كبيرة، استخدم ملفات أصغر", "The drawings are too large, use smaller files"],
+  agF_files: [
+    "الملفات والبيانات أكبر مما يستوعبه النموذج",
+    "The files and data are more than the model can take in",
+  ],
   agF_policy: [
     "لا يوجد محرك مسموح له بهذه البيانات. لم يُرسل شيء",
     "No engine is allowed to receive this data. Nothing was sent",
