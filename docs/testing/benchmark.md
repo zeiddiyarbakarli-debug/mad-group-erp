@@ -1,6 +1,6 @@
 # Benchmark for AI engines
 
-Decides whether an engine is worth a trial with real drawings, before `MAD_<ENGINE>_TASKS` approves it. Code: `scripts/benchmark/`. **No real model has been measured yet.** The measuring itself is tested with scripted answers.
+Decides whether an engine is worth a trial with real drawings, before `MAD_<ENGINE>_TASKS` approves it. Code: `scripts/benchmark/`. The measuring itself is tested with scripted answers.
 
 ## Contents
 
@@ -32,6 +32,36 @@ bun scripts/benchmark/run.ts --report
 - A paid engine does not run without `--max-usd`. A call is made only if its highest possible cost still fits.
 - Results go to `work/benchmark/`, which git ignores. Each run records engine, answering model, set of sheets, date, tokens, time, cost and the most sensitive data the engine may receive.
 - `node scripts/benchmark/draw.cjs` redraws the sheets. Any change gives the set a new number, and the report compares only runs on the same set.
+
+## Results of 2026-12-23
+
+Qwen3-VL on Ollama 0.40.25, 4 processor cores, 15 GB memory, no graphics card, set of sheets `0a24479435d3`. Nothing left the machine.
+
+|                         | 2B instruct | 4B instruct | 8B instruct  |
+| ----------------------- | ----------- | ----------- | ------------ |
+| Repeats                 | 2           | 2           | 1            |
+| Letter (values)         | 100 %       | 67 %        | 83 %         |
+| Arabic and English text | 100 %       | 100 %       | 100 %        |
+| Product sheet           | 100 %       | 100 %       | 100 %        |
+| Room names              | 54 %        | 100 %       | 100 %        |
+| Dimensions              | 8 %         | 89 %        | 80 %         |
+| Plan layout             | 38 %        | 63 %        | 88 %         |
+| Legend                  | 50 %        | 75 %        | 75 %         |
+| Doors and windows       | 33 %        | 0 %         | 33 %         |
+| Counting symbols        | 7 %         | 40 %        | 47 %         |
+| Finding errors          | 20 %        | 17 %        | 50 %         |
+| Reasoning               | 33 %        | 71 %        | 71 %         |
+| Usable JSON             | 100 %       | 100 %       | 100 %        |
+| Same answer twice       | 100 %       | 92 %        | not measured |
+| Invented values         | 8 of 180    | 2 of 164    | 2 of 83      |
+| Median / slowest answer | 8 / 52 s    | 12 / 68 s   | 65 / 122 s   |
+| Memory                  | 3.8 GB      | 6.0 GB      | 8.4 GB       |
+
+- **Usable for a trial:** reading text and product sheets on our own machine. The report marks 2B as fit for `extract`, on three clean sheets only, so this is a reason for a trial with real scans, not an approval.
+- **Not usable:** doors, windows, symbol counts, quantities and finding errors. All three sizes accepted the quotation's wrong line. 4B and 8B printed dimensions for the side that has none.
+- No engine setting was changed because of this. Drawings stay with the approved engine, and people check its result.
+- The default tags `qwen3-vl:2b` and so on reason at length first. The first question had no answer after 90 seconds at about 9 tokens a second, so the `-instruct` tags were used.
+- The time of a repeat is shorter, because Ollama remembers the picture. The medians of 2B and 4B are therefore too favourable next to 8B.
 
 ## Limits
 

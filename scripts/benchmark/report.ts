@@ -65,9 +65,9 @@ ${table(
     line("Latency: median / slowest", (i) =>
       [sums[i]!.medianMs, sums[i]!.slowestMs].map((v) => `${(v / 1000).toFixed(1)} s`).join(" / "),
     ),
-    line("Memory: RAM / GPU", (i) => {
+    line("Memory of the local model", (i) => {
       const m = use[i]!.memory;
-      return m ? `${m.ramGb.toFixed(1)} / ${m.gpuGb.toFixed(1)} GB` : "-";
+      return m ? `${(m.ramGb + m.gpuGb).toFixed(1)} GB` : "-";
     }),
     line("Tokens in / out", (i) => `${sums[i]!.tokensIn} / ${sums[i]!.tokensOut}`),
     line("Cost per task / total", (i) =>

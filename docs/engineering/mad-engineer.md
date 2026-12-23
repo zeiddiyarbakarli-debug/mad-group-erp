@@ -1,6 +1,8 @@
 # MAD ENGINEER
 
-Five slices built on 2026-12-22 on branch `feature/mad-engineer`. It is not in production: neither the code nor the tables. Decisions: [0005](../decisions/0005-engineer-rules-first.md), [0006](../decisions/0006-agent-provider.md), [0007](../decisions/0007-ai-gateway.md).
+Six slices built on 2026-12-22 and 23 on branch `feature/mad-engineer`. It is not in production: neither the code nor the tables. Decisions: [0005](../decisions/0005-engineer-rules-first.md), [0006](../decisions/0006-agent-provider.md), [0007](../decisions/0007-ai-gateway.md).
+
+What is real, partial or missing: [audit](mad-engineer-audit.md).
 
 ## What works
 
@@ -56,17 +58,19 @@ Studio file, tab MAD ENGINEER, code in `src/lib/agent/`. The user describes the 
 
 `src/lib/agent/gateway.server.ts` and `engines/`. State of each engine on `/engineer`, tab Tools. "Ready" there means the settings are complete, not that it was tried.
 
-| Engine     | Settings that switch it on                                                                                      | May receive drawings                 | Tested                       |
-| ---------- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------ | ---------------------------- |
-| Anthropic  | `ANTHROPIC_API_KEY`, `MAD_AGENT_MONTHLY_USD`                                                                    | Yes, approved by the owner           | Stand-in only                |
-| Ollama     | `MAD_OLLAMA_URL` (private address), `MAD_OLLAMA_MODEL`, `MAD_OLLAMA_TASKS`                                      | Yes, it stays on our machine         | Format only, with a stand-in |
-| OpenRouter | `OPENROUTER_API_KEY`, `MAD_OPENROUTER_MODEL`, `MAD_OPENROUTER_PRICE`, `MAD_OPENROUTER_TASKS`, the monthly limit | No, until named in the setting below | Format only, with a stand-in |
-| OpenAI     | `OPENAI_API_KEY`, `MAD_OPENAI_MODEL`, `MAD_OPENAI_PRICE`, `MAD_OPENAI_TASKS`, the monthly limit                 | No, until named in the setting below | Format only, with a stand-in |
+| Engine     | Settings that switch it on                                                                                      | May receive drawings                 | Tested                                                 |
+| ---------- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------ | ------------------------------------------------------ |
+| Anthropic  | `ANTHROPIC_API_KEY`, `MAD_AGENT_MONTHLY_USD`                                                                    | Yes, approved by the owner           | Stand-in only                                          |
+| Ollama     | `MAD_OLLAMA_URL` (private address), `MAD_OLLAMA_MODEL`, `MAD_OLLAMA_TASKS`                                      | Yes, it stays on our machine         | Yes, with Qwen3-VL: [results](../testing/benchmark.md) |
+| OpenRouter | `OPENROUTER_API_KEY`, `MAD_OPENROUTER_MODEL`, `MAD_OPENROUTER_PRICE`, `MAD_OPENROUTER_TASKS`, the monthly limit | No, until named in the setting below | Format only, with a stand-in                           |
+| OpenAI     | `OPENAI_API_KEY`, `MAD_OPENAI_MODEL`, `MAD_OPENAI_PRICE`, `MAD_OPENAI_TASKS`, the monthly limit                 | No, until named in the setting below | Format only, with a stand-in                           |
 
 - `MAD_CONFIDENTIAL_ENGINES` lists the external engines that may receive drawings; without it only `anthropic`. Changing it is the owner's decision.
 - Kinds of work: `extract`, `reasoning`, `vision`, `review`. `MAD_<ENGINE>_TASKS` approves an engine for some of them; do that after the [benchmark](../testing/benchmark.md). `MAD_ROUTE_<KIND>` changes the order.
 - Price is `input/output` in USD per million tokens. `MAD_OPENAI_VISION=yes` or `MAD_OPENROUTER_VISION=yes` states that the model sees pictures. PDF is read only by Anthropic.
 - Limits in USD: `MAD_AGENT_MONTHLY_USD`, optional `MAD_AGENT_DAILY_USD`, `MAD_AGENT_PROJECT_USD`, `MAD_AGENT_RUN_USD` (default 5), `MAD_<ENGINE>_MONTHLY_USD`.
+- OpenRouter, read on 2026-12-23 from its own documentation and price list: 18 free models, whose daily number of requests is limited; Qwen3-VL 8B costs 0.25/0.75 USD per million tokens and has a zero-retention provider. Zero retention has one exception: requests are screened for child abuse material and flagged content may be kept. Whether endpoints that keep data for safety reasons count as zero retention is a setting of the account, so choose "ZDR only" there. A key can have its own spending cap.
+- OpenAI: its data, price and country pages could not be read from here. Read them before a decision.
 - A Cloudflare Worker cannot reach a private address. A local engine therefore works only when the server runs on the company's network, or through a protected tunnel that still has to be designed.
 - Every call is recorded in `me_agent_calls`: who, engine, actual model, data class, tokens, cost, time and state.
 
@@ -144,3 +148,4 @@ The trial project has not been run yet. A test with an empty file gives 0 of 16 
 | 2026-12-22 | agent 1.0.0        | The agent: loop, 11 tools, audit, limits, screen                                                                                   | Unit tests with a scripted model, 336 access probes, browser run through the real SDK against a local stand-in for the provider                             |
 | 2026-12-22 | 1.2.0, agent 1.1.0 | Layers, materials, furniture, routes, their quantities, 3D modes, agent tool for the fit-out                                       | 91 unit tests (the agent with a scripted model), 336 access probes, browser run with invented data: drawing to BOQ to 3D, phone width, read-only accountant |
 | 2026-12-22 | team 2.0.0         | Lead and ten specialists, task graph, structured results, conflict and clash check, AI gateway with four engines, reserved budgets | 115 unit tests (scripted model, stand-in services), 360 access probes, browser run of 15 tasks and 52 calls against a local stand-in, up to 2 at once       |
+| 2026-12-23 | files 1.0.0        | Background reading and search of files, benchmark                                                                                  | 135 unit tests, 145 more access probes, real uploads on the development project, Qwen3-VL 2B, 4B and 8B measured                                            |

@@ -273,6 +273,24 @@ export const TOOLS: Tool[] = [
     fallback: ["محرك المراجعة والإدخال اليدوي", "The review engine and manual entry"],
   },
   {
+    id: "file_reading",
+    name: ["قراءة الملفات والبحث فيها", "File reading and search"],
+    purpose: [
+      "يقرأ نص الملفات المرفوعة في الخلفية ويجعله قابلاً للبحث مع مصدره. لا يقرأ الصور ولا DWG",
+      "Reads the text of uploaded files in the background and makes it searchable with its source. It reads neither pictures nor DWG",
+    ],
+    category: "knowledge",
+    status: "working",
+    version: "1.0.0",
+    dependencies: "unpdf, fflate, pg_cron, pg_net",
+    license: "MIT, MIT, PostgreSQL, Apache-2.0",
+    permissions: READ,
+    credentials: "-",
+    cost: "0",
+    documentation: "docs/engineering/knowledge.md",
+    fallback: ["فتح الملف وقراءته", "Opening and reading the file"],
+  },
+  {
     id: "model_check",
     name: ["فحص تعارض المخطط", "Plan clash check"],
     purpose: [
