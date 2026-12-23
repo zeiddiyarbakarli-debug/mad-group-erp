@@ -3722,19 +3722,17 @@ function succeeded(messages) {
   return done;
 }
 function sameBefore(messages, name, input, answer) {
-  if (typeof answer !== "string")
-    return 0;
-  let same = JSON.stringify(input), ids = /* @__PURE__ */ new Set, n = 0;
+  let text = (v) => typeof v === "string" ? v : JSON.stringify(v), first = text(answer), same = JSON.stringify(input), ids = /* @__PURE__ */ new Set, n = 0;
   for (let x of messages)
     for (let b of Array.isArray(x.content) ? x.content : []) {
       if (b.type === "tool_use" && b.name === name && JSON.stringify(b.input) === same)
         ids.add(b.id);
-      if (b.type === "tool_result" && ids.delete(b.tool_use_id) && String(b.content).startsWith(answer))
+      if (b.type === "tool_result" && ids.delete(b.tool_use_id) && (text(b.content).startsWith(first) || text(b.content).startsWith(SHOWN)))
         n++;
     }
   return n;
 }
-var SAME = { refused: 3, answered: 4 }, sinceOwner = (log) => log.slice(log.map((x) => x.k).lastIndexOf("owner") + 1);
+var SHOWN = "This drawing is already above in this conversation.", SAME = { refused: 3, answered: 4 }, sinceOwner = (log) => log.slice(log.map((x) => x.k).lastIndexOf("owner") + 1);
 
 class Unsure extends Error {
 }
@@ -3830,7 +3828,9 @@ async function agentStep(w, runId) {
       let r = await runTool({ ...ctx, db, fsId, log, done }, tools, b.name, b.input), times = sameBefore(before, b.name, b.input, r.content) + 1, most = r.isError ? SAME.refused : SAME.answered;
       if (times >= most)
         state.stuck = !0;
-      if (times > 1 && typeof r.content === "string")
+      if (times > 1 && typeof r.content !== "string")
+        r.content = SHOWN;
+      if (times > 1)
         r.content += `
 
 You already sent exactly this and got this same answer. ${r.isError ? "Change what the message names, or hand in what you have as partial with the problem under missing." : "Asking again changes nothing. Go on, or hand in what you have."} After ${most} identical calls your work is stopped.`;

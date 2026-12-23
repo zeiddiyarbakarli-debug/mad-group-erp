@@ -148,7 +148,8 @@ function succeeded(messages: Message[]) {
 }
 /** How often exactly this call got exactly this answer. A model that repeats itself would do so until its turns run out. */
 function sameBefore(messages: Message[], name: string, input: unknown, answer: unknown) {
-  if (typeof answer !== "string") return 0;
+  const text = (v: unknown) => (typeof v === "string" ? v : JSON.stringify(v));
+  const first = text(answer);
   const same = JSON.stringify(input);
   const ids = new Set<string>();
   let n = 0;
@@ -159,12 +160,13 @@ function sameBefore(messages: Message[], name: string, input: unknown, answer: u
       if (
         b["type"] === "tool_result" &&
         ids.delete(b["tool_use_id"] as string) &&
-        String(b["content"]).startsWith(answer)
+        (text(b["content"]).startsWith(first) || text(b["content"]).startsWith(SHOWN))
       )
         n++;
     }
   return n;
 }
+const SHOWN = "This drawing is already above in this conversation.";
 /** A question may come back a little more often than a mistake. */
 const SAME = { refused: 3, answered: 4 };
 /** Everything since the owner last wrote. */
@@ -323,7 +325,8 @@ export async function agentStep(w: Work, runId: string): Promise<RunStatus> {
       const times = sameBefore(before, b.name, b.input, r.content) + 1;
       const most = r.isError ? SAME.refused : SAME.answered;
       if (times >= most) state.stuck = true;
-      if (times > 1 && typeof r.content === "string")
+      if (times > 1 && typeof r.content !== "string") r.content = SHOWN;
+      if (times > 1)
         r.content += `\n\nYou already sent exactly this and got this same answer. ${
           r.isError
             ? "Change what the message names, or hand in what you have as partial with the problem under missing."

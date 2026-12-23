@@ -654,6 +654,19 @@ describe("the team", () => {
       findings: [{ severity: "error", evidence: "المدخل 4.60 × 5.00 م، والمقروء 5.00 × 4.00 م" }],
     });
   });
+  it("does not attach the same drawing again and again", async () => {
+    const look = () => calls(["view_drawing", { drawing_id: DRAWING }]);
+    const { engine, seen } = script({
+      lead: [assign("structural"), say("تقرير")],
+      structural: [look(), look(), look(), look(), look()],
+      quality: [review()],
+    });
+    const f = fakeDb();
+    await play(f, engine);
+    expect(f.tasks[0]!.result!.reason).toBe("REPEATED");
+    const last = seen.filter((x) => x.who === "structural").at(-1)!;
+    expect(JSON.stringify(last.messages).match(/"type":"image"/g)).toHaveLength(1);
+  });
   it("ends a specialist that sends the same refused work again and again", async () => {
     const wrong = () =>
       calls([
