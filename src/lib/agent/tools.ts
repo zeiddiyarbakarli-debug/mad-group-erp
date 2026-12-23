@@ -206,9 +206,16 @@ export function publicState(input: ProjectInput) {
 }
 
 export async function loadDrawing(ctx: Pick<Ctx, "db" | "fsId">, id: string) {
+  const byId = uuid.safeParse(id).success;
   const rows = await list<FsDrawing>(
-    ctx.db.from("fs_drawings").select("*").eq("id", id).eq("fs_project_id", ctx.fsId),
+    ctx.db
+      .from("fs_drawings")
+      .select("*")
+      .eq(byId ? "id" : "drawing_number", id)
+      .eq("fs_project_id", ctx.fsId),
   );
+  // A number can stand on several revisions: then only the id says which one is meant.
+  if (rows.length > 1) throw new Error("Several drawings have this number: use the id");
   const d = rows[0];
   if (!d?.file_path) throw new Error("No such drawing file in this project");
   return d;
@@ -234,6 +241,8 @@ const isOwnDraft = (b: FsBoq) =>
 
 const m = z.number().finite();
 const uuid = z.string().uuid();
+/** The number on the sheet ("A-01") or the id. */
+const drawingRef = z.string().trim().min(1).max(60);
 const evidence = z.string().trim().min(3).max(300);
 const BASIS = ["written_on_drawing", "dxf", "stated_by_owner", "estimated"] as const;
 
@@ -329,7 +338,7 @@ const servicesInput = z.object({
         y: m,
         mounting_height_m: m.min(0).max(20).nullable(),
         source_kind: z.enum(["drawing", "owner"]),
-        drawing_id: uuid.nullable(),
+        drawing_id: drawingRef.nullable(),
         evidence,
       }),
     )
@@ -343,7 +352,7 @@ const servicesInput = z.object({
           .min(2)
           .max(100),
         height_m: m.min(0).max(20).nullable(),
-        drawing_id: uuid,
+        drawing_id: drawingRef,
         evidence,
       }),
     )
@@ -417,7 +426,7 @@ export const AGENT_TOOLS = {
   ),
   view_drawing: tool(
     "Look at a drawing (PDF or image). Read written dimensions, room names, openings and symbols from it.",
-    z.object({ drawing_id: uuid }),
+    z.object({ drawing_id: drawingRef }),
     async (ctx, i) => {
       const d = await loadDrawing(ctx, i.drawing_id);
       if (!VIEWABLE.includes(d.mime_type ?? "")) throw new Error("This file type cannot be viewed");
@@ -435,7 +444,7 @@ export const AGENT_TOOLS = {
   read_dxf: tool(
     "Measure the closed room outlines in a DXF drawing exactly. Returns layers and, per room, name, corners in metres (x right, y down), area and perimeter. If the file states no unit, pass metres_per_unit only when the owner or the drawing states it.",
     z.object({
-      drawing_id: uuid,
+      drawing_id: drawingRef,
       layer: z.string().max(200).nullable(),
       metres_per_unit: m.positive().nullable(),
     }),
@@ -1001,7 +1010,7 @@ export const AGENT_TOOLS = {
       value: z.string().trim().min(1).max(2000),
       unit: z.string().max(20).nullable(),
       source_kind: z.enum(["drawing", "owner", "design_proposal"]),
-      drawing_id: uuid.nullable(),
+      drawing_id: drawingRef.nullable(),
       evidence,
       replaces_existing: z.boolean(),
     }),
@@ -1161,11 +1170,32 @@ export const toolDefinitions = (tools: ToolSet = AGENT_TOOLS) =>
     return { name, description: t.description, input_schema: schema as { type: "object" } };
   });
 
+/**
+ * Small models leave out fields they do not know instead of writing null. A left-out field becomes null, which every
+ * tool treats as unknown; the schema still refuses it where null is not allowed.
+ */
+function parseInput(schema: z.ZodType, input: unknown) {
+  const first = schema.safeParse(input);
+  if (first.success) return first;
+  const copy = structuredClone(input);
+  for (const { code, path } of first.error.issues) {
+    if (code !== "invalid_type" && code !== "invalid_value" && code !== "invalid_union") continue;
+    const key = path.at(-1);
+    const parent = path
+      .slice(0, -1)
+      .reduce<unknown>((v, k) => (v as Record<PropertyKey, unknown> | undefined)?.[k], copy);
+    if (typeof key !== "string" || !parent || typeof parent !== "object" || key in parent) continue;
+    (parent as Record<string, unknown>)[key] = null;
+  }
+  const second = schema.safeParse(copy);
+  return second.success ? second : first;
+}
+
 /** Runs one call. A mistake by the model comes back to it as an error message, not as a failed run. */
 export async function runTool(ctx: Ctx, tools: ToolSet, name: string, input: unknown) {
   const t = Object.hasOwn(tools, name) ? tools[name] : undefined;
   if (!t) return { content: `Unknown tool ${name}`, isError: true, wrote: false };
-  const parsed = t.schema.safeParse(input);
+  const parsed = parseInput(t.schema, input);
   if (!parsed.success)
     return { content: z.prettifyError(parsed.error).slice(0, 2000), isError: true, wrote: false };
   try {

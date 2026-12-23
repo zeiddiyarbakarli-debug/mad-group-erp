@@ -5,6 +5,8 @@ import { AreaIn, Empty, Field } from "@/components/studio/kit";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { EngineState } from "@/lib/agent/gateway.server";
+import { reportHtml, type ReportInput } from "@/lib/agent/report";
+import { downloadBlob } from "@/lib/csv";
 import { safeFileName } from "@/lib/files";
 import { checkDrawingFile, fs, useStudio } from "@/lib/studio";
 import type { FsDrawing, FsProject, StudioKey } from "@/lib/studio";
@@ -166,7 +168,7 @@ export function AgentPanel({
   drawings: FsDrawing[];
   canWrite: boolean;
 }) {
-  const { s } = useStudio();
+  const { s, language } = useStudio();
   const qc = useQueryClient();
   const settings = useTeamWorker();
   const [chosen, setChosen] = useState<string | null>(null);
@@ -310,6 +312,28 @@ export function AgentPanel({
       )}
     </li>
   );
+  const download = async () => {
+    if (!run) return;
+    const { data, error } = await fs
+      .from("me_facts")
+      .select("label,value,unit,source,calculation,state")
+      .eq("fs_project_id", project.id)
+      .order("section");
+    if (error) return void toast.error(s("failed"));
+    const html = reportHtml(
+      {
+        title: project.title,
+        status: s(`agSt_${run.status}`),
+        date: run.updated_at.slice(0, 10),
+        lead: run.log.filter((e) => e.k === "report").at(-1)?.text ?? "",
+        facts: (data ?? []) as ReportInput["facts"],
+        tasks: state.data.tasks as ReportInput["tasks"],
+      },
+      s,
+      language === "ar",
+    );
+    downloadBlob(new Blob([html], { type: "text/html;charset=utf-8" }), "mad-engineer-report.html");
+  };
   const fileField = (
     <Field label={s("agFiles")} className="sm:col-span-2">
       <Input ref={files} type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.dxf" />
@@ -348,6 +372,11 @@ export function AgentPanel({
 
       {run && state.data.tasks.length > 0 && (
         <TaskList tasks={state.data.tasks} working={run.status === "running"} reason={reason} />
+      )}
+      {run && run.status !== "running" && state.data.tasks.length > 0 && (
+        <Button variant="outline" size="sm" className="mt-3" onClick={() => void download()}>
+          {s("rpDownload")}
+        </Button>
       )}
 
       {run && (

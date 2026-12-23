@@ -48,3 +48,17 @@ Use one kind of worker at a time: an Edge Function without engines leaves work a
 ## Limits
 
 `me_limits`, changed with SQL by the owner: month 20, day 20, project 20, run 5 USD. The table refuses more than 20 and 5; raising them means changing `database/mad_engineer_p5.sql` with the owner's approval. `MAD_AGENT_MONTHLY_USD`, `_DAILY_`, `_PROJECT_`, `_RUN_USD` and `MAD_<ENGINE>_MONTHLY_USD` of the worker can only lower them.
+
+## Tried
+
+2026-12-23, with fixed answers at an invented price in place of an AI, and a real browser that was closed right after the click.
+
+| Where                                            | What was done                                                           | Result                                                                                                                                        |
+| ------------------------------------------------ | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Development project, `pg_cron` and Edge Function | Browser closed 0.2 s after the start                                    | 11 steps by 11 different workers in the next three minutes, nobody connected                                                                  |
+| Same                                             | An answer that takes longer than the platform lets a worker live        | The platform ended the worker after 150 s. The next one found it two minutes later: run waits, call counted at its highest cost, not repeated |
+| Same                                             | "Continue" pressed, browser closed again                                | Finished alone: 4 tasks, 12 steps saved, 1 lost, one plan version                                                                             |
+| Own machine, local database                      | Worker killed with `SIGKILL` during a paid call                         | Same as above; page shows "interrupted and taken over: 1"                                                                                     |
+| Own machine, local database                      | Worker killed with `SIGKILL` during a real call to a local model (free) | Repeated by itself after the two-minute lease; the lost call costs nothing                                                                    |
+
+The test data was removed from the development project afterwards. The function `team` and its schedule are still there, without any engine.

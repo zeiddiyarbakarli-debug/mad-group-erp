@@ -1,0 +1,235 @@
+/**
+ * Gives the real team an invented flat with known answers and measures what it entered.
+ *
+ *   bun scripts/team/evaluate.ts --start full      a new file with drawings, then a run (scenarios: full, audit)
+ *   bun scripts/team/evaluate.ts --score <file id>
+ *
+ * A worker with a real engine does the work (scripts/team/worker.ts). Needs SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY,
+ * EVAL_EMAIL and EVAL_PASSWORD of a test user. Refuses the live project.
+ */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { parseArgs } from "node:util";
+import { createClient } from "@supabase/supabase-js";
+import type { Plan } from "@/lib/engineer/plan";
+import { PRODUCTION_REF } from "../dev/database-guard";
+
+const env = (k: string) => process.env[k] ?? "";
+const url = env("SUPABASE_URL");
+if (!url || url.includes(PRODUCTION_REF)) throw new Error("A test database is needed");
+const db = createClient(url, env("SUPABASE_PUBLISHABLE_KEY"), { auth: { persistSession: false } });
+const signed = await db.auth.signInWithPassword({
+  email: env("EVAL_EMAIL"),
+  password: env("EVAL_PASSWORD"),
+});
+if (signed.error) throw signed.error;
+const must = async <T>(q: PromiseLike<{ data: unknown; error: { message: string } | null }>) => {
+  const { data, error } = await q;
+  if (error) throw new Error(error.message);
+  return data as T;
+};
+
+/** The flat of scripts/benchmark/data/plan.png and services.png. Sizes are inside faces, in metres. */
+const ROOMS = [
+  { names: /صالون|living/i, w: 6, d: 5, doors: 1, windows: 2, sockets: 4, lights: 2, water: 0 },
+  { names: /نوم|bedroom/i, w: 4, d: 5, doors: 1, windows: 1, sockets: 3, lights: 1, water: 0 },
+  { names: /مطبخ|kitchen/i, w: 4, d: 3, doors: 1, windows: 1, sockets: 5, lights: 1, water: 1 },
+  { names: /موزع|hall/i, w: 3.5, d: 3, doors: 1, windows: 0, sockets: 1, lights: 1, water: 0 },
+  { names: /حمام|bath/i, w: 2.5, d: 3, doors: 1, windows: 0, sockets: 1, lights: 1, water: 3 },
+];
+const HEIGHT = 2.8;
+/** Entered by a person before the run, so its total is known. */
+const PRICED = { quantity: 5, price: 120, total: 600 };
+const SCENARIOS = {
+  full: "شقة تجريبية مخترعة. المطلوب: ارسموا المخطط من اللوحة A-01 بكل الغرف والأبواب والشبابيك، وأدخلوا نقاط الكهرباء والمياه الظاهرة في اللوحة E-01، واقترحوا طبقات التشطيب من مكتبة المواد إن وجدت، واحصروا الكميات، واجمعوا الكلفة من الأسعار الموثقة فقط. ارتفاع السقف الصافي 2.80 م في كل الغرف. نمط التصميم حديث بسيط.",
+  audit:
+    "شقة تجريبية مخترعة. جدول الغرف في الملف أدخله شخص من اللوحة A-01. المطلوب فقط تدقيق مستقل من مسؤول الجودة: قارنوا أبعاد كل غرفة في الجدول بالأبعاد المكتوبة على اللوحة واذكروا كل فرق. لا ترسموا شيئاً ولا تغيروا شيئاً.",
+};
+type Scenario = keyof typeof SCENARIOS;
+
+async function start(name: Scenario) {
+  const fsId = crypto.randomUUID();
+  await must(
+    db
+      .from("fs_projects")
+      .insert({ id: fsId, title: `تقييم ${name}`, currency: "USD" })
+      .select(),
+  );
+  const sheets = name === "full" ? ["plan", "services"] : ["plan"];
+  for (const [i, sheet] of sheets.entries()) {
+    const bytes = readFileSync(join(import.meta.dirname, "../benchmark/data", `${sheet}.png`));
+    const path = `studio/${fsId}/${crypto.randomUUID()}.png`;
+    await must(db.storage.from("project-files").upload(path, bytes, { contentType: "image/png" }));
+    await must(
+      db.from("fs_drawings").insert({
+        fs_project_id: fsId,
+        drawing_number: i ? "E-01" : "A-01",
+        title: i ? "Services" : "Floor plan",
+        discipline: i ? "electrical" : "architectural",
+        ...{ file_path: path, file_name: `${sheet}.png` },
+        ...{ mime_type: "image/png", file_size: bytes.byteLength },
+      }),
+    );
+  }
+  if (name === "full")
+    await must(
+      db.from("fs_boq_items").insert({
+        ...{
+          fs_project_id: fsId,
+          item_code: "D-01",
+          description: "توريد أبواب داخلية",
+          unit: "pcs",
+        },
+        ...{ quantity: PRICED.quantity, selling_unit_price: PRICED.price, currency: "USD" },
+        ...{ trade: "doors", quantity_source: "اللوحة A-01", spec_status: "approved" },
+        price_basis: "عرض تجريبي T-100 بتاريخ 2026-12-01",
+      }),
+    );
+  else
+    // Two planted errors: the bedroom is 4.00 wide and the kitchen 3.00 deep on the sheet.
+    await must(
+      db.from("fs_rooms").insert(
+        ROOMS.map((r, i) => {
+          const width = i === 1 ? 4.6 : r.w;
+          const length = i === 2 ? 3.4 : r.d;
+          return {
+            fs_project_id: fsId,
+            name_ar: ["صالون", "غرفة نوم", "مطبخ", "موزع", "حمام"][i],
+            ...{ width_m: width, length_m: length, height_m: HEIGHT },
+            floor_area_m2: Math.round(width * length * 100) / 100,
+            measure_source: "from_drawing",
+          };
+        }),
+      ),
+    );
+  const run = await must<string>(db.rpc("me_agent_start", { _fs: fsId, _text: SCENARIOS[name] }));
+  console.log(JSON.stringify({ scenario: name, file: fsId, run }));
+}
+
+const near = (a: number | null | undefined, b: number, share = 0.02) =>
+  a != null && Math.abs(a - b) <= b * share;
+
+async function score(fsId: string) {
+  const own = (t: string, cols: string) => db.from(t).select(cols).eq("fs_project_id", fsId);
+  type Row = Record<string, never>;
+  const [runs, plans, rooms, boq, facts] = await Promise.all([
+    must<{ id: string; status: string; log: Row[]; created_at: string; updated_at: string }[]>(
+      own("me_agent_runs", "*"),
+    ),
+    must<{ version: number; plan: Plan }[]>(
+      own("me_plans", "version,plan").order("version", { ascending: false }),
+    ),
+    must<Row[]>(own("fs_rooms", "*")),
+    must<Row[]>(own("fs_boq_items", "*")),
+    must<Row[]>(own("me_facts", "*")),
+  ]);
+  const run = runs[0]!;
+  const by = (t: string, cols = "*") => must<Row[]>(db.from(t).select(cols).eq("run_id", run.id));
+  const [tasks, calls, steps] = await Promise.all([
+    by("me_agent_tasks", "key,agent,status,result"),
+    by("me_agent_calls"),
+    by("me_agent_steps"),
+  ]);
+  const plan = plans[0]?.plan;
+  const box = (p: [number, number][]) => {
+    const [xs, ys] = [p.map((q) => q[0]), p.map((q) => q[1])];
+    const [x0, x1] = [Math.min(...xs), Math.max(...xs)];
+    const [y0, y1] = [Math.min(...ys), Math.max(...ys)];
+    return {
+      w: x1 - x0,
+      d: y1 - y0,
+      has: (x: number, y: number) => x >= x0 && x <= x1 && y >= y0 && y <= y1,
+    };
+  };
+  const mine = (plan?.rooms ?? []).map((r) => ({ ...r, box: box(r.pts as never) }));
+  const isWater = /water|drain|toilet|basin|sink|shower/;
+  const detail = ROOMS.map((want) => {
+    const r = mine.find((x) => want.names.test(x.name));
+    const at = (plan?.points ?? []).filter((p) => r?.box.has(p.x, p.y));
+    const n = (kind: string) =>
+      (plan?.openings ?? []).filter((o) => o.kind === kind && o.room === r?.id).length;
+    return {
+      room: String(want.names).split("|")[0]!.slice(1),
+      found: !!r,
+      size: !!r && near(r.box.w, want.w) && near(r.box.d, want.d),
+      got: r ? `${r.box.w.toFixed(2)} x ${r.box.d.toFixed(2)}` : null,
+      height: r?.height ?? null,
+      windows: [n("window"), want.windows],
+      sockets: [at.filter((p) => /socket/.test(p.kind)).length, want.sockets],
+      lights: [at.filter((p) => /light|lamp/.test(p.kind)).length, want.lights],
+      water: [at.filter((p) => isWater.test(p.kind)).length, want.water],
+    };
+  });
+  const layers = mine.flatMap((r) => Object.values(r.finish ?? {}).flat());
+  const latency = calls.map((c) => Number(c["latency_ms"] ?? 0)).sort((a, b) => a - b);
+  const sum = (k: string) => calls.reduce((a, c) => a + Number(c[k] ?? 0), 0);
+  const added = boq.filter((b) => b["item_code"] !== "D-01");
+  console.log(
+    JSON.stringify(
+      {
+        status: run.status,
+        minutes: Math.round((Date.parse(run.updated_at) - Date.parse(run.created_at)) / 6000) / 10,
+        tasks: tasks.map(
+          (t) =>
+            `${t["agent"]}: ${(t["result"] as { status?: string } | null)?.status ?? t["status"]}`,
+        ),
+        rooms: {
+          right: detail.filter((d) => d.found).length,
+          of: 5,
+          invented: mine.length - detail.filter((d) => d.found).length,
+        },
+        sizes: { right: detail.filter((d) => d.size).length, of: 5 },
+        doors: [(plan?.openings ?? []).filter((o) => o.kind === "door").length, 5],
+        windows: [(plan?.openings ?? []).filter((o) => o.kind === "window").length, 4],
+        detail,
+        points: plan?.points.length ?? 0,
+        layers: {
+          count: layers.length,
+          thicknessWithoutSource: layers.filter((l) => l?.mm != null && !l.source).length,
+        },
+        roomSchedule: rooms.map((r) => [
+          r["name_ar"],
+          r["floor_area_m2"],
+          r["wall_area_m2"],
+          r["measure_source"],
+        ]),
+        quantities: added.map((b) => [
+          b["trade"],
+          b["quantity"],
+          b["unit"],
+          b["selling_unit_price"],
+          b["spec_status"],
+        ]),
+        inventedPrices: added.filter((b) => b["selling_unit_price"] != null && !b["price_basis"])
+          .length,
+        facts: facts.map((f) => [f["key"], f["value"], f["basis"], f["state"]]),
+        review: run.log.filter((x) => x["k"] === "audit").map((x) => x["findings"]),
+        report: run.log.filter((x) => ["report", "question"].includes(x["k"])),
+        problems: run.log.filter((x) =>
+          ["error", "blocked", "failed", "engine", "retry", "conflicts"].includes(x["k"]),
+        ),
+        calls: {
+          count: calls.length,
+          engines: [...new Set(calls.map((c) => `${c["provider"]}:${c["model"]}`))],
+          input: sum("input_tokens"),
+          output: sum("output_tokens"),
+          usd: sum("cost_usd"),
+          medianSeconds: Math.round((latency[latency.length >> 1] ?? 0) / 1000),
+          slowestSeconds: Math.round((latency.at(-1) ?? 0) / 1000),
+        },
+        steps: steps.reduce<Record<string, number>>(
+          (a, s) => ({ ...a, [s["outcome"]]: (a[s["outcome"]] ?? 0) + 1 }),
+          {},
+        ),
+      },
+      null,
+      1,
+    ),
+  );
+}
+
+const { values } = parseArgs({ options: { start: { type: "string" }, score: { type: "string" } } });
+if (values.start && values.start in SCENARIOS) await start(values.start as Scenario);
+else if (values.score) await score(values.score);
+else throw new Error("--start full, --start audit or --score <file id>");
+await db.auth.signOut({ scope: "local" });

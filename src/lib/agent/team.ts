@@ -269,6 +269,7 @@ const reviewing = {
     },
   ),
 };
+const name = z.string().trim().toLowerCase();
 const leading = {
   assign_tasks: tool(
     "Give tasks to specialists. They work in parallel where the dependencies allow. Dependencies that always hold (for example quantities after the plan, cost after the quantities) and an independent quality check are added by the system. Give work only to the specialists the request needs. For a correction set revises to the earlier task's key and say exactly what to correct.",
@@ -276,12 +277,12 @@ const leading = {
       tasks: z
         .array(
           z.object({
-            key: z.string().regex(/^[a-z0-9_-]{1,40}$/),
+            key: name.regex(/^[a-z0-9_-]{1,40}$/),
             agent: z.enum(SPECIALISTS),
             title_ar: z.string().trim().min(3).max(200),
             instructions: z.string().trim().min(10).max(3000),
-            depends_on: z.array(z.string().max(40)).max(10),
-            revises: z.string().max(40).nullable(),
+            depends_on: z.array(name.max(40)).max(10),
+            revises: name.max(40).nullable(),
           }),
         )
         .min(1)

@@ -1085,6 +1085,38 @@ var ENGINEER_LABELS = {
     "No engine is allowed to read drawings. Work that has to see a drawing will stop."
   ],
   agTeam: ["الفريق", "The team"],
+  rpDownload: ["تنزيل التقرير الموحد", "Download the unified report"],
+  rpTitle: ["تقرير هندسي موحد", "Unified engineering report"],
+  rpWarning: [
+    "أعدّه الذكاء الاصطناعي للمراجعة. ليس اعتماداً ولا ختم مهندس، ولا يصلح للتنفيذ قبل مراجعة مهندس مؤهل.",
+    "Prepared by AI for review. It is not an approval or an engineer's stamp, and not for construction before a qualified engineer has checked it."
+  ],
+  rpNone: ["لا يوجد", "None"],
+  rpItem: ["البند", "Item"],
+  rpValue: ["القيمة", "Value"],
+  rpMethod: ["الطريقة", "Method"],
+  rpSource: ["المصدر", "Source"],
+  rpBy: ["المختص", "Specialist"],
+  rpState: ["الحالة", "State"],
+  rpEvidence: ["الدليل", "Evidence"],
+  rpProposed: ["مقترح، غير معتمد", "Proposed, not approved"],
+  rpVerified: ["حقائق معتمدة", "Verified facts"],
+  rpVerifiedNote: [
+    "فقط ما اعتمده شخص في الملف الرئيسي.",
+    "Only what a person approved in the master file."
+  ],
+  rpRead: ["مقروء من المخططات أو من كلام المالك", "Read from drawings or the owner's words"],
+  rpReadNote: [
+    "قرأه الذكاء الاصطناعي. يجب أن تقارنه بالمخطط قبل اعتماده.",
+    "Read by AI. Compare it with the drawing before you approve it."
+  ],
+  rpCalculated: ["محسوب أو من مكتبة الشركة", "Calculated or from the company library"],
+  rpProposals: ["مقترحات الذكاء الاصطناعي", "AI proposals"],
+  rpAssumedNote: ["غير مثبت: مقدّر أو مفترض.", "Not established: estimated or assumed."],
+  rpAuditNote: [
+    "المدقق ذكاء اصطناعي أيضاً. خلو القائمة لا يعني خلو العمل من الأخطاء.",
+    "The auditor is AI as well. An empty list does not mean the work has no errors."
+  ],
   agSteps: ["خطوات العمل", "Work steps"],
   agDetails: ["النتيجة والمصادر", "Result and sources"],
   agA_lead: ["المهندس الرئيسي", "Lead engineer"],
@@ -2551,7 +2583,10 @@ function publicState(input) {
   };
 }
 async function loadDrawing(ctx, id) {
-  let d = (await list(ctx.db.from("fs_drawings").select("*").eq("id", id).eq("fs_project_id", ctx.fsId)))[0];
+  let byId = uuid.safeParse(id).success, rows = await list(ctx.db.from("fs_drawings").select("*").eq(byId ? "id" : "drawing_number", id).eq("fs_project_id", ctx.fsId));
+  if (rows.length > 1)
+    throw Error("Several drawings have this number: use the id");
+  let d = rows[0];
   if (!d?.file_path)
     throw Error("No such drawing file in this project");
   return d;
@@ -2567,7 +2602,7 @@ async function drawingBytes(db, d, max) {
     throw Error(`The file is larger than ${max / 1e6} MB`);
   return bytes;
 }
-var isOwnDraft = (b) => (/^ME-(FLR|WAL|CEI|PT)-/.test(b.item_code) || isPlanCode(b.item_code)) && b.spec_status === "needs_confirmation" && !Number(b.selling_unit_price) && !Number(b.unit_cost) && !b.product_id && (!b.quantity_changed_reason || b.quantity_changed_reason.startsWith(AGENT_MARK)), m = z.number().finite(), uuid = z.string().uuid(), evidence = z.string().trim().min(3).max(300), BASIS = ["written_on_drawing", "dxf", "stated_by_owner", "estimated"], planInput = z.object({
+var isOwnDraft = (b) => (/^ME-(FLR|WAL|CEI|PT)-/.test(b.item_code) || isPlanCode(b.item_code)) && b.spec_status === "needs_confirmation" && !Number(b.selling_unit_price) && !Number(b.unit_cost) && !b.product_id && (!b.quantity_changed_reason || b.quantity_changed_reason.startsWith(AGENT_MARK)), m = z.number().finite(), uuid = z.string().uuid(), drawingRef = z.string().trim().min(1).max(60), evidence = z.string().trim().min(3).max(300), BASIS = ["written_on_drawing", "dxf", "stated_by_owner", "estimated"], planInput = z.object({
   base_version: z.number().int().min(0),
   rooms: z.array(z.object({
     id: z.string().min(1).max(60),
@@ -2622,14 +2657,14 @@ var isOwnDraft = (b) => (/^ME-(FLR|WAL|CEI|PT)-/.test(b.item_code) || isPlanCode
     y: m,
     mounting_height_m: m.min(0).max(20).nullable(),
     source_kind: z.enum(["drawing", "owner"]),
-    drawing_id: uuid.nullable(),
+    drawing_id: drawingRef.nullable(),
     evidence
   })).max(1000),
   routes: z.array(z.object({
     kind: z.enum(Object.keys(ROUTE_KINDS2)),
     corners: z.array(z.tuple([m, m])).min(2).max(100),
     height_m: m.min(0).max(20).nullable(),
-    drawing_id: uuid,
+    drawing_id: drawingRef,
     evidence
   })).max(200)
 }), tool = (description, schema, run) => ({ description, schema, run }), open = async (ctx) => {
@@ -2664,7 +2699,7 @@ async function changePlan(ctx, base, change) {
 }
 var AGENT_TOOLS = {
   read_project: tool("Read the current state of the apartment file: basic data, drawings, room schedule, latest 2D plan, bill of quantities, proposed materials, and the automatic review with its findings. Call it first, and again after changes to see what the review still reports.", z.object({}), async (ctx) => (ctx.log("read"), { content: publicState(await loadInput(ctx.db, ctx.fsId)) })),
-  view_drawing: tool("Look at a drawing (PDF or image). Read written dimensions, room names, openings and symbols from it.", z.object({ drawing_id: uuid }), async (ctx, i) => {
+  view_drawing: tool("Look at a drawing (PDF or image). Read written dimensions, room names, openings and symbols from it.", z.object({ drawing_id: drawingRef }), async (ctx, i) => {
     let d = await loadDrawing(ctx, i.drawing_id);
     if (!VIEWABLE.includes(d.mime_type ?? ""))
       throw Error("This file type cannot be viewed");
@@ -2675,7 +2710,7 @@ var AGENT_TOOLS = {
     return ctx.log("view", { drawing: d.drawing_number }), { content: [{ type: "mad_drawing", id: d.id }] };
   }),
   read_dxf: tool("Measure the closed room outlines in a DXF drawing exactly. Returns layers and, per room, name, corners in metres (x right, y down), area and perimeter. If the file states no unit, pass metres_per_unit only when the owner or the drawing states it.", z.object({
-    drawing_id: uuid,
+    drawing_id: drawingRef,
     layer: z.string().max(200).nullable(),
     metres_per_unit: m.positive().nullable()
   }), async (ctx, i) => {
@@ -3075,7 +3110,7 @@ var AGENT_TOOLS = {
     value: z.string().trim().min(1).max(2000),
     unit: z.string().max(20).nullable(),
     source_kind: z.enum(["drawing", "owner", "design_proposal"]),
-    drawing_id: uuid.nullable(),
+    drawing_id: drawingRef.nullable(),
     evidence,
     replaces_existing: z.boolean()
   }), async (ctx, i) => {
@@ -3178,11 +3213,27 @@ var toolDefinitions = (tools = AGENT_TOOLS) => Object.entries(tools).map(([name,
   let { $schema: _, ...schema } = z.toJSONSchema(t.schema);
   return { name, description: t.description, input_schema: schema };
 });
+function parseInput(schema, input) {
+  let first = schema.safeParse(input);
+  if (first.success)
+    return first;
+  let copy = structuredClone(input);
+  for (let { code, path } of first.error.issues) {
+    if (code !== "invalid_type" && code !== "invalid_value" && code !== "invalid_union")
+      continue;
+    let key = path.at(-1), parent = path.slice(0, -1).reduce((v, k) => v?.[k], copy);
+    if (typeof key !== "string" || !parent || typeof parent !== "object" || key in parent)
+      continue;
+    parent[key] = null;
+  }
+  let second = schema.safeParse(copy);
+  return second.success ? second : first;
+}
 async function runTool(ctx, tools, name, input) {
   let t = Object.hasOwn(tools, name) ? tools[name] : void 0;
   if (!t)
     return { content: `Unknown tool ${name}`, isError: !0, wrote: !1 };
-  let parsed = t.schema.safeParse(input);
+  let parsed = parseInput(t.schema, input);
   if (!parsed.success)
     return { content: z.prettifyError(parsed.error).slice(0, 2000), isError: !0, wrote: !1 };
   try {
@@ -3396,15 +3447,15 @@ Report only what you can support, quoting what the source says and what was ente
       throw Error("fail needs at least one error, and pass allows none");
     return ctx.finish(i, "done"), { content: "Received" };
   })
-}, leading = {
+}, name = z2.string().trim().toLowerCase(), leading = {
   assign_tasks: tool("Give tasks to specialists. They work in parallel where the dependencies allow. Dependencies that always hold (for example quantities after the plan, cost after the quantities) and an independent quality check are added by the system. Give work only to the specialists the request needs. For a correction set revises to the earlier task's key and say exactly what to correct.", z2.object({
     tasks: z2.array(z2.object({
-      key: z2.string().regex(/^[a-z0-9_-]{1,40}$/),
+      key: name.regex(/^[a-z0-9_-]{1,40}$/),
       agent: z2.enum(SPECIALISTS),
       title_ar: z2.string().trim().min(3).max(200),
       instructions: z2.string().trim().min(10).max(3000),
-      depends_on: z2.array(z2.string().max(40)).max(10),
-      revises: z2.string().max(40).nullable()
+      depends_on: z2.array(name.max(40)).max(10),
+      revises: name.max(40).nullable()
     })).min(1).max(10)
   }), async (ctx, i) => {
     let c = ctx;

@@ -27,7 +27,7 @@ The reviewers in this table are rules in `src/lib/engineer/engine.ts`, not AI.
 
 ## The agent team
 
-Studio file, tab MAD ENGINEER, code in `src/lib/agent/`. The user describes the apartment and adds drawings; the team does the rest and stops to ask. **It has only been run with a scripted stand-in for the model. How well a real model reads our drawings is not known.** Decision: [0007](../decisions/0007-ai-gateway.md).
+Studio file, tab MAD ENGINEER, code in `src/lib/agent/`. The user describes the apartment and adds drawings; the team does the rest and stops to ask. **The only real model it has run with is a small local one, on an invented flat: [evaluation](../testing/team-evaluation.md).** Procedure for a first apartment: [pilot](pilot.md). Decision: [0007](../decisions/0007-ai-gateway.md).
 
 | Member     | Changes in the file                               | Must have worked before "complete" | Needs before it starts |
 | ---------- | ------------------------------------------------- | ---------------------------------- | ---------------------- |
@@ -50,6 +50,7 @@ Studio file, tab MAD ENGINEER, code in `src/lib/agent/`. The user describes the 
 - **Parallel saving**: disciplines save only their own part, on the newest plan. If the rooms changed meanwhile, the save is refused.
 - **What people entered wins**: measured rooms, hand-drawn plan rooms, points, layers and furniture a person entered or edited, priced or corrected quantities stay. The team replaces or removes only its own drafts.
 - **A worker drives it**: [agent-worker.md](agent-worker.md). The page only shows the run and gives orders, so it can be closed.
+- **Unified report**: a button downloads one HTML file that keeps apart what a person approved, what AI read, calculated values, proposals, assumptions and points for a licensed engineer (`report.ts`).
 - **Products**: only the company library. There is no internet search yet.
 - **Limits**: 8 MB per viewed file, 12 MB together. A room drawn wrong but plausibly can pass all checks, so an engineer must compare the plan with the drawing.
 - **Not tried**: processing time of large files on Cloudflare, and the cost of a full run.
@@ -102,7 +103,7 @@ Uploaded files are read in the background and can be searched by people and by t
 | Quality plan                                 | Existing                | Criteria come from an engineer; none are built in                                                                                                            |
 | IFC viewer                                   | Missing                 | Requires custom development                                                                                                                                  |
 | Learning from finished projects              | Missing                 | The type "lesson" exists in the knowledge base; nothing fills it                                                                                             |
-| Agent team and AI gateway                    | Requires external API   | Built and tested with a scripted model; needs the key, a limit and a real trial                                                                              |
+| Agent team and AI gateway                    | Requires external API   | Works in the background; needs a suitable engine and a real trial                                                                                            |
 | Scheduled research                           | Requires external API   | Also needs a scheduler                                                                                                                                       |
 | DWG and RVT                                  | Requires license        | Autodesk account or export to DXF or IFC                                                                                                                     |
 | Loads, cables, breakers, pipes               | Requires human approval | From an engineer's drawing or calculation                                                                                                                    |
@@ -118,7 +119,7 @@ Candidates for the viewer and CAD part (That Open Engine, web-ifc, Speckle, Auto
 
 ## Pilot project
 
-The trial project has not been run yet. A test with an empty file gives 0 of 16 stages and no invented quantity. A real trial needs the plan (DXF is best), ceiling height and the quotation.
+The trial project has not been run yet. A test with an empty file gives 0 of 16 stages and no invented quantity. What a real trial needs: [pilot](pilot.md).
 
 ## Known limits
 

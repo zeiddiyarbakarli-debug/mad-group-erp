@@ -10,7 +10,7 @@
 
 `db-test.sh` needs Postgres server binaries on the machine and never connects to a hosted database. It also runs the development-database setup and checks that it gives the same schema.
 
-AI engines are measured separately: [benchmark](benchmark.md).
+AI engines are measured separately: [benchmark](benchmark.md) for one question at a time, [team evaluation](team-evaluation.md) for the whole team.
 
 ## Baseline on 2026-12-22
 
