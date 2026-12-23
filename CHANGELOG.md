@@ -6,6 +6,7 @@ Newest first. Add entries under Unreleased in the same commit as the change. Wor
 
 ### Added
 
+- Backup and restore of a whole Supabase project, with a restore that compares definitions, rows, files, references and what each user may see (`docs/engineering/backup.md`). Rehearsed with the development data only; the live project still needs its own run.
 - MAD ENGINEER, first slice: engineering review, quantity drafts, QA audit and versioned master file in each Studio file, rooms from DXF, and `/engineer` with a knowledge base and tool registry (`docs/engineering/mad-engineer.md`). Needs `database/mad_engineer.sql`, applied to development only. New dependency `dxf-parser`.
 - MAD ENGINEER, second slice: 2D plan editor with DXF export, 3D model built from the plan with GLB export, room schedule and point counts from the plan, quality plan, and as-built values next to the approved design. Needs `database/mad_engineer_p2.sql`, applied to development only.
 - MAD ENGINEER, third slice: the agent. From a description and drawings it drafts the plan, room schedule, quantities, inspection points and facts, asks for what is missing, and an independent audit compares the result with the drawings. Off until a provider key and a monthly limit are set. Needs `database/mad_engineer_p3.sql`. New dependency `@anthropic-ai/sdk`. Tested with a scripted model only.
