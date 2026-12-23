@@ -51,6 +51,19 @@ Only the development project and two local Supabase stacks were used. The data i
 | One changed byte in the backup; a target that is not empty                         | Refused, nothing changed                                                                   |
 | Damage on purpose after the restore: amount, deleted project, open table, one file | All four found                                                                             |
 
+Repeated the same day after the restore script and the agent's tables had changed, with the invented evaluation data in the database and nothing writing to it:
+
+| Step                                                                                   | Result                                                                                                 |
+| -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `backup.py local`                                                                      | PASS in 4 seconds: 122 tables, 1,187 rows, 17 files, every checksum right                              |
+| `restore.py` into a new, empty Supabase                                                | PASS in 4 seconds: 1,430 definitions, 115 tables, 17 files, 0 broken references, 236 permission counts |
+| The agent's runs, tasks, steps and calls                                               | All there; the worker's address is empty, so a copy starts nothing by itself                           |
+| One changed byte in the dump, one in the inventory, one file missing, target not empty | All four refused; the target stayed empty after the damaged backups                                    |
+| Damage after the restore: amount, deleted project, open table, one file                | All found, with the 3 broken references the deleted project left                                       |
+| Sign-in and files                                                                      | Same as above                                                                                          |
+
+This second rehearsal used the local database only. The hosted development project was not exported again.
+
 **Not covered by the rehearsal**
 
 - `backup.py dev` against the hosted project over its database port: that needs the database password, which was not available. The hosted export used a temporary function instead, now switched off.

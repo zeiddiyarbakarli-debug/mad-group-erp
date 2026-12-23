@@ -999,6 +999,40 @@ describe("tools on the file", () => {
     expect(plans[3]!.rooms[0]!.finish!.wall).toEqual([{ ...own, mm: 1, source: "معاينة" }]);
   });
 
+  it("keeps the layers of other rooms when the work goes room by room", async () => {
+    const [a, b] = [
+      "r0000000-0000-4000-8000-00000000000a",
+      "r0000000-0000-4000-8000-00000000000b",
+    ].map((x) => x.replace("r", "a")) as [string, string];
+    const one = (id: string, x: number) => ({
+      ...{ id, name: id.slice(-1), kind: "living", height: 3 },
+      pts: [
+        [x, 0],
+        [x + 4, 0],
+        [x + 4, 4],
+        [x, 4],
+      ],
+    });
+    const p = { v: 1, rooms: [one(a, 0), one(b, 4)], openings: [], points: [] };
+    const f = fakeDb({ me_plans: [{ fs_project_id: FS, version: 1, plan: p, note: "" }] });
+    const floor = (room_id: string, base_version: number) => ({
+      base_version,
+      surfaces: [
+        {
+          ...{ room_id, surface: "floor" },
+          layers: [{ name_ar: "بلاط", already_on_site: false }],
+        },
+      ],
+      furniture: [],
+    });
+    const [r] = await as("interior", f, [
+      ["propose_fitout", floor(a, 1)],
+      ["propose_fitout", floor(b, 2)],
+    ]);
+    expect(r!.map((x) => Boolean(x.is_error))).toEqual([false, false]);
+    const last = f.tables["me_plans"]!.at(-1)!["plan"] as Plan;
+    expect(last.rooms.map((x) => x.finish?.floor?.length)).toEqual([1, 1]);
+  });
   it("lets a discipline change its own points only, on the newest plan", async () => {
     const point = (kind: string, by?: string) => ({
       id: `${kind}${by}`,

@@ -6,6 +6,7 @@ import { DXF_MAX_BYTES, readDxf } from "@/lib/engineer/dxf";
 import { draftQuantities, review, type ProjectInput } from "@/lib/engineer/engine";
 import {
   checkPlan,
+  contains,
   countPoints,
   figures,
   ITEM_KINDS,
@@ -17,6 +18,7 @@ import {
   type Item,
   type Layer,
   type Plan,
+  type PlanRoom,
   type PointKind,
   type Route,
   type RouteKind,
@@ -736,7 +738,7 @@ export const AGENT_TOOLS = {
     },
   ),
   propose_fitout: tool(
-    "Propose the construction layers of floors, walls and ceilings and the furniture layout on the saved plan, as a new version. Layers go from the structure to the visible face; the last one gives the surface its colour in 3D. Leave thickness_mm null unless a drawing, the owner or a verified reference states it, and then name that source. product_id only from search_materials. Furniture sizes are your layout proposal, unless a product is chosen: then use the product's own dimensions. Keep doors, windows and passages free and place units against walls where that is usual. Your earlier proposals of the same kind are replaced; what a person entered stays. An empty list removes your earlier proposals of that kind.",
+    "Propose the construction layers of floors, walls and ceilings and the furniture layout on the saved plan, as a new version. Layers go from the structure to the visible face; the last one gives the surface its colour in 3D. Leave thickness_mm null unless a drawing, the owner or a verified reference states it, and then name that source. product_id only from search_materials. Furniture sizes are your layout proposal, unless a product is chosen: then use the product's own dimensions. Keep doors, windows and passages free and place units against walls where that is usual. You can work room by room: your earlier layers and furniture are replaced in the rooms you name and stay in the others. Two empty lists remove all your earlier proposals. What a person entered stays.",
     fitoutInput,
     async (ctx, i) => {
       const wanted = [
@@ -758,7 +760,16 @@ export const AGENT_TOOLS = {
       let kept: string[] = [];
       const { version, plan } = await changePlan(ctx, i.base_version, (last) => {
         kept = [];
+        const holds = (r: PlanRoom, x: number, y: number) => contains(r.pts, [x, y]);
+        const all = !i.surfaces.length && !i.furniture.length;
+        const named = last.rooms.filter(
+          (r) =>
+            all ||
+            i.surfaces.some((x) => x.room_id === r.id) ||
+            i.furniture.some((t) => holds(r, t.center_x, t.center_y)),
+        );
         const rooms = last.rooms.map((room) => {
+          if (!named.includes(room)) return room;
           const finish = { ...room.finish };
           for (const s of SURFACES) {
             const now = finish[s] ?? [];
@@ -788,7 +799,11 @@ export const AGENT_TOOLS = {
           ...last,
           rooms,
           items: [
-            ...(last.items ?? []).filter((x) => x.by !== "agent"),
+            ...(last.items ?? []).filter(
+              (t) =>
+                t.by !== "agent" ||
+                last.rooms.some((r) => !named.includes(r) && holds(r, t.x, t.y)),
+            ),
             ...i.furniture.map((t): Item => ({
               id: crypto.randomUUID(),
               kind: t.kind,
@@ -820,12 +835,15 @@ export const AGENT_TOOLS = {
           layout_problems: problems.issues.filter((x) => x.code.startsWith("item_")),
           clashes: problems.clashes,
           kept_layers_entered_by_a_person: kept,
+          rooms_still_without_layers: plan.rooms
+            .filter((r) => !SURFACES.every((x) => r.finish?.[x]?.length))
+            .map((r) => ({ id: r.id, name: r.name })),
         },
       };
     },
   ),
   propose_services: tool(
-    "Save the service points and routes of your own discipline on the plan, as a new version. Coordinates as in the plan: metres, x right, y down. Every point needs the drawing and symbol it was read from, or the owner's words; every route needs a drawing. Never add a point because it would be usual: list those as missing instead. Your earlier points and routes are replaced; what a person entered and the other disciplines' points stay.",
+    "Save the service points and routes of your own discipline on the plan, as a new version. Coordinates as in the plan: metres, x right, y down. Every point needs the drawing and symbol it was read from, or the owner's words; every route needs a drawing. Never add a point because it would be usual: list those as missing instead. Give all of them in one list: your earlier points and routes are replaced by it. What a person entered and the other disciplines' points stay.",
     servicesInput,
     async (ctx, i) => {
       const mine = SYSTEMS_OF[ctx.agent ?? ""] ?? [];

@@ -2954,7 +2954,7 @@ Where your rooms are now: ${plan.rooms.map((r) => `${r.name} x ${extent(r.pts, 0
       }
     };
   }),
-  propose_fitout: tool("Propose the construction layers of floors, walls and ceilings and the furniture layout on the saved plan, as a new version. Layers go from the structure to the visible face; the last one gives the surface its colour in 3D. Leave thickness_mm null unless a drawing, the owner or a verified reference states it, and then name that source. product_id only from search_materials. Furniture sizes are your layout proposal, unless a product is chosen: then use the product's own dimensions. Keep doors, windows and passages free and place units against walls where that is usual. Your earlier proposals of the same kind are replaced; what a person entered stays. An empty list removes your earlier proposals of that kind.", fitoutInput, async (ctx, i) => {
+  propose_fitout: tool("Propose the construction layers of floors, walls and ceilings and the furniture layout on the saved plan, as a new version. Layers go from the structure to the visible face; the last one gives the surface its colour in 3D. Leave thickness_mm null unless a drawing, the owner or a verified reference states it, and then name that source. product_id only from search_materials. Furniture sizes are your layout proposal, unless a product is chosen: then use the product's own dimensions. Keep doors, windows and passages free and place units against walls where that is usual. You can work room by room: your earlier layers and furniture are replaced in the rooms you name and stay in the others. Two empty lists remove all your earlier proposals. What a person entered stays.", fitoutInput, async (ctx, i) => {
     let wanted = [
       ...new Set([...i.surfaces.flatMap((x) => x.layers), ...i.furniture].map((x) => x.product_id).filter((x) => x !== null))
     ];
@@ -2967,7 +2967,9 @@ Where your rooms are now: ${plan.rooms.map((r) => `${r.name} x ${extent(r.pts, 0
         throw Error(`State the source of the thickness of ${l.name_ar}, or leave it null`);
     let kept = [], { version, plan } = await changePlan(ctx, i.base_version, (last) => {
       kept = [];
-      let rooms = last.rooms.map((room) => {
+      let holds = (r, x, y) => contains(r.pts, [x, y]), all = !i.surfaces.length && !i.furniture.length, named = last.rooms.filter((r) => all || i.surfaces.some((x) => x.room_id === r.id) || i.furniture.some((t) => holds(r, t.center_x, t.center_y))), rooms = last.rooms.map((room) => {
+        if (!named.includes(room))
+          return room;
         let finish = { ...room.finish };
         for (let s of SURFACES) {
           let now = finish[s] ?? [], next = i.surfaces.find((x) => x.room_id === room.id && x.surface === s);
@@ -2998,7 +3000,7 @@ Where your rooms are now: ${plan.rooms.map((r) => `${r.name} x ${extent(r.pts, 0
         ...last,
         rooms,
         items: [
-          ...(last.items ?? []).filter((x) => x.by !== "agent"),
+          ...(last.items ?? []).filter((t) => t.by !== "agent" || last.rooms.some((r) => !named.includes(r) && holds(r, t.x, t.y))),
           ...i.furniture.map((t) => ({
             id: crypto.randomUUID(),
             kind: t.kind,
@@ -3027,11 +3029,12 @@ Where your rooms are now: ${plan.rooms.map((r) => `${r.name} x ${extent(r.pts, 0
         version,
         layout_problems: problems.issues.filter((x) => x.code.startsWith("item_")),
         clashes: problems.clashes,
-        kept_layers_entered_by_a_person: kept
+        kept_layers_entered_by_a_person: kept,
+        rooms_still_without_layers: plan.rooms.filter((r) => !SURFACES.every((x) => r.finish?.[x]?.length)).map((r) => ({ id: r.id, name: r.name }))
       }
     };
   }),
-  propose_services: tool("Save the service points and routes of your own discipline on the plan, as a new version. Coordinates as in the plan: metres, x right, y down. Every point needs the drawing and symbol it was read from, or the owner's words; every route needs a drawing. Never add a point because it would be usual: list those as missing instead. Your earlier points and routes are replaced; what a person entered and the other disciplines' points stay.", servicesInput, async (ctx, i) => {
+  propose_services: tool("Save the service points and routes of your own discipline on the plan, as a new version. Coordinates as in the plan: metres, x right, y down. Every point needs the drawing and symbol it was read from, or the owner's words; every route needs a drawing. Never add a point because it would be usual: list those as missing instead. Give all of them in one list: your earlier points and routes are replaced by it. What a person entered and the other disciplines' points stay.", servicesInput, async (ctx, i) => {
     let mine = SYSTEMS_OF[ctx.agent ?? ""] ?? [], strange = [
       ...i.points.filter((p) => !mine.includes(POINT_KINDS[p.kind].system)),
       ...i.routes.filter((r) => !mine.includes(ROUTE_KINDS2[r.kind]))
