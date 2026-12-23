@@ -27,7 +27,7 @@ The reviewers in this table are rules in `src/lib/engineer/engine.ts`, not AI.
 
 ## The agent team
 
-Studio file, tab MAD ENGINEER, code in `src/lib/agent/`. The user describes the apartment and adds drawings; the team does the rest and stops to ask. **The only real model it has run with is a small local one, on an invented flat: [evaluation](../testing/team-evaluation.md).** Procedure for a first apartment: [pilot](pilot.md). Decision: [0007](../decisions/0007-ai-gateway.md).
+Studio file, tab MAD ENGINEER, code in `src/lib/agent/`. The user describes the apartment and adds drawings; the team does the rest and stops to ask. **The only real model it has run with is a small local one, on an invented flat, and it did not pass: [evaluation](../testing/team-evaluation.md).** Procedure for a first apartment: [pilot](pilot.md). Decision: [0007](../decisions/0007-ai-gateway.md).
 
 | Member     | Changes in the file                               | Must have worked before "complete" | Needs before it starts |
 | ---------- | ------------------------------------------------- | ---------------------------------- | ---------------------- |
@@ -144,3 +144,4 @@ The trial project has not been run yet. A test with an empty file gives 0 of 16 
 | 2026-12-22 | 1.2.0, agent 1.1.0 | Layers, materials, furniture, routes, their quantities, 3D modes, agent tool for the fit-out                                       | 91 unit tests (the agent with a scripted model), 336 access probes, browser run with invented data: drawing to BOQ to 3D, phone width, read-only accountant |
 | 2026-12-22 | team 2.0.0         | Lead and ten specialists, task graph, structured results, conflict and clash check, AI gateway with four engines, reserved budgets | 115 unit tests (scripted model, stand-in services), 360 access probes, browser run of 15 tasks and 52 calls against a local stand-in, up to 2 at once       |
 | 2026-12-23 | files 1.0.0        | Background reading and search of files, benchmark                                                                                  | 135 unit tests, 145 more access probes, real uploads on the development project, Qwen3-VL 2B, 4B and 8B measured                                            |
+| 2026-12-23 | team 2.1.0         | Background worker, recovery, scope check, blind audit, limits on repetition and length                                             | Unit tests, 524 access probes, runs with a real local model that the team did not pass: [evaluation](../testing/team-evaluation.md)                         |
