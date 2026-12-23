@@ -3048,8 +3048,13 @@ Where your rooms are now: ${plan.rooms.map((r) => `${r.name} x ${extent(r.pts, 0
     for (let id of from)
       if (id)
         await loadDrawing(ctx, id);
-    let { version, plan } = await changePlan(ctx, i.base_version, (last) => ({
-      ...last,
+    let near = [0, 0.3, -0.3], inside = (last) => {
+      let out = i.points.filter((p) => p.kind !== "ac_outdoor" && !last.rooms.some((r) => near.some((dx) => near.some((dy) => contains(r.pts, [p.x + dx, p.y + dy])))));
+      if (!out.length)
+        return last;
+      throw Error(`Not saved. ${out.length} points lie outside every room: ${out.slice(0, 5).map((p) => `${p.x}, ${p.y}`).join("; ")}. Coordinates are metres on the saved plan, not pixels or centimetres. The rooms: ${last.rooms.map((r) => `${r.name} x ${extent(r.pts, 0)}, y ${extent(r.pts, 1)}`).join("; ")}. A point you cannot place belongs in missing`);
+    }, { version, plan } = await changePlan(ctx, i.base_version, (last) => ({
+      ...inside(last),
       points: [
         ...last.points.filter((p) => p.by !== "agent" || !mine.includes(POINT_KINDS[p.kind].system)),
         ...i.points.map((p) => ({
@@ -3080,7 +3085,6 @@ Where your rooms are now: ${plan.rooms.map((r) => `${r.name} x ${extent(r.pts, 0
       wrote: !0,
       content: {
         version,
-        points_outside_rooms: report.issues.filter((x) => x.code === "point_outside").length,
         clashes: report.clashes
       }
     };

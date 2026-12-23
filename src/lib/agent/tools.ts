@@ -857,8 +857,28 @@ export const AGENT_TOOLS = {
           throw new Error("A point from a drawing needs drawing_id");
       const from = new Set([...i.points, ...i.routes].map((x) => x.drawing_id));
       for (const id of from) if (id) await loadDrawing(ctx, id);
+      // A point on a wall line may be read a little outside its room.
+      const near = [0, 0.3, -0.3];
+      const inside = (last: Plan) => {
+        const out = i.points.filter(
+          (p) =>
+            p.kind !== "ac_outdoor" &&
+            !last.rooms.some((r) =>
+              near.some((dx) => near.some((dy) => contains(r.pts, [p.x + dx, p.y + dy]))),
+            ),
+        );
+        if (!out.length) return last;
+        throw new Error(
+          `Not saved. ${out.length} points lie outside every room: ${out
+            .slice(0, 5)
+            .map((p) => `${p.x}, ${p.y}`)
+            .join(
+              "; ",
+            )}. Coordinates are metres on the saved plan, not pixels or centimetres. The rooms: ${last.rooms.map((r) => `${r.name} x ${extent(r.pts, 0)}, y ${extent(r.pts, 1)}`).join("; ")}. A point you cannot place belongs in missing`,
+        );
+      };
       const { version, plan } = await changePlan(ctx, i.base_version, (last) => ({
-        ...last,
+        ...inside(last),
         points: [
           ...last.points.filter(
             (p) => p.by !== "agent" || !mine.includes(POINT_KINDS[p.kind].system),
@@ -893,7 +913,6 @@ export const AGENT_TOOLS = {
         wrote: true,
         content: {
           version,
-          points_outside_rooms: report.issues.filter((x) => x.code === "point_outside").length,
           clashes: report.clashes,
         },
       };

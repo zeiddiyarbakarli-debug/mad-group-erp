@@ -1050,9 +1050,11 @@ describe("tools on the file", () => {
     const [r] = await as("electrical", f, [
       ["propose_services", services({ points: [{ ...services().points[0], kind: "drain" }] })],
       ["propose_services", services({ points: [{ ...services().points[0], drawing_id: null }] })],
+      ["propose_services", services({ points: [{ ...services().points[0], x: 350, y: 700 }] })],
       ["propose_services", services()],
     ]);
-    expect(r!.map((x) => Boolean(x.is_error))).toEqual([true, true, false]);
+    expect(r!.map((x) => Boolean(x.is_error))).toEqual([true, true, true, false]);
+    expect(r![2]!.content).toContain("outside every room: 350, 700");
     const last = f.tables["me_plans"]!.at(-1)!;
     expect(last["version"]).toBe(3);
     // The person's socket and the other discipline's drain stay; the own earlier light is replaced.
