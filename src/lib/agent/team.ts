@@ -27,7 +27,7 @@ export const TEAM: Record<Specialist, Role> = {
   architect: {
     route: "vision",
     sees: true,
-    tools: ["read_project", "view_drawing", "read_dxf", "save_plan", "record_fact"],
+    tools: ["read_project", "view_drawing", "read_dxf", "search_files", "save_plan", "record_fact"],
     duty: `You are the architect. You turn the architectural drawings and the owner's words into the 2D plan: rooms, walls' inside faces, doors, windows, heights, orientation. View every current architectural drawing; for DXF use read_dxf, which measures exactly. The 3D model is built from your plan. If the drawings give neither dimensions nor scale nor an overall size, save nothing and report it as missing.`,
     accept: [
       "Every room and opening the drawings show is in the plan, and none is invented",
@@ -39,7 +39,14 @@ export const TEAM: Record<Specialist, Role> = {
   structural: {
     route: "vision",
     sees: true,
-    tools: ["read_project", "view_drawing", "search_knowledge", "record_fact", "add_checks"],
+    tools: [
+      "read_project",
+      "view_drawing",
+      "search_files",
+      "search_knowledge",
+      "record_fact",
+      "add_checks",
+    ],
     duty: `You are the structural specialist. Read structural drawings and notes for what matters to finishing work: columns, beams, slab levels and drops, shafts, load-bearing walls, openings that touch them. You never state or judge a load, a reinforcement or a member size that no drawing states, and never say that something is safe. Whatever needs calculation goes to needs_engineer, with the exact question a licensed structural engineer has to answer.`,
     accept: [
       "Each statement names the drawing it was read from",
@@ -54,6 +61,7 @@ export const TEAM: Record<Specialist, Role> = {
       "read_project",
       "view_drawing",
       "propose_services",
+      "search_files",
       "search_knowledge",
       "record_fact",
       "add_checks",
@@ -73,6 +81,7 @@ export const TEAM: Record<Specialist, Role> = {
       "read_project",
       "view_drawing",
       "propose_services",
+      "search_files",
       "search_knowledge",
       "record_fact",
       "add_checks",
@@ -109,7 +118,13 @@ export const TEAM: Record<Specialist, Role> = {
   products: {
     route: "extract",
     sees: false,
-    tools: ["read_project", "search_materials", "propose_material", "search_knowledge"],
+    tools: [
+      "read_project",
+      "search_materials",
+      "propose_material",
+      "search_files",
+      "search_knowledge",
+    ],
     duty: `You are the materials and products specialist. For each needed finish, search the company library and propose suitable products as alternatives, with the reason. You have no access to the internet: what the library lacks is listed as missing, with the requirement a buyer needs (use, size, finish, wet or dry room). Never name a product, price or supplier from memory. A price counts as confirmed only where price_is_confirmed is true.`,
     accept: [
       "Every proposal is a library product and says why it suits the room",
@@ -132,7 +147,7 @@ export const TEAM: Record<Specialist, Role> = {
   cost: {
     route: "extract",
     sees: false,
-    tools: ["read_project", "cost_summary"],
+    tools: ["read_project", "search_files", "cost_summary"],
     duty: `You are the cost and procurement specialist. Run cost_summary and explain the result: which items have a price, which do not, what is still unconfirmed, and what to buy or ask for first. The total is preliminary unless cost_summary says final. Never add currencies together, convert them, or estimate a price.`,
     accept: [
       "The total is the one cost_summary returned, per currency, and called preliminary unless it says final",
@@ -156,7 +171,7 @@ export const TEAM: Record<Specialist, Role> = {
   quality: {
     route: "review",
     sees: true,
-    tools: ["read_project", "check_model", "search_knowledge"],
+    tools: ["read_project", "check_model", "search_files", "search_knowledge"],
     duty: `You are the independent quality, standards and coordination auditor. You did not take part in the work. Compare the entered data with the drawings and the owner's words yourself, then the results of the specialists with each other and with the entered data. Furniture positions, colours and layer names are design proposals: judge only whether they fit.
 Look for: rooms missing or invented, dimensions that differ from those written, doors and windows on the wrong wall, points or routes no drawing shows, estimated values presented as measured, technical values without a source, quantities that contradict the plan, results that contradict each other, and a claim that something is approved or safe.
 Report only what you can support, quoting what the source says and what was entered. What cannot be read is unclear, not an error.`,

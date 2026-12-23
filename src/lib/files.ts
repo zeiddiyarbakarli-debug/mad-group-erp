@@ -43,6 +43,29 @@ export async function checkFile(file: File, allowed: readonly string[]): Promise
   return checkFileBytes(file.size, head, allowed);
 }
 
+/** Office files begin like any zip file, so the ending is needed as well. The background reader checks the content. */
+export const OFFICE_TYPES = {
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+} as const;
+export function sniffOffice(name: string, bytes: Uint8Array): string | null {
+  const zip = bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 3 && bytes[3] === 4;
+  const ending = name.toLowerCase().split(".").pop();
+  return zip && (ending === "xlsx" || ending === "docx") ? OFFICE_TYPES[ending] : null;
+}
+export const isOffice = (mime: string | null | undefined) =>
+  Object.values(OFFICE_TYPES).some((x) => x === mime);
+
+/** Receipts, invoices and quotations: PDF, pictures, Excel and Word. */
+export async function checkAttachment(file: File): Promise<FileCheck> {
+  const head = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+  const office = sniffOffice(file.name, head);
+  if (!office) return checkFileBytes(file.size, head, BLUEPRINT_TYPES);
+  return file.size > MAX_FILE_BYTES
+    ? { ok: false, reason: "tooLarge" }
+    : { ok: true, mime: office };
+}
+
 export function safeFileName(name: string) {
   return name.replace(/[^a-zA-Z0-9._-]/g, "-").slice(-80);
 }

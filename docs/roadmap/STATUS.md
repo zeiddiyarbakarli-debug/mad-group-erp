@@ -10,18 +10,18 @@ TanStack Start on one Cloudflare Worker, Supabase behind it with access rules in
 
 "Screen" means the code exists and compiles. Signed-in screens were not opened during this audit.
 
-| Area                                                    | Screen | Notes                                                                                                                                               |
-| ------------------------------------------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Sign-in, 7 roles, user management                       | yes    | Sign-in page opened in a browser: works                                                                                                             |
-| Dashboard, development, finishing, field, client portal | yes    | Stages, tasks, snags, blueprints, photos                                                                                                            |
-| Ledger, payments, change orders, payouts                | yes    | USD and SYP separate, entries reversed instead of edited                                                                                            |
-| Quotations and PDF                                      | yes    | `roadmap.md` still lists it as open; the code exists                                                                                                |
-| CRM, suppliers, materials, labor, petty cash, legal     | yes    | CRM is a list only                                                                                                                                  |
-| Admin                                                   | yes    | Projects, units, stages, payments, photos, blueprints, snags, users, links, audit, settings, website                                                |
-| Finishing Studio                                        | yes    | Property file to client proposal, BOQ, tiers, share link, 3D volumes, PDF, product library                                                          |
-| MAD ENGINEER (branch only)                              | yes    | Agent team (off), review, 2D plan, layers, furniture, 3D, quality plan, master file, DXF, knowledge base: [details](../engineering/mad-engineer.md) |
-| Marketing site                                          | yes    | Editable content, contact form                                                                                                                      |
-| Development environment                                 | yes    | 9 agents, 11 skills, checks, guard hook                                                                                                             |
+| Area                                                    | Screen | Notes                                                                                                                                                                                       |
+| ------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sign-in, 7 roles, user management                       | yes    | Sign-in page opened in a browser: works                                                                                                                                                     |
+| Dashboard, development, finishing, field, client portal | yes    | Stages, tasks, snags, blueprints, photos                                                                                                                                                    |
+| Ledger, payments, change orders, payouts                | yes    | USD and SYP separate, entries reversed instead of edited                                                                                                                                    |
+| Quotations and PDF                                      | yes    | `roadmap.md` still lists it as open; the code exists                                                                                                                                        |
+| CRM, suppliers, materials, labor, petty cash, legal     | yes    | CRM is a list only                                                                                                                                                                          |
+| Admin                                                   | yes    | Projects, units, stages, payments, photos, blueprints, snags, users, links, audit, settings, website                                                                                        |
+| Finishing Studio                                        | yes    | Property file to client proposal, BOQ, tiers, share link, 3D volumes, PDF, product library                                                                                                  |
+| MAD ENGINEER (branch only)                              | yes    | Agent team (off), review, 2D plan, layers, furniture, 3D, quality plan, master file, DXF, knowledge base, background reading and search of files: [details](../engineering/mad-engineer.md) |
+| Marketing site                                          | yes    | Editable content, contact form                                                                                                                                                              |
+| Development environment                                 | yes    | 9 agents, 11 skills, checks, guard hook                                                                                                                                                     |
 
 ## Missing capabilities
 
@@ -54,7 +54,7 @@ TanStack Start on one Cloudflare Worker, Supabase behind it with access rules in
 ## Active tasks
 
 - The setup is in a pull request, waiting for the owner's approval.
-- MAD ENGINEER, first five slices, including the agent team and AI gateway, on `feature/mad-engineer`.
+- MAD ENGINEER, first six slices, including the agent team, AI gateway and searchable files, on `feature/mad-engineer`.
 
 ## Completed
 

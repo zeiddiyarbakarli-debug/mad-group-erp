@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Download, FileWarning } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { isOffice } from "@/lib/files";
 import { useLanguage } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import {
@@ -91,6 +92,10 @@ export function FilePreview({ file, onClose }: { file: PreviewFile | null; onClo
               src={query.data}
               className="size-full min-h-[70vh] border-0 bg-white"
             />
+          ) : isOffice(file?.mime) || /\.(dxf|dwg|ifc|csv|txt)$/i.test(file?.path ?? "") ? (
+            <p className="flex h-full items-center justify-center p-8 text-center text-sm text-muted-foreground">
+              {t("previewDownloadOnly")}
+            </p>
           ) : (
             <div className="flex size-full items-center justify-center overflow-auto p-4">
               <img

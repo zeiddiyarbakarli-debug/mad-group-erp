@@ -70,6 +70,10 @@ Studio file, tab MAD ENGINEER, code in `src/lib/agent/`. The user describes the 
 - A Cloudflare Worker cannot reach a private address. A local engine therefore works only when the server runs on the company's network, or through a protected tunnel that still has to be designed.
 - Every call is recorded in `me_agent_calls`: who, engine, actual model, data class, tokens, cost, time and state.
 
+## Files
+
+Uploaded files are read in the background and can be searched by people and by the team: [knowledge.md](knowledge.md).
+
 ## Rules in the code
 
 - Loads, cable sizes, breakers and pipe diameters are never calculated or suggested. The review only says that the drawing is missing.

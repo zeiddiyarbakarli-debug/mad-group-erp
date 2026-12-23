@@ -34,15 +34,18 @@ for f in $(bash "$root/scripts/dev/schema-files.sh" features); do
 done
 psql -d madtest -v ON_ERROR_STOP=1 -At -f "$root/database/tests/30_engineer.sql" >"$work/eng" 2>&1
 if grep -E "ERROR:|\|FAIL" "$work/eng" || ! grep -q "VERSIONS OK" "$work/eng"; then echo "FAIL engineer and studio probes"; bad=1; else grep "ENGINEER PROBES" "$work/eng"; fi
+psql -d madtest -v ON_ERROR_STOP=1 -At -f "$root/database/tests/40_knowledge.sql" >"$work/kn" 2>&1
+if grep -E "ERROR:|FAIL" "$work/kn" || ! grep "KNOWLEDGE PROBES" "$work/kn"; then echo "FAIL knowledge probes"; tail -5 "$work/kn"; bad=1; fi
 # The reverse scripts must remove everything the feature added.
 left="$(psql -d madtest -v ON_ERROR_STOP=1 -At 2>&1 <<SQL
 begin;
 set client_min_messages = error;
+\i $root/database/rollback/knowledge.sql
 \i $root/database/rollback/mad_engineer_p4.sql
 \i $root/database/rollback/mad_engineer_p3.sql
 \i $root/database/rollback/mad_engineer_p2.sql
 \i $root/database/rollback/mad_engineer.sql
-select 'LEFT ' || (select count(*) from pg_class where relname like 'me\_%') + (select count(*) from pg_proc where proname like 'me\_%');
+select 'LEFT ' || (select count(*) from pg_class where relname ~ '^(me|kn)_') + (select count(*) from pg_proc where proname ~ '^(me|kn)_');
 rollback;
 SQL
 )"

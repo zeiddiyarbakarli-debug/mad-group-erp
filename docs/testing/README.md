@@ -18,6 +18,8 @@
 - `30_engineer.sql` adds 360 probes for the `fs_*` and `me_*` tables. All pass. The script also tests the reverse scripts of all `mad_engineer` files.
 - `bun run lint` fails on the whole repository: 3,220 problems, of which 3,181 are formatting and most of those are in generated files. That is why `verify.sh` lints only changed files.
 
+- `40_knowledge.sql` adds 145 probes for reading files in the background: queue, repeats, permissions, search and deletion. All pass. The same path was tried once with real uploads on the development project ([knowledge](../engineering/knowledge.md)).
+
 ## Not covered
 
 - No automated browser tests. The MAD ENGINEER screens were run once in a browser on 2026-12-22 as supervisor, accountant and client, against a local database behind a stand-in for the Supabase API. Other screens have not been checked as each role.

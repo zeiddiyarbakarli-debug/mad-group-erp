@@ -11,6 +11,8 @@ Newest first. Add entries under Unreleased in the same commit as the change. Wor
 - MAD ENGINEER, third slice: the agent. From a description and drawings it drafts the plan, room schedule, quantities, inspection points and facts, asks for what is missing, and an independent audit compares the result with the drawings. Off until a provider key and a monthly limit are set. Needs `database/mad_engineer_p3.sql`. New dependency `@anthropic-ai/sdk`. Tested with a scripted model only.
 - MAD ENGINEER, fourth slice: construction layers, materials, furniture and service routes on the plan, reviewed into the BOQ; 3D with finish colours, exploded layers, sections, walk and night lighting; the agent can propose all of it. No database change.
 - MAD ENGINEER, fifth slice: a lead engineer who gives tasks to ten specialists with their own tools, structured results, automatic conflict and clash checks and an independent review; an AI gateway with adapters for Anthropic, Ollama, OpenRouter and OpenAI, data-class rules and budgets reserved before each call. Needs `database/mad_engineer_p4.sql`. Tested with a scripted model and stand-in services only.
+- Uploaded files are read in the background and become searchable with their source: `/engineer`, tab Files, and the agent tool `search_files` (`docs/engineering/knowledge.md`). Needs `database/knowledge.sql`, `knowledge_worker.sql` and the Edge Function `knowledge`, on development only. New packages for development: `unpdf`, `fflate`.
+- Attachments accept Excel and Word files. Files without a preview offer a download.
 - 360 access probes for the Studio and MAD ENGINEER tables, and a rollback test, in `db-test.sh`.
 - Project documentation in `docs/`: architecture, database, agents, decisions, integrations, testing, status and roadmap.
 - Nine engineering agents and eleven skills in `.claude/`, with tested scripts for quantities, BOQ checks, product comparison, DXF/IFC and PDF inspection, and agent handoffs.
@@ -30,5 +32,6 @@ Newest first. Add entries under Unreleased in the same commit as the change. Wor
 
 ### Fixed
 
+- The `project-files` bucket refused DXF, DWG and WebP although the Studio offers them. Corrected by `database/knowledge.sql`; until it runs, a database keeps refusing them.
 - Studio file pages no longer run off the side of the screen, and their tabs read right to left in Arabic.
 - `database/tests/10_rls_tests.sql`: a stray comma had disabled 120 access probes. They run again and none fails.

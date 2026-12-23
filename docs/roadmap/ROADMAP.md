@@ -38,5 +38,6 @@ The owner started this phase early on 2026-12-22. See [MAD ENGINEER](../engineer
 1. Rules, quantity drafts, QA audit, master file, knowledge base, tool registry, 2D plan editor with 3D, quality plan and as-built values: built on a branch.
 2. Trial with one real project: needs its plan and quotation.
 3. The agent that uses these tools: built on a branch, tested with a scripted model. Needed next: provider key, monthly limit, consent to send drawings, then the trial above.
-4. Drawing and IFC viewer, chosen by a practical test.
-5. 3D with construction layers and materials: built on the branch. Open: 3D in the client proposal, IFC viewer, product search, scheduled research, lessons from finished projects.
+4. Uploaded files read in the background and searchable: built and tried on the development project. Open: scans (OCR or vision model), DWG, search by meaning.
+5. Drawing and IFC viewer, chosen by a practical test.
+6. 3D with construction layers and materials: built on the branch. Open: 3D in the client proposal, IFC viewer, product search, scheduled research, lessons from finished projects.

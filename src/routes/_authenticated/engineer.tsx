@@ -11,6 +11,7 @@ import { TOOLS } from "@/lib/engineer/registry";
 import { HeaderAction, LoadingState } from "@/components/erp";
 import { ModulePage, pageHead } from "@/components/module-kit";
 import { Chip } from "@/components/studio/engineer";
+import { KnowledgeFiles } from "@/components/studio/files";
 import { AreaIn, Empty, Pick, TextIn, useRun } from "@/components/studio/kit";
 import { Button } from "@/components/ui/button";
 import {
@@ -85,10 +86,14 @@ function EngineerPage() {
       <Tabs defaultValue="knowledge" dir={language === "ar" ? "rtl" : "ltr"}>
         <TabsList className="mb-4">
           <TabsTrigger value="knowledge">{s("meKnowledge")}</TabsTrigger>
+          <TabsTrigger value="files">{s("knFiles")}</TabsTrigger>
           <TabsTrigger value="tools">{s("meTools")}</TabsTrigger>
         </TabsList>
         <TabsContent value="knowledge">
           <Knowledge />
+        </TabsContent>
+        <TabsContent value="files">
+          <KnowledgeFiles />
         </TabsContent>
         <TabsContent value="tools">
           <Tools />

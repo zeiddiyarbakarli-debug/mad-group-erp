@@ -49,7 +49,8 @@ Preview links are public by default. Creating users inside a preview does not wo
    Both ways refuse a database that already has tables. The script also refuses the live project and any address that does not match `.env.development`.
 
 4. Done. In the new project, turn off public sign-ups. Create test users such as `admin@dev.example` (full list in `database/dev/test_roles.sql`), then run that file in the SQL editor.
-5. Done. Compare the schema: run `scripts/dev/schema-fingerprint.sql` there and compare it with `bash scripts/dev/db-test.sh --fingerprint`.
+5. Reading files in the background needs one more file with the project's address: [knowledge](knowledge.md). Done on this project.
+6. Done. Compare the schema: run `scripts/dev/schema-fingerprint.sql` there and compare it with `bash scripts/dev/db-test.sh --fingerprint`.
 
 Creating users from inside the app needs the development project's secret key. Put it in `.env.development.local`, which git ignores. Never put the live key there.
 
