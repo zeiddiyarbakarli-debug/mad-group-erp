@@ -482,6 +482,10 @@ export const ENGINEER_LABELS: Record<string, [string, string]> = {
   enK_review: ["تدقيق", "review"],
   enNotApproved: ["لم يُعتمد لأي عمل بعد", "Not approved for any work yet"],
   enW_no_key: ["لا يوجد مفتاح", "No key"],
+  enW_not_eligible: [
+    "بانتظار التأكد أن المزود يخدم بلدنا وشركتنا",
+    "Waiting for confirmation that the provider serves our country and company",
+  ],
   enW_no_limit: ["لا يوجد حد إنفاق شهري", "No monthly limit"],
   enW_no_model: ["لم يُحدد النموذج", "No model stated"],
   enW_bad_model: ["نموذج متغير غير مسموح", "A changing model is not allowed"],
@@ -493,8 +497,8 @@ export const ENGINEER_LABELS: Record<string, [string, string]> = {
     "Describe the apartment and add the plan. The lead engineer divides the work among specialists, who draft the 2D plan, 3D model and quantities, then asks you for what is missing. Everything they write is a proposal to review.",
   ],
   agOff: [
-    "الأجينت غير مفعّل بعد: يلزم مفتاح مزود الذكاء الاصطناعي وحد إنفاق شهري في إعدادات الاستضافة.",
-    "The agent is not switched on yet: it needs the AI provider's key and a monthly spending limit in the hosting settings.",
+    "الأجينت غير مفعّل بعد: يلزم مفتاح مزود الذكاء الاصطناعي وحد إنفاق شهري في إعدادات العامل.",
+    "The agent is not switched on yet: it needs the AI provider's key and a monthly spending limit in the worker's settings.",
   ],
   agPrivacy: [
     "لا يُرسل من بيانات الملف اسم العميل ولا العنوان ولا البرج. احذفها من المخطط والنص إن وُجدت.",
@@ -511,10 +515,31 @@ export const ENGINEER_LABELS: Record<string, [string, string]> = {
   agResume: ["متابعة", "Continue"],
   agCost: ["كلفة هذه المهمة", "Cost of this task"],
   agMonth: ["هذا الشهر", "This month"],
-  agOpenPage: [
-    "أبقِ صفحة الملف مفتوحة. إن أغلقتها يتوقف العمل ويتابع عند فتحها.",
-    "Keep this file's page open. If you close it, work pauses and continues when you open it again.",
+  agMayClose: [
+    "يعمل الفريق على الخادم. يمكنك إغلاق الصفحة والعودة لاحقاً.",
+    "The team works on the server. You can close the page and come back later.",
   ],
+  agSilent: [
+    "عامل الفريق لا يستجيب، لذلك لا يبدأ عمل جديد. راجع إعداده في الخادم.",
+    "The team's worker does not answer, so no new work can begin. Check its setup on the server.",
+  ],
+  agHistory: ["كل مهام هذا الملف", "All tasks of this file"],
+  agStepCount: ["خطوات منفذة:", "Steps carried out:"],
+  agTakenOver: ["انقطعت واستُؤنفت:", "interrupted and taken over:"],
+  agInterrupted: [
+    "انقطع اتصال مدفوع قبل وصول الجواب، وقد يكون المزود احتسب كلفته. لن يُعاد إلا إذا ضغطت متابعة.",
+    "A paid call broke off before its answer arrived, and the provider may have charged it. It is repeated only if you press Continue.",
+  ],
+  agRetry: ["خطأ مؤقت، ستعاد المحاولة تلقائياً", "A temporary error; it is tried again by itself"],
+  agL_interrupted: ["اتصال انقطع", "Interrupted call"],
+  agL_retry: ["ستعاد المحاولة", "Will be tried again"],
+  agL_resumed: ["متابعة", "Continued"],
+  agL_stopped: ["أوقفته", "You stopped it"],
+  agF_access: [
+    "لم تعد لصاحب المهمة صلاحية الكتابة",
+    "The person behind the task may no longer write",
+  ],
+  agF_crash: ["توقف العامل خمس مرات في هذه الخطوة", "The worker stopped five times in this step"],
   agSt_running: ["يعمل الآن", "Working"],
   agSt_waiting: ["بانتظارك", "Waiting for you"],
   agSt_done: ["انتهى، للمراجعة", "Finished, to review"],

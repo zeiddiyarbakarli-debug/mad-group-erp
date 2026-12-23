@@ -32,20 +32,27 @@ import {
   type ToolSet,
 } from "./tools";
 
-/** USD. Every limit is checked in the database before each call. */
-export type Limits = {
-  month: number;
-  day: number;
-  project: number;
-  run: number;
+/** USD, from the worker's own settings. The limits themselves are in the database (me_limits); these only lower them. */
+export type Limits = Partial<Record<"month" | "day" | "project" | "run", number>>;
+/** What a worker brings along. */
+export type Work = {
+  /** The worker's own access: hands out steps, saves them, counts money. */
+  service: Db;
+  /** Access with the rights of the person the run works for; every tool goes through it. */
+  actAs: (user: string) => Promise<Db>;
+  gateway: Gateway;
+  limits: Limits;
+  worker: string;
+  /** How often to tell the database that the step is alive, in milliseconds. */
+  beatMs?: number;
 };
 export type RunStatus = "running" | "waiting" | "done" | "stopped" | "failed";
 type Message = { role: "user" | "assistant"; content: unknown };
 type Run = {
   id: string;
   fs_project_id: string;
+  acts_for: string;
   engine: string | null;
-  turn: number;
   log: LogEntry[];
 };
 type Task = TeamTask & {
@@ -53,13 +60,27 @@ type Task = TeamTask & {
   brief: NewTask["brief"];
   depends_on: string[];
   engine: string | null;
-  turn: number;
   messages: string[];
+  pending: string | null;
 };
 type Input = { key: string; agent: Specialist; engine: string | null; result: TaskResult };
-type Unit =
-  | { unit: "lead"; run: Run & { messages: string[] }; tasks: (Task & { messages: never })[] }
-  | { unit: "task"; run: Run; task: Task; inputs: Input[] };
+type Unit = { lease: string } & (
+  | { unit: "lead"; run: Run & { messages: string[]; pending: string | null }; tasks: Task[] }
+  | { unit: "task"; run: Run; task: Task; inputs: Input[] }
+);
+type End = { result: TaskResult; status: "done" | "blocked" };
+/** A step after its answer arrived. It is stored with the payment and after every tool, so another worker can go on. */
+type Kept = {
+  added: Message[];
+  entries: LogEntry[];
+  used: string;
+  reply: Pick<ModelReply, "content" | "stop">;
+  canPdf: boolean;
+  results: Record<string, unknown>[];
+  done: string[];
+  end: End | null;
+  tasks: NewTask[];
+};
 
 /** Files grow by a third when encoded and exist several times in memory; a Cloudflare Worker has 128 MB. */
 const ALL_FILES_MAX = 12_000_000;
@@ -122,37 +143,44 @@ function succeeded(messages: Message[]) {
 /** Everything since the owner last wrote. */
 const sinceOwner = (log: LogEntry[]) => log.slice(log.map((x) => x.k).lastIndexOf("owner") + 1);
 
-class Stop extends Error {}
+/** The call may have been charged although no answer came. Asking again is for a person to decide. */
+class Unsure extends Error {}
 
 /**
  * Carries a run forward by one model call and the tool calls it asks for. The database hands out the next piece of
- * work: a task whose dependencies are finished, or the lead when no task is open. The page calls this until the run
- * stops, several times side by side, so no request lasts for the whole job and a closed page can continue later.
+ * work: a task whose dependencies are finished, or the lead when no task is open. The worker calls this until the
+ * run stops, several times side by side. No page takes part, and a worker that disappears is replaced.
  */
-export async function agentStep(
-  db: Db,
-  gateway: Gateway,
-  runId: string,
-  limits: Limits,
-): Promise<RunStatus> {
+export async function agentStep(w: Work, runId: string): Promise<RunStatus> {
   const rpc = async (name: string, args: Record<string, unknown>) => {
-    const { data, error } = await db.rpc(name, args);
+    const { data, error } = await w.service.rpc(name, args);
     if (error) throw new Error(error.message || "DATABASE_ERROR");
     return data;
   };
-  const unit = (await rpc("me_team_next", { _run: runId })) as Unit;
-  const { run } = unit;
+  const unit = (await rpc("me_team_next", { _run: runId, _worker: w.worker })) as Unit | null;
+  if (!unit) return "stopped";
+  const { run, lease } = unit;
   const fsId = run.fs_project_id;
   const isTask = unit.unit === "task";
   const who = isTask ? unit.task.agent : "lead";
   const stored = isTask ? unit.task.messages : unit.run.messages;
   const before = stored.map((x) => JSON.parse(x) as Message);
-  const turn = isTask ? unit.task.turn : run.turn;
+  const pending = isTask ? unit.task.pending : unit.run.pending;
+  let kept = pending ? (JSON.parse(pending) as Kept) : null;
   const pinned = isTask ? unit.task.engine : run.engine;
 
-  let added: Message[] = [];
-  let entries: LogEntry[] = [];
-  let used: string | null = null;
+  let added: Message[] = kept?.added ?? [];
+  let entries: LogEntry[] = kept?.entries ?? [];
+  let used: string | null = kept?.used ?? null;
+  let db!: Db;
+  const stop = new AbortController();
+  const beat = async (state: Kept | null) => {
+    const alive = await rpc("me_step_beat", {
+      _lease: lease,
+      _pending: state ? JSON.stringify(state) : null,
+    });
+    if (!alive) throw new Error("NOT_RUNNING");
+  };
   const log = (k: string, data: Record<string, unknown> = {}) =>
     void entries.push({ k, at: new Date().toISOString(), agent: who, ...data });
 
@@ -163,14 +191,13 @@ export async function agentStep(
     reported?: string[];
   }): Promise<RunStatus> => {
     const common = {
-      _turn: turn,
+      _lease: lease,
       _messages: added.map((x) => JSON.stringify(x)),
       _log: entries,
       _engine: used,
     };
     if (isTask)
       return (await rpc("me_task_save", {
-        _task: unit.task.id,
         ...common,
         _status: o.task?.status ?? "running",
         _result: o.task?.result ?? null,
@@ -179,7 +206,6 @@ export async function agentStep(
       })) as RunStatus;
     const status = o.run ?? "running";
     await rpc("me_lead_save", {
-      _run: runId,
       ...common,
       _status: status,
       _tasks: o.tasks ?? [],
@@ -192,8 +218,8 @@ export async function agentStep(
   const think = async (
     req: ModelRequest,
     want: { kind: RouteKind; vision: boolean; pdf: boolean; avoid?: string[] },
-  ): Promise<{ reply: ModelReply; engine: Engine }> => {
-    const allowed = candidates(gateway, { ...want, data: "confidential" });
+  ): Promise<Kept> => {
+    const allowed = candidates(w.gateway, { ...want, data: "confidential" });
     // A conversation stays with the engine that began it: another one could not continue its reasoning.
     const list = pinned ? allowed.filter((e) => engineKey(e) === pinned) : allowed;
     if (!list.length) throw new EngineError("policy", false);
@@ -202,17 +228,19 @@ export async function agentStep(
     for (const e of list) {
       if (size + e.maxOutput > e.contextTokens) continue;
       const call = await rpc("me_agent_reserve", {
-        _run: runId,
-        _task: isTask ? unit.task.id : null,
-        _agent: who,
+        _lease: lease,
         _provider: e.id,
         _model: e.model.slice(0, 80),
         _class: "confidential",
         _max: highestCost(e, req),
-        _limits: { ...limits, provider: e.monthUsd ?? limits.month },
+        _limits: { ...w.limits, ...(e.monthUsd ? { provider: e.monthUsd } : {}) },
       });
       const began = Date.now();
-      const settle = (r: Pick<ModelReply, "model" | "usage" | "cost">, ok: boolean) =>
+      const settle = (
+        r: Pick<ModelReply, "model" | "usage" | "cost">,
+        ok: boolean,
+        state: Kept | null = null,
+      ) =>
         rpc("me_agent_settle", {
           _call: call,
           _model: r.model,
@@ -223,15 +251,17 @@ export async function agentStep(
           _cost: r.cost,
           _latency: Date.now() - began,
           _ok: ok,
+          _pending: state ? JSON.stringify(state) : null,
         });
       let reply: ModelReply;
       try {
-        reply = await e.call(req);
+        reply = await e.call(req, stop.signal);
       } catch (err) {
         const usage = { input: 0, cacheWrite: 0, cacheRead: 0, output: 0 };
         // If the provider may charge although no answer came, the whole reservation counts as spent.
-        const cost = err instanceof EngineError && err.maybeBilled ? highestCost(e, req) : 0;
+        const cost = err instanceof EngineError && !err.maybeBilled ? 0 : highestCost(e, req);
         await settle({ model: e.model.slice(0, 80), usage, cost }, false);
+        if (cost > 0) throw new Unsure();
         last = err;
         if (err instanceof EngineError && err.problem !== "request") {
           log("engine", { engine: e.id, why: err.problem });
@@ -239,38 +269,56 @@ export async function agentStep(
         }
         throw err;
       }
-      await settle(reply, true);
       used = engineKey(e);
-      return { reply, engine: e };
+      const { content, stop: why } = reply;
+      const state: Kept = {
+        ...{ added, entries, used, reply: { content, stop: why }, canPdf: e.can.pdf },
+        ...{ results: [], done: [], end: null, tasks: [] },
+      };
+      // The payment and the answer are recorded together, so a paid answer is never asked for twice.
+      if (!(await settle(reply, true, state))) throw new Error("NOT_RUNNING");
+      return state;
     }
     throw last;
   };
 
-  const applyTools = async (reply: ModelReply, tools: ToolSet, ctx: TeamCtx) => {
-    added.push({ role: "assistant", content: reply.content });
-    const results = [];
+  /** Runs the tools the answer asks for, going on where an earlier worker stopped. */
+  const applyTools = async (
+    state: Kept,
+    tools: ToolSet,
+    ctx: Omit<TeamCtx, "db" | "fsId" | "log" | "done">,
+  ) => {
+    const done = new Set([...succeeded(before), ...state.done]);
     // One after the other: later calls often depend on what earlier ones saved.
-    for (const b of reply.content) {
-      if (b.type !== "tool_use") continue;
-      const r = await runTool(ctx, tools, b.name, b.input);
-      if (!r.isError) ctx.done.add(b.name);
-      results.push({
+    const wanted = state.reply.content.filter((b) => b.type === "tool_use");
+    for (const b of wanted.slice(state.results.length)) {
+      const r = await runTool({ ...ctx, db, fsId, log, done } as TeamCtx, tools, b.name, b.input);
+      if (!r.isError) {
+        done.add(b.name);
+        state.done.push(b.name);
+      }
+      state.results.push({
         type: "tool_result",
         tool_use_id: b.id,
         content: r.content,
         ...(r.isError ? { is_error: true } : {}),
       });
+      state.entries = entries;
+      await beat(state);
     }
-    added.push({ role: "user", content: results });
+    added = [
+      ...added,
+      { role: "assistant", content: state.reply.content },
+      { role: "user", content: state.results },
+    ];
   };
-  const words = (reply: ModelReply) =>
+  const words = (reply: Kept["reply"]) =>
     reply.content
       .flatMap((b) => (b.type === "text" ? [b.text] : []))
       .join("\n")
       .trim();
 
   async function taskStep(): Promise<RunStatus> {
-    if (!isTask) throw new Stop();
     const { task, inputs } = unit as Extract<Unit, { unit: "task" }>;
     const role = TEAM[task.agent];
     const block = (reason: string, missing: string[] = []) => {
@@ -279,7 +327,7 @@ export async function agentStep(
         task: { status: "blocked", result: { status: "blocked", reason, missing } },
       });
     };
-    if (!before.length) {
+    if (!kept && !before.length) {
       const input = await loadInput(db, fsId);
       const missing = role.needs?.(input) ?? null;
       if (missing) return block("PRECONDITION", [missing]);
@@ -319,12 +367,12 @@ export async function agentStep(
       open.push({ type: "text", text: text.filter(Boolean).join("\n\n") });
       added.push({ role: "user", content: open });
       log("task", { task: task.title });
-    } else if (before.filter((x) => x.role === "assistant").length >= TASK_TURNS)
+    } else if (!kept && before.filter((x) => x.role === "assistant").length >= TASK_TURNS)
       return block("TURN_LIMIT");
 
     const conversation = [...before, ...added];
-    const drawings = role.sees && !pinned ? (await loadInput(db, fsId)).drawings : [];
-    const { reply, engine } = await think(
+    const drawings = !kept && role.sees && !pinned ? (await loadInput(db, fsId)).drawings : [];
+    kept ??= await think(
       {
         system: specialistSystem(task.agent),
         tools: toolDefinitions(toolsOf(task.agent)) as NonNullable<ModelRequest["tools"]>,
@@ -337,18 +385,15 @@ export async function agentStep(
         avoid: task.agent === "quality" ? inputs.flatMap((x) => (x.engine ? [x.engine] : [])) : [],
       },
     );
+    const state = kept;
+    const { reply } = state;
     if (reply.stop === "tool_use") {
-      let end: { result: TaskResult; status: "done" | "blocked" } | null = null;
-      await applyTools(reply, toolsOf(task.agent), {
-        db,
-        fsId,
-        log,
+      await applyTools(state, toolsOf(task.agent), {
         agent: task.agent,
-        canPdf: engine.can.pdf,
-        done: succeeded(before),
-        finish: (result, status) => (end = { result, status }),
+        canPdf: state.canPdf,
+        finish: (result, status) => (state.end = { result, status }),
       });
-      const done = end as { result: TaskResult; status: "done" | "blocked" } | null;
+      const done = state.end;
       if (!done) return save({});
       const now = (await loadInput(db, fsId)).plan?.version ?? null;
       if (task.agent === "quality") log("audit", { findings: done.result.findings });
@@ -373,7 +418,7 @@ export async function agentStep(
     const recent = sinceOwner(run.log);
     const fresh = tasks.filter((t) => !t.reported);
     const rounds = recent.filter((x) => x.k === "assign").length;
-    if (fresh.length) {
+    if (!kept && fresh.length) {
       const { plan } = await loadInput(db, fsId);
       const drawn = run.log.filter((x) => x.k === "plan").map((x) => Number(x["version"]));
       const conflicts = findConflicts(
@@ -395,13 +440,13 @@ export async function agentStep(
     }
     const all = [...before, ...added];
     const start = all.map((x) => typeof x.content === "string").lastIndexOf(true);
-    if (all.slice(start).filter((x) => x.role === "assistant").length >= LEAD_TURNS) {
+    if (!kept && all.slice(start).filter((x) => x.role === "assistant").length >= LEAD_TURNS) {
       added = [];
       log("failed", { why: "turns" });
       return save({ run: "failed" });
     }
     const reported = fresh.map((t) => t.id);
-    const { reply } = await think(
+    kept ??= await think(
       {
         system: LEAD_SYSTEM,
         tools: toolDefinitions(LEAD_TOOLS) as NonNullable<ModelRequest["tools"]>,
@@ -409,19 +454,16 @@ export async function agentStep(
       },
       { kind: "reasoning", vision: false, pdf: false },
     );
+    const state = kept;
+    const { reply } = state;
     if (reply.stop === "tool_use") {
-      let assigned: NewTask[] = [];
-      await applyTools(reply, LEAD_TOOLS, {
-        db,
-        fsId,
-        log,
+      await applyTools(state, LEAD_TOOLS, {
         agent: "lead",
-        done: new Set(),
         tasks,
         roundsLeft: Math.max(0, ROUNDS - rounds),
-        assign: (t) => (assigned = t),
+        assign: (t) => (state.tasks = t),
       });
-      return save({ tasks: assigned, reported });
+      return save({ tasks: state.tasks, reported });
     }
     const report = words(reply);
     if (reply.stop === "end_turn" && report) {
@@ -435,40 +477,47 @@ export async function agentStep(
     return save({ run: "failed" });
   }
 
+  const alive = setInterval(() => {
+    // Only a clear "no" ends the call; a failed beat is tried again.
+    beat(null).catch((e: Error) => e.message === "NOT_RUNNING" && stop.abort());
+  }, w.beatMs ?? 30_000);
   try {
+    db = await w.actAs(run.acts_for);
     return isTask ? await taskStep() : await leadStep();
   } catch (e) {
     const message = e instanceof Error ? e.message : "";
+    // Stopped by a person during the step, or taken over by another worker.
+    if (message.includes("NOT_RUNNING")) return "stopped";
     console.error("agent step", who, message);
-    // Nothing of this step is kept, except which engines did not answer.
+    // Nothing of this step is kept here, except which engines did not answer. A paid answer stays in the database.
     added = [];
     entries = entries.filter((x) => x.k === "engine");
     used = null;
+    const later = async (why: string, counts = true) =>
+      (await rpc("me_step_retry", {
+        ...{ _lease: lease, _log: entries, _why: why, _counts: counts },
+      })) as RunStatus;
     const limit = /LIMIT_(\w+)/.exec(message);
     try {
       if (message.includes("BUSY")) {
-        // Other calls hold the budget for a moment. Give the work back and try again shortly.
-        await save({});
-        throw new Stop("BUSY");
-      }
-      if (limit) {
+        // Other calls hold the budget for a moment.
+        await later("budget", false);
+      } else if (limit) {
         log("limit", { which: limit[1] });
         return await save({ run: "waiting" });
-      }
-      log("failed", {
-        why:
-          message === "FILES_TOO_LARGE"
-            ? "files"
-            : e instanceof EngineError
-              ? e.problem
-              : "internal",
-      });
-      return await save({ run: "failed" });
+      } else if (e instanceof Unsure) {
+        log("interrupted");
+        return await save({ run: "waiting" });
+      } else if (message === "FILES_TOO_LARGE" || (e instanceof EngineError && !e.passing)) {
+        log("failed", { why: e instanceof EngineError ? e.problem : "files" });
+        return await save({ run: "failed" });
+      } else return await later(e instanceof EngineError ? e.problem : "internal");
     } catch (x) {
-      if (x instanceof Stop) throw new Error(x.message);
-      // Stopped by the user during the step, or taken over by another page.
       if (x instanceof Error && x.message.includes("NOT_RUNNING")) return "stopped";
       throw x;
     }
+    throw new Error("BUSY");
+  } finally {
+    clearInterval(alive);
   }
 }

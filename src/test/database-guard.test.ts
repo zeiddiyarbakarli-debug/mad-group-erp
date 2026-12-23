@@ -70,7 +70,6 @@ describe("database guard", () => {
       "SUPABASE_PROJECT_ID",
       "SUPABASE_URL",
       "SUPABASE_PUBLISHABLE_KEY",
-      "MAD_AGENT_MONTHLY_USD",
     ]);
   });
 });

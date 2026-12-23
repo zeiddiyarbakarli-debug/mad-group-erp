@@ -3,13 +3,15 @@ import { costOf, EngineError, type CallModel, type ModelRequest, type Price } fr
 
 /**
  * Engines without an SDK of their own here: Ollama on our own machine, and services with an OpenAI-compatible
- * address (OpenRouter, OpenAI).
+ * address (OpenRouter, OpenAI, Gemini, Groq).
  */
 type Block = { type: string; [k: string]: unknown };
 type Part = { text?: string; image?: { mime: string; data: string } };
+/** `extra` is what Gemini wants back unchanged with the same call: its signed reasoning. */
+type Call = { id: string; name: string; input: unknown; extra?: unknown };
 type Turn =
   | { role: "user"; parts: Part[] }
-  | { role: "assistant"; text: string; calls: { id: string; name: string; input: unknown }[] }
+  | { role: "assistant"; text: string; calls: Call[] }
   | { role: "tool"; id: string; text: string };
 
 /** Flattens the stored blocks. Reasoning blocks belong to the model that wrote them and are left out. */
@@ -33,7 +35,14 @@ export function toTurns(messages: ModelRequest["messages"]): Turn[] {
         text: blocks.flatMap((b) => (b.type === "text" ? [b["text"] as string] : [])).join("\n"),
         calls: blocks.flatMap((b) =>
           b.type === "tool_use"
-            ? [{ id: b["id"] as string, name: b["name"] as string, input: b["input"] }]
+            ? [
+                {
+                  id: b["id"] as string,
+                  name: b["name"] as string,
+                  input: b["input"],
+                  ...(b["extra"] ? { extra: b["extra"] } : {}),
+                },
+              ]
             : [],
         ),
       });
@@ -63,11 +72,7 @@ export function toTurns(messages: ModelRequest["messages"]): Turn[] {
   return out;
 }
 
-const reply = (
-  text: string,
-  calls: { id: string; name: string; input: unknown }[],
-  stop: string,
-) => ({
+const reply = (text: string, calls: Call[], stop: string) => ({
   content: [
     ...(text ? [{ type: "text", text }] : []),
     ...calls.map((c) => ({ type: "tool_use", ...c })),
@@ -75,26 +80,25 @@ const reply = (
   stop: calls.length && stop === "end_turn" ? "tool_use" : stop,
 });
 
-async function post(url: string, body: unknown, headers: Record<string, string>, ms: number) {
-  const send = async () => {
-    try {
-      return await fetch(url, {
-        method: "POST",
-        headers: { "content-type": "application/json", ...headers },
-        body: JSON.stringify(body),
-        signal: AbortSignal.timeout(ms),
-        // A redirect could carry a drawing to another host.
-        redirect: "error",
-      });
-    } catch {
-      throw new EngineError("provider", true, "unreachable or too slow", true);
-    }
-  };
-  let res = await send();
-  // Refused before any work was done: one more try, never more.
-  if (res.status === 429 || res.status >= 500) {
-    await new Promise((done) => setTimeout(done, 1500));
-    res = await send();
+async function post(
+  url: string,
+  body: unknown,
+  headers: Record<string, string>,
+  ms: number,
+  stop?: AbortSignal,
+) {
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method: "POST",
+      headers: { "content-type": "application/json", ...headers },
+      body: JSON.stringify(body),
+      signal: AbortSignal.any([AbortSignal.timeout(ms), ...(stop ? [stop] : [])]),
+      // A redirect could carry a drawing to another host.
+      redirect: "error",
+    });
+  } catch {
+    throw new EngineError("provider", true, "unreachable or too slow", true);
   }
   if (res.ok) {
     try {
@@ -109,7 +113,14 @@ async function post(url: string, body: unknown, headers: Record<string, string>,
   if (s === 429) throw new EngineError("rate", true);
   // OpenRouter answers 404 when no provider meets the data policy. Never retried with a weaker policy.
   if (s === 404) throw new EngineError("policy", false);
-  throw new EngineError(s >= 500 ? "provider" : "request", s >= 500);
+  if (s < 500) {
+    // Google answers 400, not 401, to a wrong key.
+    const text = await res.text().catch(() => "");
+    throw new EngineError(/API[ _]key/i.test(text) ? "key" : "request", false);
+  }
+  // 503 and 529 mean the work was refused. Any other server error can come after the work, and after the charge.
+  // Nothing is repeated here: the queue tries again later, and never on its own after a possible charge.
+  throw new EngineError("provider", true, "provider", s !== 503 && s !== 529);
 }
 
 /** Ollama's own address, because the compatible one cannot set the context size and would cut long input silently. */
@@ -120,7 +131,7 @@ export function ollama(o: {
   maxOutput: number;
   timeoutMs: number;
 }): CallModel {
-  return async (req) => {
+  return async (req, abort) => {
     const messages = [
       { role: "system", content: req.system },
       ...toTurns(req.messages).map((t) => {
@@ -168,6 +179,7 @@ export function ollama(o: {
       },
       {},
       o.timeoutMs,
+      abort,
     );
     const m = (r["message"] ?? {}) as {
       content?: string;
@@ -203,10 +215,10 @@ export function openAiCompatible(o: {
   price: Price;
   maxOutput: number;
   timeoutMs: number;
-  /** OpenRouter: only providers that neither store nor train on the request, and no silent change of provider. */
-  strictPrivacy: boolean;
+  /** Where the services differ. OpenRouter: only providers that neither store nor train on the request. */
+  dialect: "openrouter" | "openai" | "gemini" | "groq";
 }): CallModel {
-  return async (req) => {
+  return async (req, abort) => {
     const messages = [
       { role: "system", content: req.system },
       ...toTurns(req.messages).map((t) => {
@@ -221,6 +233,7 @@ export function openAiCompatible(o: {
                     id: c.id,
                     type: "function",
                     function: { name: c.name, arguments: JSON.stringify(c.input) },
+                    ...(c.extra ? { extra_content: c.extra } : {}),
                   })),
                 }
               : {}),
@@ -243,13 +256,16 @@ export function openAiCompatible(o: {
       {
         model: o.model,
         messages,
-        ...(o.strictPrivacy
+        ...(o.dialect === "openrouter"
           ? {
               max_tokens: o.maxOutput,
               provider: { data_collection: "deny", zdr: true, require_parameters: true },
               usage: { include: true },
             }
-          : { max_completion_tokens: o.maxOutput, store: false }),
+          : o.dialect === "gemini"
+            ? { max_tokens: o.maxOutput }
+            : { max_completion_tokens: o.maxOutput }),
+        ...(o.dialect === "openai" ? { store: false } : {}),
         ...(req.schema
           ? {
               response_format: {
@@ -273,13 +289,18 @@ export function openAiCompatible(o: {
       },
       { authorization: `Bearer ${o.key}` },
       o.timeoutMs,
+      abort,
     );
     const choice = (r["choices"] as Record<string, unknown>[] | undefined)?.[0];
-    if (!choice) throw new EngineError("provider", true, "empty answer");
+    if (!choice) throw new EngineError("provider", true, "empty answer", true);
     const m = choice["message"] as {
       content?: string | null;
       refusal?: string | null;
-      tool_calls?: { id: string; function: { name: string; arguments: string } }[];
+      tool_calls?: {
+        id: string;
+        function: { name: string; arguments: string };
+        extra_content?: unknown;
+      }[];
     };
     const u = (r["usage"] ?? {}) as {
       prompt_tokens?: number;
@@ -302,7 +323,12 @@ export function openAiCompatible(o: {
         // The tool's own check refuses it and tells the model why.
         input = { INVALID_JSON: c.function.arguments.slice(0, 500) };
       }
-      return { id: c.id, name: c.function.name, input };
+      return {
+        id: c.id || `call_${crypto.randomUUID()}`,
+        name: c.function.name,
+        input,
+        ...(c.extra_content ? { extra: c.extra_content } : {}),
+      };
     });
     const finish = String(choice["finish_reason"]);
     const stop =

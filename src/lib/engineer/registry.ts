@@ -267,7 +267,7 @@ export const TOOLS: Tool[] = [
     dependencies: "@anthropic-ai/sdk",
     license: "Apache-2.0",
     permissions: WRITE,
-    credentials: "ANTHROPIC_API_KEY, MAD_AGENT_MONTHLY_USD (server only)",
+    credentials: "ANTHROPIC_API_KEY, MAD_ELIGIBLE_ENGINES (worker only)",
     cost: "API usage",
     documentation: DOC,
     fallback: ["محرك المراجعة والإدخال اليدوي", "The review engine and manual entry"],

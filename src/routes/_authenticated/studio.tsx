@@ -17,7 +17,6 @@ import { BoqTab, useBoq } from "@/components/studio/boq";
 import { EngineerTab } from "@/components/studio/engineer";
 import { DrawingsTab, useDrawings } from "@/components/studio/drawings";
 import { Empty, useRun } from "@/components/studio/kit";
-import { AgentDriver } from "@/components/studio/agent";
 import { HistoryTab } from "@/components/studio/history";
 import { LibraryTab } from "@/components/studio/library";
 import { PropertyForm } from "@/components/studio/property";
@@ -235,7 +234,6 @@ function Detail({ id }: { id: string }) {
           </li>
         ))}
       </ol>
-      <AgentDriver fsId={id} canWrite={canWrite} />
       <Tabs
         value={tab}
         onValueChange={setTab}

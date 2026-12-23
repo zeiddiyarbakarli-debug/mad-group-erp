@@ -1,9 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
 import { useMemo, useState } from "react";
 import { Plus } from "lucide-react";
-import { agentSettings } from "@/lib/agent.functions";
+import { useTeamWorker } from "@/components/studio/agent";
 import { useAuth } from "@/lib/auth";
 import { fs, txt, useStudio } from "@/lib/studio";
 import type { Text } from "@/lib/engineer/engine";
@@ -358,12 +357,7 @@ function Knowledge() {
 /** Which AI engines are set up, what each may receive, and the reason when one is off. */
 function Engines() {
   const { s } = useStudio();
-  const read = useServerFn(agentSettings);
-  const q = useQuery({
-    queryKey: ["studio-agent-settings"],
-    queryFn: () => read(),
-    staleTime: 300_000,
-  });
+  const q = useTeamWorker();
   if (!q.data) return null;
   return (
     <section className="card-surface p-5 md:col-span-2">

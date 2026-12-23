@@ -41,6 +41,7 @@ left="$(psql -d madtest -v ON_ERROR_STOP=1 -At 2>&1 <<SQL
 begin;
 set client_min_messages = error;
 \i $root/database/rollback/knowledge.sql
+\i $root/database/rollback/mad_engineer_p5.sql
 \i $root/database/rollback/mad_engineer_p4.sql
 \i $root/database/rollback/mad_engineer_p3.sql
 \i $root/database/rollback/mad_engineer_p2.sql

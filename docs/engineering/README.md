@@ -4,6 +4,8 @@
 - [finishing-studio.md](finishing-studio.md): Studio rules and phase history
 - [development-database.md](development-database.md): separate database for local work and previews
 - [backup.md](backup.md): backup, restore and the rehearsal that proves it
+- [mad-engineer.md](mad-engineer.md): MAD ENGINEER
+- [agent-worker.md](agent-worker.md): the worker that carries out the team's runs
 - [marketing-site.md](marketing-site.md): public site and domains
 
 Daily workflow is in `CLAUDE.md`; tests are in [../testing/README.md](../testing/README.md).

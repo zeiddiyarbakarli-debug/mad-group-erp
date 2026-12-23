@@ -26,7 +26,8 @@ type T = {
   agent: string;
   status: string;
   engine: string | null;
-  turn: number;
+  lease: string | null;
+  pending: string | null;
   messages: string[];
   depends_on: string[];
   result: TaskResult | null;
@@ -34,7 +35,7 @@ type T = {
   reported: boolean;
 };
 
-/** The rules of database/mad_engineer_p4.sql in short. The real functions are tested by db-test.sh. */
+/** The rules of database/mad_engineer_p5.sql in short. The real functions are tested by db-test.sh. */
 function fakeDb(over: Record<string, Row[]> = {}, limit: string | null = null) {
   const tables: Record<string, Row[]> = {
     fs_projects: [
@@ -71,12 +72,17 @@ function fakeDb(over: Record<string, Row[]> = {}, limit: string | null = null) {
     fs_project_id: FS,
     status: "running",
     engine: null as string | null,
-    turn: 0,
+    acts_for: "owner",
+    lease: null as string | null,
+    pending: null as string | null,
     messages: [JSON.stringify({ role: "user", content: "5 × 4 m room" })],
     log: [{ k: "owner", at: "", text: "5 × 4 m room" }] as Row[],
   };
   const tasks: T[] = [];
   const charges: Row[] = [];
+  const retries: Row[] = [];
+  let leases = 0;
+  const holder = (lease: unknown) => [run, ...tasks].find((x) => x.lease === lease);
   const query = (name: string) => {
     let rows = (tables[name] ??= []);
     let write: ((hit: Row[]) => void) | null = null;
@@ -113,7 +119,7 @@ function fakeDb(over: Record<string, Row[]> = {}, limit: string | null = null) {
     const no = (message: string) => ({ data: null, error: { message } });
     const yes = (data: unknown = null) => ({ data, error: null });
     if (name === "me_team_next") {
-      if (run.status !== "running") return no("NOT_RUNNING");
+      if (run.status !== "running") return yes(null);
       const by = (k: string) => tasks.find((t) => t.key === k)!;
       for (const t of tasks)
         if (
@@ -130,18 +136,28 @@ function fakeDb(over: Record<string, Row[]> = {}, limit: string | null = null) {
           ["planned", "running"].includes(x.status) &&
           x.depends_on.every((k) => ["done", "blocked"].includes(by(k).status)),
       );
-      if (!t) return yes(structuredClone({ unit: "lead", run, tasks }));
+      if (!t) {
+        run.lease = `lease-${++leases}`;
+        return yes(structuredClone({ unit: "lead", lease: run.lease, run, tasks }));
+      }
       t.status = "running";
+      t.lease = `lease-${++leases}`;
       return yes(
-        structuredClone({ unit: "task", run, task: t, inputs: t.depends_on.map((k) => by(k)) }),
+        structuredClone({
+          unit: "task",
+          lease: t.lease,
+          run,
+          task: t,
+          inputs: t.depends_on.map((k) => by(k)),
+        }),
       );
     }
     if (name === "me_lead_save") {
-      if (run.status !== "running" || run.turn !== a["_turn"]) return no("NOT_RUNNING");
+      if (run.lease !== a["_lease"]) return no("NOT_RUNNING");
       run.messages.push(...(a["_messages"] as string[]));
       run.log.push(...(a["_log"] as Row[]));
       run.engine ??= a["_engine"] as string | null;
-      Object.assign(run, { status: a["_status"], turn: run.turn + 1 });
+      Object.assign(run, { status: a["_status"], lease: null, pending: null });
       for (const t of tasks) if ((a["_reported"] as string[]).includes(t.id)) t.reported = true;
       for (const t of a["_tasks"] as T[])
         tasks.push({
@@ -149,7 +165,8 @@ function fakeDb(over: Record<string, Row[]> = {}, limit: string | null = null) {
           id: `id-${t.key}`,
           status: "planned",
           engine: null,
-          turn: 0,
+          lease: null,
+          pending: null,
           messages: [],
           result: null,
           plan_version: null,
@@ -158,8 +175,8 @@ function fakeDb(over: Record<string, Row[]> = {}, limit: string | null = null) {
       return yes();
     }
     if (name === "me_task_save") {
-      const t = tasks.find((x) => x.id === a["_task"])!;
-      if (t.status !== "running" || t.turn !== a["_turn"]) return no("NOT_RUNNING");
+      const t = tasks.find((x) => x.lease === a["_lease"]);
+      if (!t) return no("NOT_RUNNING");
       t.messages.push(...(a["_messages"] as string[]));
       run.log.push(...(a["_log"] as Row[]));
       Object.assign(t, {
@@ -167,18 +184,33 @@ function fakeDb(over: Record<string, Row[]> = {}, limit: string | null = null) {
         result: a["_result"],
         engine: t.engine ?? a["_engine"],
         plan_version: a["_plan_version"],
-        turn: t.turn + 1,
+        lease: null,
+        pending: null,
       });
       if (a["_run_status"]) run.status = a["_run_status"] as string;
       return yes(run.status);
     }
     if (name === "me_agent_reserve") {
       if (limit) return no(limit);
-      charges.push({ ...a, state: "reserved" });
+      const who = tasks.find((t) => t.lease === a["_lease"])?.agent ?? "lead";
+      charges.push({ ...a, _agent: who, lease: a["_lease"], state: "reserved" });
       return yes(charges.length - 1);
     }
-    if (name === "me_agent_settle")
-      return (Object.assign(charges[a["_call"] as number]!, a, { state: "settled" }), yes());
+    if (name === "me_agent_settle" || name === "me_step_beat") {
+      const call = charges[a["_call"] as number];
+      if (call) Object.assign(call, a, { state: a["_ok"] ? "settled" : "failed" });
+      const h = holder(call ? call["lease"] : a["_lease"]);
+      if (h && a["_pending"]) h.pending = a["_pending"] as string;
+      return yes(Boolean(h));
+    }
+    if (name === "me_step_retry") {
+      const h = holder(a["_lease"]);
+      if (!h) return no("NOT_RUNNING");
+      h.lease = null;
+      retries.push(a);
+      run.log.push(...(a["_log"] as Row[]));
+      return yes("running");
+    }
     if (name === "me_save_plan") {
       const version = (a["_base"] as number) + 1;
       (tables["me_plans"] ??= []).push({
@@ -199,7 +231,14 @@ function fakeDb(over: Record<string, Row[]> = {}, limit: string | null = null) {
       }),
     }),
   };
-  return { db: { from: query, rpc, storage } as unknown as Db, tables, run, tasks, charges };
+  return {
+    db: { from: query, rpc, storage } as unknown as Db,
+    tables,
+    run,
+    tasks,
+    charges,
+    retries,
+  };
 }
 
 const usage = { input: 1000, cacheWrite: 0, cacheRead: 0, output: 100 };
@@ -243,11 +282,14 @@ const ENGINE: Omit<Engine, "call"> = {
   data: "confidential",
   monthUsd: null,
 };
-const LIMITS = { month: 50, day: 50, project: 50, run: 5 };
+const work = (f: ReturnType<typeof fakeDb>, ...list: Engine[]) => ({
+  ...{ service: f.db, actAs: async () => f.db, limits: {}, worker: "test" },
+  gateway: { engines: list, routes: DEFAULT_ROUTES },
+});
 async function play(f: ReturnType<typeof fakeDb>, ...list: Engine[]) {
   let status = "running";
   for (let i = 0; i < 60 && status === "running"; i++)
-    status = await agentStep(f.db, { engines: list, routes: DEFAULT_ROUTES }, "run", LIMITS);
+    status = await agentStep(work(f, ...list), "run");
   return status;
 }
 const task = (agent: string, over: Row = {}) => ({
@@ -591,20 +633,95 @@ describe("the team", () => {
     const { engine, seen } = script({ lead: [say("x")] });
     await expect(play(f, engine)).rejects.toThrow("BUSY");
     expect(f.run.status).toBe("running");
+    expect(f.retries).toMatchObject([{ _counts: false }]);
     expect(seen).toHaveLength(0);
+  });
+});
+
+describe("a worker that disappears", () => {
+  const one = () =>
+    script({
+      lead: [assign("architect"), say("تقرير")],
+      architect: [
+        calls(["read_project", {}], ["save_plan", plan()], ["read_project", {}]),
+        result(),
+      ],
+      quality: [review()],
+    });
+
+  it("is replaced without paying for the same answer again or saving the same work twice", async () => {
+    const f = fakeDb();
+    const { engine, seen } = one();
+    await agentStep(work(f, engine), "run");
+    // The connection to the database breaks after the second of three tools.
+    const { rpc } = f.db;
+    let beats = 0;
+    const dying = {
+      ...f.db,
+      rpc: async (name: string, a: Row) => {
+        if (name === "me_step_beat" && ++beats > 2) throw new Error("gone");
+        if (name === "me_step_retry") throw new Error("gone");
+        return rpc(name, a as never);
+      },
+    } as never as Db;
+    await expect(agentStep({ ...work(f, engine), service: dying }, "run")).rejects.toThrow("gone");
+    expect(f.tables["me_plans"]).toHaveLength(1);
+    expect(JSON.parse(f.tasks[0]!.pending!).results).toHaveLength(2);
+    const paid = f.charges.length;
+    await agentStep(work(f, engine), "run");
+    expect(f.charges).toHaveLength(paid);
+    expect(f.tables["me_plans"]).toHaveLength(1);
+    expect(f.tasks[0]!.pending).toBeNull();
+    expect(await play(f, engine)).toBe("done");
+    expect(seen.filter((x) => x.who === "architect")).toHaveLength(2);
+    // The specialist was answered once per tool call, as if nothing had happened.
+    expect(answers(seen, "architect")).toHaveLength(3);
+    expect(f.run.log.filter((x) => x["k"] === "plan")).toHaveLength(1);
+  });
+
+  it("can save nothing once another worker holds the step", async () => {
+    const f = fakeDb();
+    const { engine } = one();
+    const slow: Engine = {
+      ...engine,
+      call: async (req) => {
+        f.run.lease = "somebody else";
+        return engine.call(req);
+      },
+    };
+    expect(await agentStep(work(f, slow), "run")).toBe("stopped");
+    expect(f.tasks).toHaveLength(0);
+    // What the call cost is recorded all the same.
+    expect(f.charges[0]).toMatchObject({ state: "settled", _cost: 0.01 });
+  });
+
+  it("ends the model call when the owner stops the run", async () => {
+    const f = fakeDb();
+    const { engine } = one();
+    const waits: Engine = {
+      ...engine,
+      call: (_, signal) =>
+        new Promise((_ok, no) => {
+          signal!.addEventListener("abort", () => no(new EngineError("provider", true, "x", true)));
+          f.run.lease = null;
+        }),
+    };
+    expect(await agentStep({ ...work(f, waits), beatMs: 5 }, "run")).toBe("stopped");
+    expect(f.charges[0]!["state"]).toBe("failed");
+    expect(Number(f.charges[0]!["_cost"])).toBeGreaterThan(0);
   });
 });
 
 describe("the engines", () => {
   const fails =
-    (problem: "rate" | "provider", billed = false): CallModel =>
+    (problem: "rate" | "provider" | "key", billed = false): CallModel =>
     async () => {
-      throw new EngineError(problem, true, problem, billed);
+      throw new EngineError(problem, problem !== "key", problem, billed);
     };
 
   it("uses the next allowed engine, then stays with it", async () => {
     const f = fakeDb();
-    const broken = { ...script({}).engine, call: fails("provider", true) };
+    const broken = { ...script({}).engine, call: fails("rate") };
     const { engine, seen } = script(
       { lead: [calls(["read_project", {}]), say("تقرير")] },
       { id: "openai", model: "other" },
@@ -612,18 +729,39 @@ describe("the engines", () => {
     expect(await play(f, broken, engine)).toBe("done");
     expect(seen).toHaveLength(2);
     expect(f.run.engine).toBe("openai:other");
-    // The broken one is not asked again, and what it may have charged is counted.
+    // The broken one is not asked again, and a refused call costs nothing.
     expect(f.charges.map((c) => c["_provider"])).toEqual(["anthropic", "openai", "openai"]);
+    expect(f.charges[0]).toMatchObject({ state: "failed", _cost: 0 });
+  });
+
+  it("asks nobody again after a call that may have been charged", async () => {
+    const f = fakeDb();
+    const broken = { ...script({}).engine, call: fails("provider", true) };
+    const { engine, seen } = script({ lead: [say("x")] }, { id: "openai", model: "other" });
+    expect(await play(f, broken, engine)).toBe("waiting");
+    expect(seen).toHaveLength(0);
+    expect(f.charges).toHaveLength(1);
     expect(Number(f.charges[0]!["_cost"])).toBeGreaterThan(0);
+    expect(f.run.log.at(-1)).toMatchObject({ k: "interrupted" });
+  });
+
+  it("repeats a free call that broke off, later", async () => {
+    const f = fakeDb();
+    const free = { input: 0, cacheWrite: 0, cacheRead: 0, output: 0 };
+    const local = { ...script({}).engine, price: free, call: fails("provider", true) };
+    expect(await agentStep(work(f, local), "run")).toBe("running");
+    expect(f.retries).toMatchObject([{ _why: "provider", _counts: true }]);
   });
 
   it("never sends a confidential file to an engine that may not have it", async () => {
     const f = fakeDb();
-    const broken = { ...script({}).engine, call: fails("rate") };
     const { engine, seen } = script({ lead: [say("x")] }, { id: "openrouter", data: "internal" });
-    expect(await play(f, broken, engine)).toBe("failed");
-    expect(seen).toHaveLength(0);
-    expect(f.run.log.at(-1)).toMatchObject({ k: "failed", why: "rate" });
+    const broken = { ...script({}).engine, call: fails("rate") };
+    await agentStep(work(f, broken, engine), "run");
+    expect(f.retries).toMatchObject([{ _why: "rate" }]);
+    const refused = { ...script({}).engine, call: fails("key") };
+    expect(await play(f, refused, engine)).toBe("failed");
+    expect(f.run.log.at(-1)).toMatchObject({ k: "failed", why: "key" });
     const only = fakeDb();
     expect(await play(only, engine)).toBe("failed");
     expect(only.run.log.at(-1)).toMatchObject({ why: "policy" });

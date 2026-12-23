@@ -6,6 +6,8 @@ Newest first. Add entries under Unreleased in the same commit as the change. Wor
 
 ### Added
 
+- The agent team works in the background: a worker carries out runs with leases, retries and recovery, and the page only shows them (`docs/engineering/agent-worker.md`, [0009](docs/decisions/0009-persistent-team-worker.md)). A paid call with an unknown end is never repeated by itself. Limits of 20 USD a month and 5 USD a run are in the database. Needs `database/mad_engineer_p5.sql`, `mad_engineer_worker.sql` and the Edge Function `team`, on development only.
+- Adapters for Google Gemini and Groq, and a rule that keeps every external AI provider off until the owner confirms that it serves the company (`docs/integrations/ai-providers.md`).
 - Backup and restore of a whole Supabase project, with a restore that compares definitions, rows, files, references and what each user may see (`docs/engineering/backup.md`). Rehearsed with the development data only; the live project still needs its own run.
 - MAD ENGINEER, first slice: engineering review, quantity drafts, QA audit and versioned master file in each Studio file, rooms from DXF, and `/engineer` with a knowledge base and tool registry (`docs/engineering/mad-engineer.md`). Needs `database/mad_engineer.sql`, applied to development only. New dependency `dxf-parser`.
 - MAD ENGINEER, second slice: 2D plan editor with DXF export, 3D model built from the plan with GLB export, room schedule and point counts from the plan, quality plan, and as-built values next to the approved design. Needs `database/mad_engineer_p2.sql`, applied to development only.

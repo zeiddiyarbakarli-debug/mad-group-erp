@@ -1,9 +1,4 @@
-import {
-  callClaude,
-  CLAUDE,
-  CLAUDE_MAX_OUTPUT,
-  CLAUDE_MAX_PRICE,
-} from "./engines/anthropic.server";
+import { claude, CLAUDE, CLAUDE_MAX_OUTPUT, CLAUDE_MAX_PRICE } from "./engines/anthropic.server";
 import { ollama, openAiCompatible } from "./engines/http.server";
 import {
   costOf,
@@ -28,7 +23,15 @@ export type EngineState = {
   place: "local" | "external";
   ready: boolean;
   /** Why it is off, as a code the screen translates. */
-  why: "no_key" | "no_limit" | "no_model" | "bad_model" | "bad_address" | "no_price" | null;
+  why:
+    | "not_eligible"
+    | "no_key"
+    | "no_limit"
+    | "no_model"
+    | "bad_model"
+    | "bad_address"
+    | "no_price"
+    | null;
   approved: RouteKind[];
   data: DataClass;
 };
@@ -69,6 +72,8 @@ export function isPrivateAddress(v: string | undefined) {
 
 export function engines(env: Env): { ready: Engine[]; states: EngineState[] } {
   const trusted = new Set(words(env["MAD_CONFIDENTIAL_ENGINES"] ?? "anthropic"));
+  // External services sell to some countries and owners only. Each stays off until the owner has checked its terms.
+  const eligible = new Set(words(env["MAD_ELIGIBLE_ENGINES"]));
   const hasLimit = usd(env["MAD_AGENT_MONTHLY_USD"]) !== null;
   const ready: Engine[] = [];
   const states: EngineState[] = [];
@@ -90,7 +95,13 @@ export function engines(env: Env): { ready: Engine[]; states: EngineState[] } {
       data: trusted.has("anthropic") ? "confidential" : "internal",
     };
     add(
-      !env["ANTHROPIC_API_KEY"] ? "no_key" : !hasLimit ? "no_limit" : null,
+      !eligible.has("anthropic")
+        ? "not_eligible"
+        : !env["ANTHROPIC_API_KEY"]
+          ? "no_key"
+          : !hasLimit
+            ? "no_limit"
+            : null,
       CLAUDE,
       () => ({
         ...off,
@@ -100,7 +111,7 @@ export function engines(env: Env): { ready: Engine[]; states: EngineState[] } {
         maxOutput: CLAUDE_MAX_OUTPUT,
         contextTokens: 1_000_000,
         monthUsd: usd(env["MAD_ANTHROPIC_MONTHLY_USD"]),
-        call: callClaude,
+        call: claude({ key: env["ANTHROPIC_API_KEY"]!, timeoutMs }),
       }),
       off,
     );
@@ -133,8 +144,10 @@ export function engines(env: Env): { ready: Engine[]; states: EngineState[] } {
     );
   }
   for (const x of [
-    { id: "openrouter", url: "https://openrouter.ai/api/v1", strictPrivacy: true },
-    { id: "openai", url: "https://api.openai.com/v1", strictPrivacy: false },
+    { id: "openrouter", url: "https://openrouter.ai/api/v1" },
+    { id: "openai", url: "https://api.openai.com/v1" },
+    { id: "gemini", url: "https://generativelanguage.googleapis.com/v1beta/openai" },
+    { id: "groq", url: "https://api.groq.com/openai/v1" },
   ] as const) {
     const up = x.id.toUpperCase();
     const key = env[`${up}_API_KEY`];
@@ -148,18 +161,20 @@ export function engines(env: Env): { ready: Engine[]; states: EngineState[] } {
     };
     const maxOutput = whole(env[`MAD_${up}_MAX_OUTPUT`], 8192);
     add(
-      !key
-        ? "no_key"
-        : !model
-          ? "no_model"
-          : // Names like openrouter/auto pick a different model each time, so results could not be repeated.
-            model.startsWith("openrouter/")
-            ? "bad_model"
-            : !cost
-              ? "no_price"
-              : !hasLimit
-                ? "no_limit"
-                : null,
+      !eligible.has(x.id)
+        ? "not_eligible"
+        : !key
+          ? "no_key"
+          : !model
+            ? "no_model"
+            : // Names like openrouter/auto or gemini-flash-latest change their model, so results could not be repeated.
+              /^openrouter\/|(^|[-/])latest$/.test(model)
+              ? "bad_model"
+              : !cost
+                ? "no_price"
+                : !hasLimit
+                  ? "no_limit"
+                  : null,
       model,
       () => ({
         ...off,
@@ -171,7 +186,7 @@ export function engines(env: Env): { ready: Engine[]; states: EngineState[] } {
         monthUsd: usd(env[`MAD_${up}_MONTHLY_USD`]),
         call: openAiCompatible({
           url: x.url,
-          strictPrivacy: x.strictPrivacy,
+          dialect: x.id,
           key: key!,
           model: model!,
           price: cost!,
@@ -187,11 +202,11 @@ export function engines(env: Env): { ready: Engine[]; states: EngineState[] } {
 
 /** The first choice per kind of work. MAD_ROUTE_<KIND> replaces a line once benchmark results speak for it. */
 export const DEFAULT_ROUTES: Record<RouteKind, EngineId[]> = {
-  extract: ["ollama", "openrouter", "openai", "anthropic"],
+  extract: ["ollama", "groq", "gemini", "openrouter", "openai", "anthropic"],
   // Drawings stay on our own machine as soon as a local model has been approved for them.
-  vision: ["ollama", "anthropic", "openai", "openrouter"],
-  reasoning: ["anthropic", "openai", "openrouter", "ollama"],
-  review: ["anthropic", "openai", "openrouter", "ollama"],
+  vision: ["ollama", "anthropic", "gemini", "openai", "openrouter", "groq"],
+  reasoning: ["anthropic", "gemini", "openai", "openrouter", "groq", "ollama"],
+  review: ["anthropic", "gemini", "openai", "openrouter", "groq", "ollama"],
 };
 export function routes(env: Env): Record<RouteKind, EngineId[]> {
   const out = { ...DEFAULT_ROUTES };

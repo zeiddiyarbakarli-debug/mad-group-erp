@@ -101,7 +101,7 @@ def compare(tools, env, saved, files_before, sums, manifest):
     def check(name, passed, detail=""):
         checks.append(bool(passed)); say(f"  {'PASS' if passed else 'FAIL'}  {name}" + (f": {detail}" if detail else ""))
     objects, tables = inventory(tools, env)
-    ours = {(k, n): d for k, n, d in saved["objects"] if n.startswith("public.") or "." not in n.split("(")[0] or k in ("trigger", "policy")}
+    ours = {(k, n): d for k, n, d in saved["objects"] if k == "sequence" or n.startswith("public.") or "." not in n.split("(")[0] or k in ("trigger", "policy")}
     bad = [f"{k} {n}" for (k, n), d in ours.items() if objects.get((k, n)) != d]
     check("Definitions: tables, functions, rules, triggers, indexes", not bad, f"{len(ours) - len(bad)} of {len(ours)}" + (f"; different: {', '.join(bad[:8])}" if bad else ""))
     skip = OWN | PER_PROJECT | {"storage.objects"}
@@ -170,8 +170,8 @@ def main():
         files_before = query(tools, env, FILES)
         say(f"3/5 Sending {len(files_before)} files")
         # The reading of files must not start in the copy, and never call the project it came from.
-        workers = [t for t in ("public.kn_worker", "public.me_worker") if t in saved["tables"]]
-        sql(tools, env, "".join(f"DELETE FROM {t};\n" for t in workers))
+        stop = {"public.kn_worker": "DELETE FROM public.kn_worker;\n", "public.me_worker": "UPDATE public.me_worker SET url = NULL, state = '{}', seen_at = NULL;\n"}
+        sql(tools, env, "".join(q for t, q in stop.items() if t in saved["tables"]))
         sums = put_files(tools, env, api, key, folder / "storage")
         # Sending a file queues it for reading again. The saved text and people's decisions replace that.
         kn = [t for t in saved["tables"] if t.startswith("public.kn_")]

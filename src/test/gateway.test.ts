@@ -75,7 +75,7 @@ const compatible = (over = {}) =>
     price: price("1/2")!,
     maxOutput: 100,
     timeoutMs: 2000,
-    strictPrivacy: true,
+    dialect: "openrouter" as const,
     ...over,
   });
 const answer = (message: unknown, finish_reason = "stop", extra = {}) => ({
@@ -139,13 +139,13 @@ describe("engine formats", () => {
 
   it("does not keep the request at OpenAI and uses the higher of both cost figures", async () => {
     answers = [answer({ content: "x" }, "stop", { usage: { cost: 7 } })];
-    const r = await compatible({ strictPrivacy: false })(conversation);
+    const r = await compatible({ dialect: "openai" })(conversation);
     expect(got[0]!.body).toMatchObject({ store: false });
     expect(got[0]!.body).not.toHaveProperty("provider");
     expect(r.cost).toBe(7);
   });
 
-  it("names the problem, tries a passing one once more, and never follows a redirect", async () => {
+  it("names the problem, repeats nothing by itself, says what may have been charged, and never follows a redirect", async () => {
     const one = async (...list: typeof answers) => {
       answers = list;
       got = [];
@@ -156,15 +156,50 @@ describe("engine formats", () => {
     expect(await one({ status: 402, body: {} })).toEqual(["credit", false, false, 1]);
     expect(await one({ status: 404, body: {} })).toEqual(["policy", false, false, 1]);
     expect(await one({ status: 400, body: {} })).toEqual(["request", false, false, 1]);
-    expect(await one({ status: 429, body: {} }, { status: 429, body: {} })).toEqual([
-      "rate",
-      true,
-      false,
-      2,
-    ]);
+    const google = [{ error: { code: 400, message: "Please pass a valid API key" } }];
+    expect(await one({ status: 400, body: google })).toEqual(["key", false, false, 1]);
+    expect(await one({ status: 429, body: {} })).toEqual(["rate", true, false, 1]);
+    expect(await one({ status: 503, body: {} })).toEqual(["provider", true, false, 1]);
+    // A server error can come after the work was done.
+    expect(await one({ status: 500, body: {} })).toEqual(["provider", true, true, 1]);
+    expect(await one({ status: 200, body: { choices: [] } })).toEqual(["provider", true, true, 1]);
     expect(await one({ status: 200, body: "not json" })).toEqual(["provider", true, true, 1]);
     expect(await one({ status: 307, body: {} })).toEqual(["provider", true, true, 1]);
   }, 10_000);
+
+  it("speaks to Gemini and Groq in their own way, and returns Gemini's signature with the call", async () => {
+    const extra_content = { google: { thought_signature: "s1" } };
+    const calls = [{ id: "a", function: { name: "look", arguments: "{}" }, extra_content }];
+    answers = [answer({ tool_calls: calls }), answer({ content: "x" }), answer({ content: "x" })];
+    const gemini = compatible({ dialect: "gemini" });
+    const first = await gemini(conversation);
+    await gemini({
+      ...conversation,
+      messages: [
+        { role: "user", content: "go" },
+        { role: "assistant", content: first.content as never },
+        { role: "user", content: [{ type: "tool_result", tool_use_id: "a", content: "ok" }] },
+      ],
+    });
+    expect(got[0]!.body).toMatchObject({ max_tokens: 100 });
+    for (const k of ["store", "provider"]) expect(got[0]!.body).not.toHaveProperty(k);
+    expect(got[1]!.body["messages"]).toMatchObject([
+      {},
+      {},
+      { tool_calls: [{ id: "a", extra_content }] },
+      { tool_call_id: "a" },
+    ]);
+    await compatible({ dialect: "groq" })(conversation);
+    expect(got[2]!.body).toMatchObject({ max_completion_tokens: 100 });
+    expect(got[2]!.body).not.toHaveProperty("store");
+  });
+
+  it("ends a call when the owner stops the run", async () => {
+    const stop = new AbortController();
+    stop.abort();
+    const e = await compatible()(conversation, stop.signal).catch((x) => x);
+    expect(e.problem).toBe("provider");
+  });
 
   it("gives a local model its context size, and costs nothing", async () => {
     answers = [
@@ -207,6 +242,13 @@ describe("engine formats", () => {
 
 describe("gateway", () => {
   const FULL = {
+    MAD_ELIGIBLE_ENGINES: "anthropic openrouter openai gemini groq",
+    GEMINI_API_KEY: "d",
+    MAD_GEMINI_MODEL: "gemini-some-model",
+    MAD_GEMINI_PRICE: "1/4",
+    GROQ_API_KEY: "e",
+    MAD_GROQ_MODEL: "vendor/some-model",
+    MAD_GROQ_PRICE: "1/4",
     ANTHROPIC_API_KEY: "a",
     MAD_AGENT_MONTHLY_USD: "20",
     MAD_OLLAMA_URL: "http://10.0.0.5:11434",
@@ -226,13 +268,17 @@ describe("gateway", () => {
     Object.fromEntries(engines(env).states.map((s) => [s.id, s.why]));
 
   it("keeps an engine off until everything about it is stated", () => {
-    expect(why({})).toEqual({
-      anthropic: "no_key",
+    const external = ["anthropic", "openrouter", "openai", "gemini", "groq"];
+    const all = (v: string | null) => Object.fromEntries(external.map((x) => [x, v]));
+    expect(why({})).toEqual({ ...all("not_eligible"), ollama: "no_model" });
+    expect(why({ MAD_ELIGIBLE_ENGINES: external.join() })).toEqual({
+      ...all("no_key"),
       ollama: "no_model",
-      openrouter: "no_key",
-      openai: "no_key",
     });
-    expect(why(FULL)).toEqual({ anthropic: null, ollama: null, openrouter: null, openai: null });
+    expect(why(FULL)).toEqual({ ...all(null), ollama: null });
+    // A key alone opens nothing: somebody has to confirm that the provider serves us.
+    expect(why({ ...FULL, MAD_ELIGIBLE_ENGINES: "openai" })["anthropic"]).toBe("not_eligible");
+    expect(why({ ...FULL, MAD_GEMINI_MODEL: "gemini-flash-latest" })["gemini"]).toBe("bad_model");
     expect(why({ ...FULL, MAD_AGENT_MONTHLY_USD: "" })).toMatchObject({
       anthropic: "no_limit",
       ollama: null,
@@ -246,7 +292,7 @@ describe("gateway", () => {
       "bad_address",
     );
     // Nothing secret in what the screen receives.
-    expect(JSON.stringify(engines(FULL).states)).not.toMatch(/API_KEY|10\.0\.0|"(a|b|c)"/);
+    expect(JSON.stringify(engines(FULL).states)).not.toMatch(/API_KEY|10\.0\.0|"(a|b|c|d|e)"/);
   });
 
   it("accepts only private addresses for a local model", () => {

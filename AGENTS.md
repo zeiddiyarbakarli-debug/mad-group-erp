@@ -41,7 +41,7 @@ The owner decided on 2026-12-22 that the database is the project's own Supabase 
 
 ## Exception to the Lovable block: the MAD ENGINEER agent
 
-The Studio's agent calls Anthropic directly with the owner's own key, not Lovable's gateway (`docs/decisions/0006-agent-provider.md`). Only `src/lib/agent/engines/` may talk to a provider, and only `gateway.server.ts` decides which one (`docs/decisions/0007-ai-gateway.md`). The key is a hosting secret and never reaches browser code.
+The Studio's agent calls Anthropic directly with the owner's own key, not Lovable's gateway (`docs/decisions/0006-agent-provider.md`). Only `src/lib/agent/engines/` may talk to a provider, and only `gateway.server.ts` decides which one (`docs/decisions/0007-ai-gateway.md`). The key is a secret of the team's worker and never reaches browser code. Runs change only through `me_agent_start`, `me_agent_say` and `me_agent_stop`; the other `me_*` functions of the team belong to the worker (`docs/decisions/0009-persistent-team-worker.md`).
 
 ## Architecture
 

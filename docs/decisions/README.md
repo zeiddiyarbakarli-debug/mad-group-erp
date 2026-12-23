@@ -12,5 +12,6 @@ One file per choice that is costly to reverse. Only the owner accepts decisions 
 | [0006](0006-agent-provider.md)           | The agent runs on Claude, inside our own server                  | accepted provisionally   |
 | [0007](0007-ai-gateway.md)               | AI gateway and agent team                                        | accepted for development |
 | [0008](0008-knowledge-ingestion.md)      | Files are read by the database's own queue and one Edge Function | accepted for development |
+| [0009](0009-persistent-team-worker.md)   | The agent team runs in a worker, not in the page                 | accepted for development |
 
 Earlier decisions are recorded in `docs/engineering/`.

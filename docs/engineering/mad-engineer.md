@@ -1,6 +1,6 @@
 # MAD ENGINEER
 
-Six slices built on 2026-12-22 and 23 on branch `feature/mad-engineer`. It is not in production: neither the code nor the tables. Decisions: [0005](../decisions/0005-engineer-rules-first.md), [0006](../decisions/0006-agent-provider.md), [0007](../decisions/0007-ai-gateway.md).
+Six slices built on 2026-12-22 and 23 on branch `feature/mad-engineer`. It is not in production: neither the code nor the tables. Decisions: [0005](../decisions/0005-engineer-rules-first.md), [0006](../decisions/0006-agent-provider.md), [0007](../decisions/0007-ai-gateway.md), [0009](../decisions/0009-persistent-team-worker.md).
 
 What is real, partial or missing: [audit](mad-engineer-audit.md).
 
@@ -49,7 +49,7 @@ Studio file, tab MAD ENGINEER, code in `src/lib/agent/`. The user describes the 
 - **Blocked work**: a missing basis stops a task without a model call, and everything that rests on it. A specialist stops after 25 steps, the lead after 20.
 - **Parallel saving**: disciplines save only their own part, on the newest plan. If the rooms changed meanwhile, the save is refused.
 - **What people entered wins**: measured rooms, hand-drawn plan rooms, points, layers and furniture a person entered or edited, priced or corrected quantities stay. The team replaces or removes only its own drafts.
-- **The page drives it**: `step.server.ts` makes one model call per request; the page repeats it, so work pauses when the file's page is closed.
+- **A worker drives it**: [agent-worker.md](agent-worker.md). The page only shows the run and gives orders, so it can be closed.
 - **Products**: only the company library. There is no internet search yet.
 - **Limits**: 8 MB per viewed file, 12 MB together. A room drawn wrong but plausibly can pass all checks, so an engineer must compare the plan with the drawing.
 - **Not tried**: processing time of large files on Cloudflare, and the cost of a full run.
@@ -58,20 +58,14 @@ Studio file, tab MAD ENGINEER, code in `src/lib/agent/`. The user describes the 
 
 `src/lib/agent/gateway.server.ts` and `engines/`. State of each engine on `/engineer`, tab Tools. "Ready" there means the settings are complete, not that it was tried.
 
-| Engine     | Settings that switch it on                                                                                      | May receive drawings                 | Tested                                                 |
-| ---------- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------ | ------------------------------------------------------ |
-| Anthropic  | `ANTHROPIC_API_KEY`, `MAD_AGENT_MONTHLY_USD`                                                                    | Yes, approved by the owner           | Stand-in only                                          |
-| Ollama     | `MAD_OLLAMA_URL` (private address), `MAD_OLLAMA_MODEL`, `MAD_OLLAMA_TASKS`                                      | Yes, it stays on our machine         | Yes, with Qwen3-VL: [results](../testing/benchmark.md) |
-| OpenRouter | `OPENROUTER_API_KEY`, `MAD_OPENROUTER_MODEL`, `MAD_OPENROUTER_PRICE`, `MAD_OPENROUTER_TASKS`, the monthly limit | No, until named in the setting below | Format only, with a stand-in                           |
-| OpenAI     | `OPENAI_API_KEY`, `MAD_OPENAI_MODEL`, `MAD_OPENAI_PRICE`, `MAD_OPENAI_TASKS`, the monthly limit                 | No, until named in the setting below | Format only, with a stand-in                           |
+Engines, exact model names, prices, eligibility, data rules and what was tested: [ai-providers.md](../integrations/ai-providers.md).
 
+- An external engine needs its key, its model, its price, a monthly limit and its name in `MAD_ELIGIBLE_ENGINES`. Ollama needs a private address and a model.
 - `MAD_CONFIDENTIAL_ENGINES` lists the external engines that may receive drawings; without it only `anthropic`. Changing it is the owner's decision.
 - Kinds of work: `extract`, `reasoning`, `vision`, `review`. `MAD_<ENGINE>_TASKS` approves an engine for some of them; do that after the [benchmark](../testing/benchmark.md). `MAD_ROUTE_<KIND>` changes the order.
-- Price is `input/output` in USD per million tokens. `MAD_OPENAI_VISION=yes` or `MAD_OPENROUTER_VISION=yes` states that the model sees pictures. PDF is read only by Anthropic.
-- Limits in USD: `MAD_AGENT_MONTHLY_USD`, optional `MAD_AGENT_DAILY_USD`, `MAD_AGENT_PROJECT_USD`, `MAD_AGENT_RUN_USD` (default 5), `MAD_<ENGINE>_MONTHLY_USD`.
-- OpenRouter, read on 2026-12-23 from its own documentation and price list: 18 free models, whose daily number of requests is limited; Qwen3-VL 8B costs 0.25/0.75 USD per million tokens and has a zero-retention provider. Zero retention has one exception: requests are screened for child abuse material and flagged content may be kept. Whether endpoints that keep data for safety reasons count as zero retention is a setting of the account, so choose "ZDR only" there. A key can have its own spending cap.
-- OpenAI: its data, price and country pages could not be read from here. Read them before a decision.
-- A Cloudflare Worker cannot reach a private address. A local engine therefore works only when the server runs on the company's network, or through a protected tunnel that still has to be designed.
+- Price is `input/output` in USD per million tokens. `MAD_<ENGINE>_VISION=yes` states that the model sees pictures. PDF is read only by Anthropic.
+- Limits: [agent-worker.md](agent-worker.md#limits).
+- A local engine is used by the worker on the company's own machine. Nothing outside can reach it.
 - Every call is recorded in `me_agent_calls`: who, engine, actual model, data class, tokens, cost, time and state.
 
 ## Files
@@ -117,7 +111,7 @@ Uploaded files are read in the background and can be searched by people and by t
 
 1. **Data**: Studio tables plus `me_*`. The only source of truth.
 2. **Tools**: plain tested functions listed in the registry.
-3. **AI layer**: a server function that calls the same tools with the signed-in user's rights. It may propose, never approve.
+3. **AI layer**: a worker that calls the same tools with the rights of the person the run belongs to. It may propose, never approve.
 4. **People**: decisions in the master file.
 
 Candidates for the viewer and CAD part (That Open Engine, web-ifc, Speckle, Autodesk Platform Services, Open CASCADE) have not been tested. The choice needs a practical test with a real project file.
