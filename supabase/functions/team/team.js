@@ -1871,7 +1871,11 @@ function readDxf(text, opts = {}) {
     warnings.push("no_unit");
   if (chosen.length === 0)
     warnings.push("no_closed");
-  if (chosen.some((a) => chosen.some((b) => a !== b && b.area > a.area && inside(a.pts[0], b.pts))))
+  let within = (a, b) => {
+    let [cx, cy] = [a, a].map((l, k) => l.reduce((n, p) => n + (k ? p.y : p.x), 0) / a.length);
+    return a.every((p) => inside({ x: p.x + (cx - p.x) * 0.01, y: p.y + (cy - p.y) * 0.01 }, b));
+  };
+  if (chosen.some((a) => chosen.some((b) => a !== b && b.area > a.area && within(a.pts, b.pts))))
     warnings.push("nested");
   let rooms = !unit ? [] : chosen.map((s) => {
     let own = labels.filter((l) => inside(l, s.pts) && !chosen.some((o) => o !== s && o.area < s.area && inside(l, o.pts))), m = measure(s.pts), rect = rectangle(s.pts);
@@ -2704,6 +2708,7 @@ function publicState(input) {
       unit: b.unit,
       formula: b.quantity_formula,
       priced: Number(b.selling_unit_price) > 0,
+      price_has_source: Number(b.selling_unit_price) > 0 && !!b.price_basis,
       status: b.spec_status
     })),
     proposed_materials: input.selections.map((x) => {

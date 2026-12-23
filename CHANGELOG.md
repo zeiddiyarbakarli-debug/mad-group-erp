@@ -6,6 +6,9 @@ Newest first. Add entries under Unreleased in the same commit as the change. Wor
 
 ### Added
 
+- Paid AI is blocked by default, in the gateway, in each request and in the database ([0010](docs/decisions/0010-free-first.md)). A free engine is never replaced by a paid one; daily, per-run and charge checks make the run wait.
+- `read_dxf` measures doors, windows and service symbols as well as rooms, and lists the differences from the saved plan. The electrical, mechanical and quality specialists can use it. The team evaluation has the scenario `dxf_full`.
+- One blocked specialist no longer stops quantities and cost. Needs `database/mad_engineer_p6.sql`, not yet on development.
 - The agent team works in the background: a worker carries out runs with leases, retries and recovery, and the page only shows them (`docs/engineering/agent-worker.md`, [0009](docs/decisions/0009-persistent-team-worker.md)). A paid call with an unknown end is never repeated by itself. Limits of 20 USD a month and 5 USD a run are in the database. Needs `database/mad_engineer_p5.sql`, `mad_engineer_worker.sql` and the Edge Function `team`, on development only.
 - Evaluation of the agent team with a real model and an invented flat with known answers (`scripts/team/evaluate.ts`, `docs/testing/team-evaluation.md`), the pilot procedure (`docs/engineering/pilot.md`) and a unified report to download. Fields that a small model leaves out are read as unknown instead of refused.
 - The lead's list no longer fails on a drawing number given as a dependency or a key used in an earlier round, a call repeated with the same answer ends the task early, and a tool call Ollama cannot parse is asked again with other settings.

@@ -18,12 +18,14 @@ Why it exists: [0009](../decisions/0009-persistent-team-worker.md). In developme
 | Worker ends during a local call | Repeated                                                                  |
 | Provider busy or refuses        | Next approved engine, otherwise tried again after 1, 4, 16 and 64 minutes |
 | Budget reached                  | The run waits. Local calls go on                                          |
+| Free requests of the day used   | The run waits for "Continue". No paid engine is asked                     |
+| A specialist is blocked         | The others go on, except without a plan, or a cost without quantities     |
 | Person presses Stop             | The step under way can save nothing more, and its model call ends         |
 | Person loses write access       | The run stops                                                             |
 
 ## Set up the Edge Function
 
-1. Run `database/mad_engineer_p5.sql`.
+1. Run `database/mad_engineer_p5.sql` and `mad_engineer_p6.sql`.
 2. `bash scripts/team/build.sh`, then deploy `supabase/functions/team` with JWT checking off: the pass replaces it.
 3. Enter the settings of the engines as secrets of the function, in the Supabase dashboard. Never in a file or a chat.
 4. On a paid plan set `MAD_WORKER_SECONDS=400`; without it the worker counts on 150.
@@ -44,6 +46,27 @@ It needs `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY`
 Use one kind of worker at a time: an Edge Function without engines leaves work alone, but the page shows the settings of whichever reported last.
 
 `MAD_REHEARSAL=4` answers with fixed text after four seconds instead of asking an AI. It tests the machinery, never the quality.
+
+## Free engines only
+
+The rule: [0010](../decisions/0010-free-first.md). A free model of OpenRouter, for the invented flat on a test database:
+
+```bash
+MAD_ELIGIBLE_ENGINES=openrouter OPENROUTER_API_KEY=… \
+MAD_OPENROUTER_MODEL=nvidia/nemotron-3.5-super-vl:free MAD_OPENROUTER_PRICE=0/0 MAD_OPENROUTER_VISION=yes \
+MAD_OPENROUTER_TASKS=extract,vision,reasoning,review MAD_OPENROUTER_MAX_OUTPUT=16000 \
+MAD_TEST_DATA=invented bun scripts/team/worker.ts
+```
+
+| Setting                       | Without it | Meaning                                                             |
+| ----------------------------- | ---------- | ------------------------------------------------------------------- |
+| `MAD_PAID_APPROVED`           | none       | Exact engine and model the owner approved, such as `openrouter:a/b` |
+| `MAD_<ENGINE>_DAILY_REQUESTS` | 50         | Requests a day to a free engine. Then the run waits                 |
+| `MAD_RUN_CALLS`               | 200        | Model calls in one run                                              |
+| `MAD_<ENGINE>_MAX_OUTPUT`     | 8192       | Tokens of one answer                                                |
+| `MAD_TEST_DATA`               | none       | `invented`: may go to companies that keep requests. Never live      |
+
+Use per agent and project is in `me_agent_calls` (`agent`, `provider`, tokens, `cost_usd`; the project through `run_id`). `evaluate.ts --score` prints it per agent.
 
 ## Limits
 

@@ -1,6 +1,6 @@
 # Database
 
-Postgres 17 on Supabase. 65 tables in `public`, all with RLS, and 237 policies. On 2026-12-22 a rebuild from the repository matched production in every table, constraint, trigger name, function, policy and API grant. The development database also has `database/mad_engineer.sql`, `mad_engineer_p2.sql`, `mad_engineer_p3.sql`, `mad_engineer_p4.sql`, `mad_engineer_p5.sql`, `mad_engineer_worker.sql`, `knowledge.sql` and `knowledge_worker.sql` (83 tables, 252 policies), which production does not have yet. The worker needs `pg_cron`, `pg_net` and the Edge Function in `supabase/functions/knowledge` ([setup](../engineering/knowledge.md)).
+Postgres 17 on Supabase. 65 tables in `public`, all with RLS, and 237 policies. On 2026-12-22 a rebuild from the repository matched production in every table, constraint, trigger name, function, policy and API grant. The development database also has `database/mad_engineer.sql`, `mad_engineer_p2.sql`, `mad_engineer_p3.sql`, `mad_engineer_p4.sql`, `mad_engineer_p5.sql`, `mad_engineer_worker.sql`, `knowledge.sql` and `knowledge_worker.sql` (83 tables, 252 policies), which production does not have yet. `mad_engineer_p6.sql` (one replaced function) is in neither yet. The worker needs `pg_cron`, `pg_net` and the Edge Function in `supabase/functions/knowledge` ([setup](../engineering/knowledge.md)).
 
 ## Groups
 

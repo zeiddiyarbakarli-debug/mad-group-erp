@@ -160,6 +160,8 @@ describe("DXF export", () => {
       ["door", 5, 1.2, 0.9],
       ["window", 1, expect.closeTo(0), 2],
     ]);
+    // Rooms side by side are not rooms inside each other.
+    expect(r.warnings).toEqual([]);
     expect(r.openingsNotPlaced).toEqual([{ layer: "DOORS", count: 1 }]);
     expect(r.symbols.map((x) => [x.code, x.x, x.y])).toEqual([
       ["S", 1, -1],

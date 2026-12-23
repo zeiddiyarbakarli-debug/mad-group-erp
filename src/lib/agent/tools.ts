@@ -188,6 +188,7 @@ export function publicState(input: ProjectInput) {
       unit: b.unit,
       formula: b.quantity_formula,
       priced: Number(b.selling_unit_price) > 0,
+      price_has_source: Number(b.selling_unit_price) > 0 && !!b.price_basis,
       status: b.spec_status,
     })),
     proposed_materials: input.selections.map((x) => {

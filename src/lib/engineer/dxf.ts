@@ -215,9 +215,12 @@ export function readDxf(text: string, opts: { layer?: string; unitM?: number } =
   const warnings: DxfResult["warnings"] = [];
   if (!unit) warnings.push("no_unit");
   if (chosen.length === 0) warnings.push("no_closed");
-  if (
-    chosen.some((a) => chosen.some((b) => a !== b && b.area > a.area && inside(a.pts[0]!, b.pts)))
-  )
+  // Neighbours share corners, so every corner counts, moved a little towards the middle of its own outline.
+  const within = (a: Pt[], b: Pt[]) => {
+    const [cx, cy] = [a, a].map((l, k) => l.reduce((n, p) => n + (k ? p.y : p.x), 0) / a.length);
+    return a.every((p) => inside({ x: p.x + (cx! - p.x) * 0.01, y: p.y + (cy! - p.y) * 0.01 }, b));
+  };
+  if (chosen.some((a) => chosen.some((b) => a !== b && b.area > a.area && within(a.pts, b.pts))))
     warnings.push("nested");
   const rooms = !unit
     ? []

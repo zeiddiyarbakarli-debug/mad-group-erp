@@ -13,5 +13,6 @@ One file per choice that is costly to reverse. Only the owner accepts decisions 
 | [0007](0007-ai-gateway.md)               | AI gateway and agent team                                        | accepted for development |
 | [0008](0008-knowledge-ingestion.md)      | Files are read by the database's own queue and one Edge Function | accepted for development |
 | [0009](0009-persistent-team-worker.md)   | The agent team runs in a worker, not in the page                 | accepted for development |
+| [0010](0010-free-first.md)               | Free AI first, paid use blocked by default                       | accepted                 |
 
 Earlier decisions are recorded in `docs/engineering/`.
