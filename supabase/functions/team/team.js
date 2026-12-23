@@ -3910,7 +3910,7 @@ ${JSON.stringify(needsReading(input).length ? withoutSizes(input) : publicState(
         return state.stuck ? block("REPEATED") : save({});
       let now = (await loadInput(db, fsId)).plan?.version ?? null;
       if (task.agent === "quality") {
-        let findings = [...[...run.log, ...entries].flatMap((x) => x.k === "readings" && x.task === task.id ? x.findings : []), ...done.result.findings ?? []], verdict = findings.some((f) => f.severity === "error") ? "fail" : "pass";
+        let own = [...run.log, ...entries].flatMap((x) => x.k === "readings" && x.task === task.id ? x.findings : []), more = (done.result.findings ?? []).filter((f) => !own.some((o) => o.text === f.text)), findings = [...own, ...more], verdict = findings.some((f) => f.severity === "error") ? "fail" : "pass";
         done.result = { ...done.result, findings, verdict };
       }
       if (task.agent === "quality")

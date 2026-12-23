@@ -443,7 +443,10 @@ export async function agentStep(w: Work, runId: string): Promise<RunStatus> {
         const own = [...run.log, ...entries].flatMap((x) =>
           x.k === "readings" && x["task"] === task.id ? (x["findings"] as SheetFinding[]) : [],
         );
-        const findings = [...own, ...(done.result.findings ?? [])];
+        const more = (done.result.findings ?? []).filter(
+          (f) => !own.some((o) => o.text === f.text),
+        );
+        const findings = [...own, ...more];
         const verdict = findings.some((f) => f.severity === "error") ? "fail" : "pass";
         done.result = { ...done.result, findings, verdict };
       }
