@@ -42,7 +42,7 @@ await runForever(
         console.log(`${new Date().toISOString()} call ${who} ${turn}`),
       ),
     }),
-    worker: `own:${hostname()}`.slice(0, 70),
+    worker: `own:${hostname()}:${process.pid}`.slice(0, 70),
   },
   { hands, stop: stop.signal },
 );

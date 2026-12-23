@@ -3,7 +3,18 @@ import type { ProjectInput } from "@/lib/engineer/engine";
 import type { RouteKind } from "./engines/types";
 import { uncovered } from "./scope";
 import { planTasks, SPECIALISTS, type NewTask, type Specialist, type TaskStatus } from "./roles";
-import { AGENT_TOOLS, tool, type Ctx, type ToolName, type ToolSet } from "./tools";
+import {
+  AGENT_TOOLS,
+  compareReadings,
+  loadInput,
+  needsReading,
+  publicState,
+  readingInput,
+  tool,
+  type Ctx,
+  type ToolName,
+  type ToolSet,
+} from "./tools";
 
 /**
  * Who is on the team: what each specialist is responsible for, may do, needs before starting, and has to have done
@@ -173,7 +184,7 @@ export const TEAM: Record<Specialist, Role> = {
     route: "review",
     sees: true,
     tools: ["read_project", "check_model", "search_files", "search_knowledge"],
-    duty: `You are the independent quality, standards and coordination auditor. You did not take part in the work. Compare the entered data with the drawings and the owner's words yourself, then the results of the specialists with each other and with the entered data. Furniture positions, colours and layer names are design proposals: judge only whether they fit.
+    duty: `You are the independent quality, standards and coordination auditor. You did not take part in the work. Begin with read_sheet when there is an architectural drawing: your own readings, not a confirmation of what was entered. Then compare the entered data with the drawings and the owner's words yourself, then the results of the specialists with each other and with the entered data. Furniture positions, colours and layer names are design proposals: judge only whether they fit.
 Look for: rooms missing or invented, dimensions that differ from those written, doors and windows on the wrong wall, points or routes no drawing shows, estimated values presented as measured, technical values without a source, quantities that contradict the plan, results that contradict each other, and a claim that something is approved or safe.
 Report only what you can support, quoting what the source says and what was entered. What cannot be read is unclear, not an error.`,
     accept: ["Each finding names the responsible specialist and quotes its evidence"],
@@ -233,6 +244,7 @@ export type TeamTask = {
 /** What a step adds to the usual tools: its result, or the tasks it gives out. */
 export type TeamCtx = Ctx & {
   done: Set<string>;
+  taskId?: string;
   finish?: (r: TaskResult, status: "done" | "blocked") => void;
   tasks?: TeamTask[];
   roundsLeft?: number;
@@ -260,10 +272,30 @@ const finishing = {
   ),
 };
 const reviewing = {
+  read_sheet: tool(
+    "Your own reading of the architectural sheet, before you see what was entered. For every room in the room schedule: its id or name and its two overall inside sizes in metres, taken from the written dimension lines that span it; null where you cannot read one. Then the number of doors and windows on the sheet, or null. The system compares your readings with the entered values and reports every difference itself. You can send it once.",
+    readingInput,
+    async (ctx, i) => {
+      if (ctx.done!.has("read_sheet")) throw new Error("Your readings are already recorded");
+      const input = await loadInput(ctx.db, ctx.fsId);
+      const findings = compareReadings(input, i);
+      ctx.log("readings", { task: (ctx as TeamCtx).taskId, findings });
+      return {
+        content: {
+          differences: findings,
+          next: "These are in your review already. Add what else you find.",
+          entered: publicState(input),
+        },
+      };
+    },
+  ),
   submit_review: tool(
     "Hand in your review and end your task. fail when at least one finding is an error. Text in Arabic. An empty list of findings means you compared everything and found nothing.",
     reviewInput,
     async (ctx, i) => {
+      const unread =
+        !ctx.done!.has("read_sheet") && needsReading(await loadInput(ctx.db, ctx.fsId)).length;
+      if (unread) throw new Error("Read the sheet yourself first, with read_sheet");
       const wrong = i.findings.some((f) => f.severity === "error");
       if (wrong !== (i.verdict === "fail"))
         throw new Error("fail needs at least one error, and pass allows none");

@@ -41,6 +41,8 @@ export type Ctx = {
   agent?: string;
   /** False when the engine of this conversation cannot open PDF files. */
   canPdf?: boolean;
+  /** Tools that already worked in this task. */
+  done?: Set<string>;
 };
 type Result = { content: unknown; wrote?: boolean };
 
@@ -232,6 +234,102 @@ export async function drawingBytes(db: Db, d: FsDrawing, max: number) {
 }
 
 /** Only unpriced drafts the system calculated are refreshed. Anything a person touched stays. */
+const m = z.number().finite();
+/** The rooms whose sizes the auditor has to read from a sheet itself. */
+export const needsReading = (p: ProjectInput) =>
+  p.drawings.some(
+    (d) =>
+      d.discipline === "architectural" &&
+      d.file_path &&
+      VIEWABLE.includes(d.mime_type ?? "") &&
+      !p.drawings.some((x) => x.supersedes_id === d.id),
+  )
+    ? enteredRooms(p)
+    : [];
+/** What the auditor sees before it has read the sheet: an auditor who knows the entered sizes tends to confirm them. */
+export function withoutSizes(input: ProjectInput) {
+  const { plan: _plan, boq: _boq, ...state } = publicState(input);
+  return {
+    ...state,
+    room_schedule: enteredRooms(input).map(({ id, name }) => ({ id, name_ar: name })),
+    note: "Entered sizes, plan and quantities stay hidden until read_sheet has your own readings.",
+  };
+}
+const near2 = (a: number, b: number) => Math.abs(a - b) <= 0.02;
+/** Name and overall size of each room, from the plan or, without one, from the schedule. */
+function enteredRooms(p: ProjectInput) {
+  if (p.plan)
+    return p.plan.plan.rooms.map((r) => {
+      const [x, y] = [0, 1].map((i) => r.pts.map((q) => q[i]!));
+      const size = [x!, y!].map((v) => r2(Math.max(...v) - Math.min(...v)));
+      return { id: r.id, name: r.name, size };
+    });
+  return p.rooms
+    .filter((r) => r.length_m != null && r.width_m != null)
+    .map((r) => ({ id: r.id, name: r.name_ar, size: [Number(r.width_m), Number(r.length_m)] }));
+}
+export const readingInput = z.object({
+  rooms: z
+    .array(
+      z.object({
+        room: z.string().trim().min(1).max(120),
+        size_a_m: m.positive().max(100).nullable(),
+        size_b_m: m.positive().max(100).nullable(),
+      }),
+    )
+    .max(80),
+  doors: z.number().int().min(0).max(300).nullable(),
+  windows: z.number().int().min(0).max(300).nullable(),
+});
+export type SheetFinding = {
+  severity: "error" | "unclear";
+  agent: "architect";
+  text: string;
+  evidence: string;
+};
+/** Compares by calculation, so a difference is reported whatever the auditor thinks of it. */
+export function compareReadings(p: ProjectInput, read: z.infer<typeof readingInput>) {
+  const out: SheetFinding[] = [];
+  const add = (severity: SheetFinding["severity"], text: string, evidence: string) =>
+    out.push({ severity, agent: "architect", text, evidence });
+  const rooms = enteredRooms(p);
+  for (const r of rooms) {
+    const got = read.rooms.find((x) => x.room === r.id || x.room === r.name);
+    const entered = r.size.map((v) => v.toFixed(2)).join(" × ");
+    if (got?.size_a_m == null || got.size_b_m == null) {
+      add(
+        "unclear",
+        `${r.name}: لم يُقرأ مقاسها كاملاً من اللوحة، فلم تُقارن`,
+        `المدخل ${entered} م`,
+      );
+      continue;
+    }
+    const [a, b, c, d] = [got.size_a_m, got.size_b_m, r.size[0]!, r.size[1]!];
+    if (!((near2(a, c) && near2(b, d)) || (near2(a, d) && near2(b, c))))
+      add(
+        "error",
+        `${r.name}: المقاس المدخل يختلف عن قراءة المدقق للوحة. راجعوا اللوحة`,
+        `المدخل ${entered} م، والمقروء ${a.toFixed(2)} × ${b.toFixed(2)} م`,
+      );
+  }
+  for (const x of read.rooms)
+    if (!rooms.some((r) => r.id === x.room || r.name === x.room))
+      add("unclear", `${x.room}: قرأها المدقق على اللوحة وليست بين الغرف المدخلة`, "قراءة اللوحة");
+  if (p.plan)
+    for (const [kind, name, seen] of [
+      ["door", "الأبواب", read.doors],
+      ["window", "الشبابيك", read.windows],
+    ] as const) {
+      const n = p.plan.plan.openings.filter((o) => o.kind === kind).length;
+      if (seen != null && seen !== n)
+        add(
+          "error",
+          `عدد ${name} المدخل يختلف عن قراءة المدقق للوحة`,
+          `المدخل ${n}، والمقروء ${seen}`,
+        );
+    }
+  return out;
+}
 /** What a refused plan has to change. The codes alone were not enough for a small model. */
 const PLAN_HELP: Record<string, string> = {
   overlap:
@@ -254,7 +352,6 @@ const isOwnDraft = (b: FsBoq) =>
   !b.product_id &&
   (!b.quantity_changed_reason || b.quantity_changed_reason.startsWith(AGENT_MARK));
 
-const m = z.number().finite();
 const uuid = z.string().uuid();
 /** The number on the sheet ("A-01") or the id. */
 const drawingRef = z.string().trim().min(1).max(60);
@@ -436,7 +533,10 @@ export const AGENT_TOOLS = {
     z.object({}),
     async (ctx) => {
       ctx.log("read");
-      return { content: publicState(await loadInput(ctx.db, ctx.fsId)) };
+      const input = await loadInput(ctx.db, ctx.fsId);
+      const blind =
+        ctx.agent === "quality" && !ctx.done?.has("read_sheet") && needsReading(input).length;
+      return { content: blind ? withoutSizes(input) : publicState(input) };
     },
   ),
   view_drawing: tool(

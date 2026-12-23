@@ -22,7 +22,10 @@ import {
   drawingBytes,
   loadDrawing,
   loadInput,
+  needsReading,
   publicState,
+  withoutSizes,
+  type SheetFinding,
   runTool,
   toolDefinitions,
   VIEW_MAX_BYTES,
@@ -384,7 +387,9 @@ export async function agentStep(w: Work, runId: string): Promise<RunStatus> {
           }
           open.push({ type: "mad_drawing", id: d.id } satisfies Placeholder);
         }
-        text.push(`Entered data:\n${JSON.stringify(publicState(input))}`);
+        text.push(
+          `Entered data:\n${JSON.stringify(needsReading(input).length ? withoutSizes(input) : publicState(input))}`,
+        );
       }
       open.push({ type: "text", text: text.filter(Boolean).join("\n\n") });
       added.push({ role: "user", content: open });
@@ -412,12 +417,22 @@ export async function agentStep(w: Work, runId: string): Promise<RunStatus> {
     if (reply.stop === "tool_use") {
       await applyTools(state, toolsOf(task.agent), {
         agent: task.agent,
+        taskId: task.id,
         canPdf: state.canPdf,
         finish: (result, status) => (state.end = { result, status }),
       });
       const done = state.end;
       if (!done) return state.stuck ? block("REPEATED") : save({});
       const now = (await loadInput(db, fsId)).plan?.version ?? null;
+      if (task.agent === "quality") {
+        // Differences the system calculated stand, whatever verdict the auditor gave.
+        const own = [...run.log, ...entries].flatMap((x) =>
+          x.k === "readings" && x["task"] === task.id ? (x["findings"] as SheetFinding[]) : [],
+        );
+        const findings = [...own, ...(done.result.findings ?? [])];
+        const verdict = findings.some((f) => f.severity === "error") ? "fail" : "pass";
+        done.result = { ...done.result, findings, verdict };
+      }
       if (task.agent === "quality") log("audit", { findings: done.result.findings });
       else log("result", { task: task.title, status: done.result.status });
       return save({ task: { ...done, plan: now } });

@@ -322,15 +322,18 @@ const result = (over: Row = {}) =>
     },
   ]);
 const review = (...findings: Row[]) =>
-  calls([
-    "submit_review",
-    {
-      verdict: findings.length ? "fail" : "pass",
-      summary_ar: "تمت المقارنة",
-      findings,
-      confidence: "medium",
-    },
-  ]);
+  calls(
+    ["read_sheet", { rooms: [], doors: null, windows: null }],
+    [
+      "submit_review",
+      {
+        verdict: findings.length ? "fail" : "pass",
+        summary_ar: "تمت المقارنة",
+        findings,
+        confidence: "medium",
+      },
+    ],
+  );
 const output = (key: string, value: string) => ({
   key,
   label_ar: key,
@@ -620,6 +623,37 @@ describe("the team", () => {
     expect(f.tasks[0]!.result!.reason).toBe("TURN_LIMIT");
   });
 
+  it("makes the auditor read the sheet blind and reports differences whatever it concludes", async () => {
+    const entered = {
+      ...{ id: "r1", fs_project_id: FS, name_ar: "غرفة نوم", kind: "bedroom" },
+      ...{ width_m: 4.6, length_m: 5, floor_area_m2: 23, measure_source: "from_drawing" },
+    };
+    const passes = calls([
+      "submit_review",
+      { verdict: "pass", summary_ar: "مطابق", findings: [], confidence: "high" },
+    ]);
+    const { engine, seen } = script({
+      lead: [assign("quality"), say("تقرير")],
+      quality: [
+        calls(["read_project", {}]),
+        passes,
+        calls([
+          "read_sheet",
+          { rooms: [{ room: "غرفة نوم", size_a_m: 5, size_b_m: 4 }], doors: 1, windows: null },
+        ]),
+        passes,
+      ],
+    });
+    const f = fakeDb({ fs_rooms: [entered] });
+    await play(f, engine);
+    const quality = seen.filter((x) => x.who === "quality");
+    expect(JSON.stringify(quality[1]!.messages)).not.toContain("4.6");
+    expect(answers(seen, "quality", 2)[0]).toMatchObject({ is_error: true });
+    expect(f.tasks[0]!.result).toMatchObject({
+      verdict: "fail",
+      findings: [{ severity: "error", evidence: "المدخل 4.60 × 5.00 م، والمقروء 5.00 × 4.00 م" }],
+    });
+  });
   it("ends a specialist that sends the same refused work again and again", async () => {
     const wrong = () =>
       calls([
@@ -1042,7 +1076,7 @@ describe("tools on the file", () => {
     expect(holders("propose_services")).toEqual(["electrical", "mechanical"]);
     // The auditor can change nothing.
     expect(Object.keys(toolsOf("quality")).sort()).toEqual(
-      [...TEAM.quality.tools, "submit_review"].sort(),
+      [...TEAM.quality.tools, "read_sheet", "submit_review"].sort(),
     );
     expect(Object.keys(toolsOf("quality")).join()).not.toMatch(/save|propose|update|record|add/);
   });

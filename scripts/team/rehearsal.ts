@@ -44,6 +44,8 @@ function next(who: string, turn: number, base: number): [string, unknown] | stri
     return turn === 1 ? ["assign_tasks", { tasks: TEAM.map(task) }] : "تقرير تجربة التشغيل";
   if (who === "architect" && turn === 1)
     return ["save_plan", { base_version: base, rooms: [room], openings: [] }];
+  if (who === "quality" && turn === 1)
+    return ["read_sheet", { rooms: [], doors: null, windows: null }];
   if (who === "quality") return ["submit_review", { ...common, verdict: "pass", findings: [] }];
   return ["submit_result", result];
 }

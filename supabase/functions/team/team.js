@@ -2632,6 +2632,59 @@ async function drawingBytes(db, d, max) {
     throw Error(`The file is larger than ${max / 1e6} MB`);
   return bytes;
 }
+var m = z.number().finite(), needsReading = (p) => p.drawings.some((d) => d.discipline === "architectural" && d.file_path && VIEWABLE.includes(d.mime_type ?? "") && !p.drawings.some((x) => x.supersedes_id === d.id)) ? enteredRooms(p) : [];
+function withoutSizes(input) {
+  let { plan: _plan, boq: _boq, ...state } = publicState(input);
+  return {
+    ...state,
+    room_schedule: enteredRooms(input).map(({ id, name }) => ({ id, name_ar: name })),
+    note: "Entered sizes, plan and quantities stay hidden until read_sheet has your own readings."
+  };
+}
+var near2 = (a, b) => Math.abs(a - b) <= 0.02;
+function enteredRooms(p) {
+  if (p.plan)
+    return p.plan.plan.rooms.map((r) => {
+      let [x, y] = [0, 1].map((i) => r.pts.map((q) => q[i])), size = [x, y].map((v) => r2(Math.max(...v) - Math.min(...v)));
+      return { id: r.id, name: r.name, size };
+    });
+  return p.rooms.filter((r) => r.length_m != null && r.width_m != null).map((r) => ({ id: r.id, name: r.name_ar, size: [Number(r.width_m), Number(r.length_m)] }));
+}
+var readingInput = z.object({
+  rooms: z.array(z.object({
+    room: z.string().trim().min(1).max(120),
+    size_a_m: m.positive().max(100).nullable(),
+    size_b_m: m.positive().max(100).nullable()
+  })).max(80),
+  doors: z.number().int().min(0).max(300).nullable(),
+  windows: z.number().int().min(0).max(300).nullable()
+});
+function compareReadings(p, read) {
+  let out = [], add = (severity, text, evidence) => out.push({ severity, agent: "architect", text, evidence }), rooms = enteredRooms(p);
+  for (let r of rooms) {
+    let got = read.rooms.find((x) => x.room === r.id || x.room === r.name), entered = r.size.map((v) => v.toFixed(2)).join(" × ");
+    if (got?.size_a_m == null || got.size_b_m == null) {
+      add("unclear", `${r.name}: لم يُقرأ مقاسها كاملاً من اللوحة، فلم تُقارن`, `المدخل ${entered} م`);
+      continue;
+    }
+    let [a, b, c, d] = [got.size_a_m, got.size_b_m, r.size[0], r.size[1]];
+    if (!(near2(a, c) && near2(b, d) || near2(a, d) && near2(b, c)))
+      add("error", `${r.name}: المقاس المدخل يختلف عن قراءة المدقق للوحة. راجعوا اللوحة`, `المدخل ${entered} م، والمقروء ${a.toFixed(2)} × ${b.toFixed(2)} م`);
+  }
+  for (let x of read.rooms)
+    if (!rooms.some((r) => r.id === x.room || r.name === x.room))
+      add("unclear", `${x.room}: قرأها المدقق على اللوحة وليست بين الغرف المدخلة`, "قراءة اللوحة");
+  if (p.plan)
+    for (let [kind, name, seen] of [
+      ["door", "الأبواب", read.doors],
+      ["window", "الشبابيك", read.windows]
+    ]) {
+      let n = p.plan.plan.openings.filter((o) => o.kind === kind).length;
+      if (seen != null && seen !== n)
+        add("error", `عدد ${name} المدخل يختلف عن قراءة المدقق للوحة`, `المدخل ${n}، والمقروء ${seen}`);
+    }
+  return out;
+}
 var PLAN_HELP = {
   overlap: "both rooms cover the same ground. All rooms share one origin, so place each where the sheet shows it",
   opening_high: "sill_m plus height_m is more than the room height. A door has sill_m 0",
@@ -2642,7 +2695,7 @@ var PLAN_HELP = {
 }, extent = (pts, i) => {
   let v = pts.map((p) => p[i]);
   return `${r2(Math.min(...v))} to ${r2(Math.max(...v))}`;
-}, isOwnDraft = (b) => (/^ME-(FLR|WAL|CEI|PT)-/.test(b.item_code) || isPlanCode(b.item_code)) && b.spec_status === "needs_confirmation" && !Number(b.selling_unit_price) && !Number(b.unit_cost) && !b.product_id && (!b.quantity_changed_reason || b.quantity_changed_reason.startsWith(AGENT_MARK)), m = z.number().finite(), uuid = z.string().uuid(), drawingRef = z.string().trim().min(1).max(60), evidence = z.string().trim().min(3).max(300), BASIS = ["written_on_drawing", "dxf", "stated_by_owner", "estimated"], planInput = z.object({
+}, isOwnDraft = (b) => (/^ME-(FLR|WAL|CEI|PT)-/.test(b.item_code) || isPlanCode(b.item_code)) && b.spec_status === "needs_confirmation" && !Number(b.selling_unit_price) && !Number(b.unit_cost) && !b.product_id && (!b.quantity_changed_reason || b.quantity_changed_reason.startsWith(AGENT_MARK)), uuid = z.string().uuid(), drawingRef = z.string().trim().min(1).max(60), evidence = z.string().trim().min(3).max(300), BASIS = ["written_on_drawing", "dxf", "stated_by_owner", "estimated"], planInput = z.object({
   base_version: z.number().int().min(0),
   rooms: z.array(z.object({
     id: z.string().min(1).max(60),
@@ -2738,7 +2791,11 @@ async function changePlan(ctx, base, change) {
   }
 }
 var AGENT_TOOLS = {
-  read_project: tool("Read the current state of the apartment file: basic data, drawings, room schedule, latest 2D plan, bill of quantities, proposed materials, and the automatic review with its findings. Call it first, and again after changes to see what the review still reports.", z.object({}), async (ctx) => (ctx.log("read"), { content: publicState(await loadInput(ctx.db, ctx.fsId)) })),
+  read_project: tool("Read the current state of the apartment file: basic data, drawings, room schedule, latest 2D plan, bill of quantities, proposed materials, and the automatic review with its findings. Call it first, and again after changes to see what the review still reports.", z.object({}), async (ctx) => {
+    ctx.log("read");
+    let input = await loadInput(ctx.db, ctx.fsId);
+    return { content: ctx.agent === "quality" && !ctx.done?.has("read_sheet") && needsReading(input).length ? withoutSizes(input) : publicState(input) };
+  }),
   view_drawing: tool("Look at a drawing (PDF or image). Read written dimensions, room names, openings and symbols from it.", z.object({ drawing_id: drawingRef }), async (ctx, i) => {
     let d = await loadDrawing(ctx, i.drawing_id);
     if (!VIEWABLE.includes(d.mime_type ?? ""))
@@ -3441,7 +3498,7 @@ var noPlan = (p) => p.plan ? null : "لا يوجد مخطط ثنائي الأب�
     route: "review",
     sees: !0,
     tools: ["read_project", "check_model", "search_files", "search_knowledge"],
-    duty: `You are the independent quality, standards and coordination auditor. You did not take part in the work. Compare the entered data with the drawings and the owner's words yourself, then the results of the specialists with each other and with the entered data. Furniture positions, colours and layer names are design proposals: judge only whether they fit.
+    duty: `You are the independent quality, standards and coordination auditor. You did not take part in the work. Begin with read_sheet when there is an architectural drawing: your own readings, not a confirmation of what was entered. Then compare the entered data with the drawings and the owner's words yourself, then the results of the specialists with each other and with the entered data. Furniture positions, colours and layer names are design proposals: judge only whether they fit.
 Look for: rooms missing or invented, dimensions that differ from those written, doors and windows on the wrong wall, points or routes no drawing shows, estimated values presented as measured, technical values without a source, quantities that contradict the plan, results that contradict each other, and a claim that something is approved or safe.
 Report only what you can support, quoting what the source says and what was entered. What cannot be read is unclear, not an error.`,
     accept: ["Each finding names the responsible specialist and quotes its evidence"],
@@ -3483,7 +3540,21 @@ Report only what you can support, quoting what the source says and what was ente
     return c.finish(i, i.status === "blocked" ? "blocked" : "done"), { content: "Received" };
   })
 }, reviewing = {
+  read_sheet: tool("Your own reading of the architectural sheet, before you see what was entered. For every room in the room schedule: its id or name and its two overall inside sizes in metres, taken from the written dimension lines that span it; null where you cannot read one. Then the number of doors and windows on the sheet, or null. The system compares your readings with the entered values and reports every difference itself. You can send it once.", readingInput, async (ctx, i) => {
+    if (ctx.done.has("read_sheet"))
+      throw Error("Your readings are already recorded");
+    let input = await loadInput(ctx.db, ctx.fsId), findings = compareReadings(input, i);
+    return ctx.log("readings", { task: ctx.taskId, findings }), {
+      content: {
+        differences: findings,
+        next: "These are in your review already. Add what else you find.",
+        entered: publicState(input)
+      }
+    };
+  }),
   submit_review: tool("Hand in your review and end your task. fail when at least one finding is an error. Text in Arabic. An empty list of findings means you compared everything and found nothing.", reviewInput, async (ctx, i) => {
+    if (!ctx.done.has("read_sheet") && needsReading(await loadInput(ctx.db, ctx.fsId)).length)
+      throw Error("Read the sheet yourself first, with read_sheet");
     if (i.findings.some((f) => f.severity === "error") !== (i.verdict === "fail"))
       throw Error("fail needs at least one error, and pass allows none");
     return ctx.finish(i, "done"), { content: "Received" };
@@ -3785,7 +3856,7 @@ ${JSON.stringify(inputs.map(({ key, agent, result }) => ({ key, agent, result })
           open.push({ type: "mad_drawing", id: d.id });
         }
         text.push(`Entered data:
-${JSON.stringify(publicState(input))}`);
+${JSON.stringify(needsReading(input).length ? withoutSizes(input) : publicState(input))}`);
       }
       open.push({ type: "text", text: text.filter(Boolean).join(`
 
@@ -3807,6 +3878,7 @@ ${JSON.stringify(publicState(input))}`);
     if (reply.stop === "tool_use") {
       await applyTools(state, toolsOf(task.agent), {
         agent: task.agent,
+        taskId: task.id,
         canPdf: state.canPdf,
         finish: (result, status) => state.end = { result, status }
       });
@@ -3814,6 +3886,10 @@ ${JSON.stringify(publicState(input))}`);
       if (!done)
         return state.stuck ? block("REPEATED") : save({});
       let now = (await loadInput(db, fsId)).plan?.version ?? null;
+      if (task.agent === "quality") {
+        let findings = [...[...run.log, ...entries].flatMap((x) => x.k === "readings" && x.task === task.id ? x.findings : []), ...done.result.findings ?? []], verdict = findings.some((f) => f.severity === "error") ? "fail" : "pass";
+        done.result = { ...done.result, findings, verdict };
+      }
       if (task.agent === "quality")
         log("audit", { findings: done.result.findings });
       else
