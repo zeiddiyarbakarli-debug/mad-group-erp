@@ -49,6 +49,7 @@ export type PlanPoint = {
   /** Mounting height above the floor; null until somebody states it. */
   z: number | null;
   note: string;
+  by?: "agent";
 };
 /** Furniture and fixed units: a box of a stated size, centred on x, y and turned by rot degrees. */
 export type Item = {

@@ -15,6 +15,7 @@ INSERT INTO public.me_checks (id,fs_project_id,title,criterion,source,created_by
 INSERT INTO public.fs_projects (id,title,status) VALUES ('f0000000-0000-0000-0000-000000000008','Locked','converted');
 INSERT INTO public.fs_projects (id,title) VALUES ('f0000000-0000-0000-0000-00000000000a','Agent');
 INSERT INTO public.me_agent_runs (id,fs_project_id,created_by) VALUES ('f0000000-0000-0000-0000-000000000009','f0000000-0000-0000-0000-00000000000a','a0000000-0000-0000-0000-000000000001');
+INSERT INTO public.me_agent_tasks (id,run_id,seq,batch,key,agent,title,brief,status) VALUES ('f0000000-0000-0000-0000-00000000000b','f0000000-0000-0000-0000-000000000009',1,1,'a','architect','T','{}','running');
 
 CREATE TABLE t.eng (label text, who text, mode text, stmt text, expect text);
 INSERT INTO t.eng
@@ -33,15 +34,21 @@ UNION ALL SELECT 'set criterion', w.name, 'x', $$public.me_set_criterion('f00000
 UNION ALL SELECT 'add check', w.name, 'w', $$insert into public.me_checks (fs_project_id,title) values ('f0000000-0000-0000-0000-000000000001','New')$$, CASE WHEN w.name IN ('admin','supervisor') THEN '1' ELSE 'NO' END FROM t.who w
 UNION ALL SELECT 'agent '||x.l, w.name, 'x', x.q, CASE WHEN w.name IN ('admin','supervisor') THEN 'OK' ELSE 'NO' END FROM t.who w, (VALUES
   ('start',$$public.me_agent_start('f0000000-0000-0000-0000-000000000001','x')$$),
-  ('claim',$$public.me_agent_claim('f0000000-0000-0000-0000-000000000009')$$),
-  ('save',$$public.me_agent_save('f0000000-0000-0000-0000-000000000009',0,'{}','[]','done','none')$$),
+  ('next',$$public.me_team_next('f0000000-0000-0000-0000-000000000009')$$),
+  ('lead save',$$public.me_lead_save('f0000000-0000-0000-0000-000000000009',0,'{}','[]','done','e')$$),
+  ('task save',$$public.me_task_save('f0000000-0000-0000-0000-00000000000b',0,'{}','[]','running','e')$$),
   ('stop',$$public.me_agent_stop('f0000000-0000-0000-0000-000000000009')$$),
-  ('charge',$$public.me_agent_charge('f0000000-0000-0000-0000-000000000009','m',1,0,0,1,0.1)$$)) x(l,q)
+  ('reserve',$$public.me_agent_reserve('f0000000-0000-0000-0000-000000000009',null,'lead','p','m','internal',0.1,'{"run":1,"day":1,"month":1,"project":1,"provider":1}')$$)) x(l,q)
+UNION ALL SELECT 'read tasks', w.name, 'r', 'select 1 from public.me_agent_tasks', '+' FROM t.who w WHERE w.name IN ('admin','accountant','supervisor')
 UNION ALL SELECT * FROM (VALUES
  ('agent run on a locked file','admin','x',$$public.me_agent_start('f0000000-0000-0000-0000-000000000008','x')$$,'NO'),
- ('agent save of an old turn','admin','x',$$public.me_agent_save('f0000000-0000-0000-0000-000000000009',5,'{}','[]','done','none')$$,'NO'),
+ ('agent save of an old turn','admin','x',$$public.me_lead_save('f0000000-0000-0000-0000-000000000009',5,'{}','[]','done','e')$$,'NO'),
  ('agent without a text','admin','x',$$public.me_agent_start('f0000000-0000-0000-0000-000000000001',' ')$$,'NO'),
- ('agent negative cost','admin','x',$$public.me_agent_charge('f0000000-0000-0000-0000-000000000009','m',1,0,0,1,-5)$$,'NO'),
+ ('agent negative cost','admin','x',$$public.me_agent_reserve('f0000000-0000-0000-0000-000000000009',null,'lead','p','m','internal',-5,'{}')$$,'NO'),
+ ('agent call without limits','admin','x',$$public.me_agent_reserve('f0000000-0000-0000-0000-000000000009',null,'lead','p','m','internal',0.1,'{}')$$,'NO'),
+ ('direct task insert','admin','w',$$insert into public.me_agent_tasks (run_id,seq,batch,key,agent,title,brief) values ('f0000000-0000-0000-0000-000000000009',9,1,'z','architect','t','{}')$$,'NO'),
+ ('edit a task result','admin','w',$$update public.me_agent_tasks set result='{}'$$,'NO'),
+ ('edit agent costs','admin','w',$$update public.me_agent_calls set cost_usd=0$$,'NO'),
  ('edit an agent run','admin','w',$$update public.me_agent_runs set messages='{}'$$,'NO'),
  ('delete agent costs','admin','w',$$delete from public.me_agent_calls$$,'NO'),
  ('plan over a newer one','admin','x',$$public.me_save_plan('f0000000-0000-0000-0000-000000000001','{"rooms":[],"openings":[],"points":[]}',3)$$,'NO'),
@@ -84,16 +91,44 @@ DO $$ DECLARE f constant uuid := 'f0000000-0000-0000-0000-000000000001'; p const
   IF (SELECT jsonb_array_length(history) FROM public.me_checks WHERE id=c) <> 2 THEN RAISE EXCEPTION 'inspection history is wrong'; END IF;
   BEGIN PERFORM public.me_inspect(c,'fail','again'); RAISE EXCEPTION 'reopened'; EXCEPTION WHEN sqlstate 'P0001' THEN IF sqlerrm <> 'ALREADY_DECIDED' THEN RAISE; END IF; END;
 END $$;
--- one step at a time, one open run per file, an answer continues the run, and costs add up
-DO $$ DECLARE f constant uuid := 'f0000000-0000-0000-0000-000000000001'; r uuid; n integer := 0; BEGIN
+-- one step at a time, one open run per file, dependencies in order, an answer continues the run, and the budget holds
+DO $$ DECLARE f constant uuid := 'f0000000-0000-0000-0000-000000000001'; r uuid; n integer := 0; u jsonb; a uuid; b uuid; c uuid; x uuid;
+  lim constant jsonb := '{"run":1,"day":5,"month":5,"project":5,"provider":5}'; BEGIN
   r := public.me_agent_start(f,' first ');
   BEGIN PERFORM public.me_agent_start(f,'x'); EXCEPTION WHEN sqlstate 'P0001' THEN IF sqlerrm = 'RUN_ACTIVE' THEN n := n + 1; END IF; END;
-  PERFORM public.me_agent_claim(r);
-  BEGIN PERFORM public.me_agent_claim(r); EXCEPTION WHEN sqlstate 'P0001' THEN IF sqlerrm = 'BUSY' THEN n := n + 1; END IF; END;
-  PERFORM public.me_agent_save(r,0,array['{"z":1,"a":2}'],'[]','waiting','done');
+  u := public.me_team_next(r);
+  BEGIN PERFORM public.me_team_next(r); EXCEPTION WHEN sqlstate 'P0001' THEN IF sqlerrm = 'BUSY' THEN n := n + 1; END IF; END;
+  PERFORM public.me_lead_save(r,0,array['{"z":1,"a":2}'],'[]','running','p:m','[{"key":"plan","agent":"architect","title":"P","brief":{},"depends_on":[]},{"key":"str","agent":"structural","title":"S","brief":{},"depends_on":[]},{"key":"qty","agent":"quantities","title":"Q","brief":{},"depends_on":["plan"]},{"key":"cost","agent":"cost","title":"C","brief":{},"depends_on":["qty"]},{"key":"qa","agent":"quality","title":"A","brief":{},"depends_on":["plan","str","qty","cost"]}]');
+  IF u->>'unit' <> 'lead' THEN RAISE EXCEPTION 'the lead must begin'; END IF;
+  -- two independent tasks side by side, the third waits
+  a := (public.me_team_next(r)->'task'->>'id')::uuid; b := (public.me_team_next(r)->'task'->>'id')::uuid;
+  BEGIN PERFORM public.me_team_next(r); EXCEPTION WHEN sqlstate 'P0001' THEN IF sqlerrm = 'BUSY' THEN n := n + 1; END IF; END;
+  PERFORM public.me_task_save(b,0,'{}','[]','done','p:m','{"status":"complete"}',null);
+  PERFORM public.me_task_save(a,0,array['{"b":1}'],'[{"k":"plan"}]','done','p:m','{"status":"complete"}',1);
+  u := public.me_team_next(r); c := (u->'task'->>'id')::uuid;
+  IF a = b OR u->'task'->>'key' <> 'qty' OR u->'inputs'->0->>'key' <> 'plan' THEN RAISE EXCEPTION 'task order is wrong: %', u; END IF;
+  -- a blocked task blocks what needs it, and quality still runs
+  PERFORM public.me_task_save(c,0,'{}','[]','blocked','p:m','{"status":"blocked"}');
+  u := public.me_team_next(r);
+  IF u->'task'->>'key' <> 'qa' OR (SELECT status FROM public.me_agent_tasks WHERE run_id=r AND key='cost') <> 'blocked' THEN RAISE EXCEPTION 'blocking is wrong: %', u; END IF;
+  -- after a stop the step under way can no longer save
+  PERFORM public.me_agent_stop(r);
+  BEGIN PERFORM public.me_task_save((u->'task'->>'id')::uuid,0,'{}','[]','done','p:m','{}'); EXCEPTION WHEN sqlstate 'P0001' THEN IF sqlerrm = 'NOT_RUNNING' THEN n := n + 1; END IF; END;
   PERFORM public.me_agent_say(r,'second');
-  PERFORM public.me_agent_charge(r,'m',1,0,0,1,0.25); PERFORM public.me_agent_charge(r,'m',1,0,0,1,0.5);
-  IF n <> 2 OR NOT EXISTS (SELECT 1 FROM public.me_agent_runs WHERE id=r AND messages[1]::jsonb = '{"role":"user","content":"first"}' AND messages[2] = '{"z":1,"a":2}' AND messages[3]::jsonb->>'content' = 'second' AND status='running' AND audit='none' AND turn=2 AND jsonb_array_length(log)=2)
-    OR (public.me_agent_spent(r)->>'run')::numeric <> 0.75 THEN RAISE EXCEPTION 'agent run is wrong'; END IF;
+  u := public.me_team_next(r);
+  PERFORM public.me_task_save((u->'task'->>'id')::uuid,(u->'task'->>'turn')::int,'{}','[]','done','p:m','{}');
+  IF public.me_team_next(r)->>'unit' <> 'lead' THEN RAISE EXCEPTION 'the lead must continue'; END IF;
+  -- 0.9 of 1 is reserved, so 0.2 more is refused until the true cost is known
+  x := public.me_agent_reserve(r,a,'architect','p','m','confidential',0.9,lim);
+  BEGIN PERFORM public.me_agent_reserve(r,b,'architect','p','m','confidential',0.2,lim); EXCEPTION WHEN sqlstate 'P0001' THEN IF sqlerrm = 'BUSY' THEN n := n + 1; END IF; END;
+  PERFORM public.me_agent_reserve(r,b,'architect','local','m','confidential',0,lim);
+  PERFORM public.me_agent_settle(x,'m',1,0,0,1,0.25,10);
+  BEGIN PERFORM public.me_agent_settle(x,'m',1,0,0,1,0,10); EXCEPTION WHEN sqlstate 'P0001' THEN IF sqlerrm = 'NOT_RESERVED' THEN n := n + 1; END IF; END;
+  PERFORM public.me_agent_reserve(r,b,'architect','p','m','confidential',0.5,lim);
+  -- more than what is held back can free up: a real limit
+  BEGIN PERFORM public.me_agent_reserve(r,b,'architect','p','m','confidential',0.9,lim); EXCEPTION WHEN sqlstate 'P0001' THEN IF sqlerrm = 'LIMIT_run' THEN n := n + 1; END IF; END;
+  IF n <> 7 OR (public.me_agent_spent(r)->>'run')::numeric <> 0.75
+    OR NOT EXISTS (SELECT 1 FROM public.me_agent_runs WHERE id=r AND messages[1]::jsonb = '{"role":"user","content":"first"}' AND messages[2] = '{"z":1,"a":2}' AND messages[3]::jsonb->>'content' = 'second' AND status='running')
+    THEN RAISE EXCEPTION 'agent run is wrong: %', n; END IF;
 END $$;
 SELECT 'ENGINEER VERSIONS OK';

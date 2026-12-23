@@ -269,8 +269,11 @@ function Editor({
     id: string,
     v: Partial<Plan[K][number]>,
     from: Plan = plan,
-  ): Plan => ({ ...from, [k]: from[k].map((x) => (x.id === id ? { ...x, ...v } : x)) });
-  // Whatever a person edits is theirs from then on, so the agent no longer replaces it.
+  ): Plan => ({
+    ...from,
+    // Whatever a person edits is theirs from then on, so the agent no longer replaces it.
+    [k]: from[k].map((x) => (x.id === id ? { ...x, ...v, by: undefined } : x)),
+  });
   const patchItem = (id: string, v: Partial<Item>): Plan => ({
     ...plan,
     items: (plan.items ?? []).map(({ by, ...x }) =>

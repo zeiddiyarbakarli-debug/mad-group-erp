@@ -1,15 +1,41 @@
 import { describe, expect, it } from "vitest";
 import { agentStep } from "@/lib/agent/step.server";
-import type { CallModel, ModelReply, ModelRequest } from "@/lib/agent/model.server";
+import {
+  EngineError,
+  ROUTE_KINDS,
+  type CallModel,
+  type Engine,
+  type ModelReply,
+  type ModelRequest,
+} from "@/lib/agent/engines/types";
+import { DEFAULT_ROUTES } from "@/lib/agent/gateway.server";
+import { LEAD_SYSTEM, specialistSystem } from "@/lib/agent/prompts";
+import { planTasks, SPECIALISTS, type Specialist } from "@/lib/agent/roles";
+import { findConflicts, TEAM, toolsOf, type TaskResult, type TeamTask } from "@/lib/agent/team";
 import type { Plan } from "@/lib/engineer/plan";
-import { AGENT_TOOLS, toolDefinitions, type Db } from "@/lib/agent/tools";
+import { AGENT_TOOLS, costSummary, toolDefinitions, type Db } from "@/lib/agent/tools";
 
 /* An invented project, an in-memory database and a scripted model. No real model is called. */
 const FS = "f0000000-0000-4000-8000-000000000001";
 const DRAWING = "d0000000-0000-4000-8000-000000000001";
 type Row = Record<string, unknown>;
 
-function fakeDb(over: Record<string, Row[]> = {}, spent = { month: 0, run: 0 }) {
+type T = {
+  id: string;
+  key: string;
+  agent: string;
+  status: string;
+  engine: string | null;
+  turn: number;
+  messages: string[];
+  depends_on: string[];
+  result: TaskResult | null;
+  plan_version: number | null;
+  reported: boolean;
+};
+
+/** The rules of database/mad_engineer_p4.sql in short. The real functions are tested by db-test.sh. */
+function fakeDb(over: Record<string, Row[]> = {}, limit: string | null = null) {
   const tables: Record<string, Row[]> = {
     fs_projects: [
       {
@@ -44,11 +70,12 @@ function fakeDb(over: Record<string, Row[]> = {}, spent = { month: 0, run: 0 }) 
     id: "run",
     fs_project_id: FS,
     status: "running",
-    audit: "none",
+    engine: null as string | null,
     turn: 0,
     messages: [JSON.stringify({ role: "user", content: "5 × 4 m room" })],
     log: [{ k: "owner", at: "", text: "5 × 4 m room" }] as Row[],
   };
+  const tasks: T[] = [];
   const charges: Row[] = [];
   const query = (name: string) => {
     let rows = (tables[name] ??= []);
@@ -85,17 +112,73 @@ function fakeDb(over: Record<string, Row[]> = {}, spent = { month: 0, run: 0 }) 
   const rpc = async (name: string, a: Row) => {
     const no = (message: string) => ({ data: null, error: { message } });
     const yes = (data: unknown = null) => ({ data, error: null });
-    if (name === "me_agent_claim")
-      return run.status === "running" ? yes(structuredClone(run)) : no("NOT_RUNNING");
-    if (name === "me_agent_save") {
+    if (name === "me_team_next") {
+      if (run.status !== "running") return no("NOT_RUNNING");
+      const by = (k: string) => tasks.find((t) => t.key === k)!;
+      for (const t of tasks)
+        if (
+          t.status === "planned" &&
+          t.agent !== "quality" &&
+          t.depends_on.some((k) => by(k).status === "blocked")
+        )
+          Object.assign(t, {
+            status: "blocked",
+            result: { status: "blocked", reason: "DEPENDENCY" },
+          });
+      const t = tasks.find(
+        (x) =>
+          ["planned", "running"].includes(x.status) &&
+          x.depends_on.every((k) => ["done", "blocked"].includes(by(k).status)),
+      );
+      if (!t) return yes(structuredClone({ unit: "lead", run, tasks }));
+      t.status = "running";
+      return yes(
+        structuredClone({ unit: "task", run, task: t, inputs: t.depends_on.map((k) => by(k)) }),
+      );
+    }
+    if (name === "me_lead_save") {
       if (run.status !== "running" || run.turn !== a["_turn"]) return no("NOT_RUNNING");
       run.messages.push(...(a["_messages"] as string[]));
       run.log.push(...(a["_log"] as Row[]));
-      Object.assign(run, { status: a["_status"], audit: a["_audit"], turn: run.turn + 1 });
+      run.engine ??= a["_engine"] as string | null;
+      Object.assign(run, { status: a["_status"], turn: run.turn + 1 });
+      for (const t of tasks) if ((a["_reported"] as string[]).includes(t.id)) t.reported = true;
+      for (const t of a["_tasks"] as T[])
+        tasks.push({
+          ...t,
+          id: `id-${t.key}`,
+          status: "planned",
+          engine: null,
+          turn: 0,
+          messages: [],
+          result: null,
+          plan_version: null,
+          reported: false,
+        });
       return yes();
     }
-    if (name === "me_agent_spent") return yes(spent);
-    if (name === "me_agent_charge") return (charges.push(a), yes());
+    if (name === "me_task_save") {
+      const t = tasks.find((x) => x.id === a["_task"])!;
+      if (t.status !== "running" || t.turn !== a["_turn"]) return no("NOT_RUNNING");
+      t.messages.push(...(a["_messages"] as string[]));
+      run.log.push(...(a["_log"] as Row[]));
+      Object.assign(t, {
+        status: a["_status"],
+        result: a["_result"],
+        engine: t.engine ?? a["_engine"],
+        plan_version: a["_plan_version"],
+        turn: t.turn + 1,
+      });
+      if (a["_run_status"]) run.status = a["_run_status"] as string;
+      return yes(run.status);
+    }
+    if (name === "me_agent_reserve") {
+      if (limit) return no(limit);
+      charges.push({ ...a, state: "reserved" });
+      return yes(charges.length - 1);
+    }
+    if (name === "me_agent_settle")
+      return (Object.assign(charges[a["_call"] as number]!, a, { state: "settled" }), yes());
     if (name === "me_save_plan") {
       const version = (a["_base"] as number) + 1;
       (tables["me_plans"] ??= []).push({
@@ -116,38 +199,104 @@ function fakeDb(over: Record<string, Row[]> = {}, spent = { month: 0, run: 0 }) 
       }),
     }),
   };
-  return { db: { from: query, rpc, storage } as unknown as Db, tables, run, charges };
+  return { db: { from: query, rpc, storage } as unknown as Db, tables, run, tasks, charges };
 }
 
 const usage = { input: 1000, cacheWrite: 0, cacheRead: 0, output: 100 };
 const say = (text: string, stop = "end_turn"): ModelReply =>
   ({ content: [{ type: "text", text }], model: "m", stop, usage, cost: 0.01 }) as never;
-const use = (...calls: [string, unknown][]): ModelReply =>
+const calls = (...list: [string, unknown][]): ModelReply =>
   ({
-    content: calls.map(([name, input], i) => ({ type: "tool_use", id: `t${i}`, name, input })),
+    content: list.map(([name, input], i) => ({ type: "tool_use", id: `t${i}`, name, input })),
     model: "m",
     stop: "tool_use",
     usage,
     cost: 0.01,
   }) as never;
 
-function script(...replies: ModelReply[]) {
-  const seen: ModelRequest[] = [];
+/** The scripted answers of one person on the team; who is asked is seen from the system prompt. */
+type Script = Partial<Record<Specialist | "lead", ModelReply[]>>;
+function script(replies: Script, over: Partial<Engine> = {}) {
+  const seen: (ModelRequest & { who: string })[] = [];
+  const prompts = new Map<string, string>([
+    [LEAD_SYSTEM, "lead"],
+    ...SPECIALISTS.map((a) => [specialistSystem(a), a] as [string, string]),
+  ]);
   const call: CallModel = async (req) => {
-    seen.push(structuredClone(req));
-    const next = replies.shift();
-    if (!next) throw new Error("the script is over");
+    const who = prompts.get(req.system)!;
+    seen.push({ ...structuredClone(req), who });
+    const next = replies[who as Specialist]?.shift();
+    if (!next) throw new Error(`the script of ${who} is over`);
     return next;
   };
-  return { call, seen };
+  return { engine: { ...ENGINE, call, ...over } as Engine, seen };
 }
-const LIMITS = { monthUsd: 50, runUsd: 5 };
-async function play(f: ReturnType<typeof fakeDb>, call: CallModel, limits = LIMITS) {
+const ENGINE: Omit<Engine, "call"> = {
+  id: "anthropic",
+  model: "m",
+  place: "external",
+  can: { vision: true, pdf: true, tools: true },
+  price: { input: 1, cacheWrite: 1, cacheRead: 1, output: 1 },
+  maxOutput: 1000,
+  contextTokens: 1e6,
+  approved: ROUTE_KINDS,
+  data: "confidential",
+  monthUsd: null,
+};
+const LIMITS = { month: 50, day: 50, project: 50, run: 5 };
+async function play(f: ReturnType<typeof fakeDb>, ...list: Engine[]) {
   let status = "running";
-  for (let i = 0; i < 20 && status === "running"; i++)
-    status = await agentStep(f.db, call, "run", limits);
+  for (let i = 0; i < 60 && status === "running"; i++)
+    status = await agentStep(f.db, { engines: list, routes: DEFAULT_ROUTES }, "run", LIMITS);
   return status;
 }
+const task = (agent: string, over: Row = {}) => ({
+  key: agent,
+  agent,
+  title_ar: `عمل ${agent}`,
+  instructions: "Do what the owner asked for.",
+  depends_on: [],
+  revises: null,
+  ...over,
+});
+const assign = (...agents: (string | Row)[]) =>
+  calls([
+    "assign_tasks",
+    { tasks: agents.map((a) => (typeof a === "string" ? task(a) : task(a["agent"] as string, a))) },
+  ]);
+const result = (over: Row = {}) =>
+  calls([
+    "submit_result",
+    {
+      status: "complete",
+      summary_ar: "تم العمل",
+      outputs: [],
+      assumptions: [],
+      missing: [],
+      needs_engineer: [],
+      conflicts: [],
+      confidence: "medium",
+      ...over,
+    },
+  ]);
+const review = (...findings: Row[]) =>
+  calls([
+    "submit_review",
+    {
+      verdict: findings.length ? "fail" : "pass",
+      summary_ar: "تمت المقارنة",
+      findings,
+      confidence: "medium",
+    },
+  ]);
+const output = (key: string, value: string) => ({
+  key,
+  label_ar: key,
+  value,
+  unit: "m",
+  basis: "drawing",
+  source: "A-1",
+});
 const plan = (over: Row = {}, room: Row = {}) => ({
   base_version: 0,
   rooms: [
@@ -168,23 +317,65 @@ const plan = (over: Row = {}, room: Row = {}) => ({
     },
   ],
   openings: [],
-  points: [{ kind: "socket", x: 1, y: 1, mounting_height_m: null }],
   ...over,
 });
-const lastResults = (r: ModelRequest) =>
-  r.messages.at(-1)!.content as { content: unknown; is_error?: boolean }[];
+const services = (over: Row = {}) => ({
+  base_version: 1,
+  points: [
+    {
+      kind: "socket",
+      x: 1,
+      y: 1,
+      mounting_height_m: null,
+      source_kind: "drawing",
+      drawing_id: DRAWING,
+      evidence: "socket symbol",
+    },
+  ],
+  routes: [],
+  ...over,
+});
+type Block = { content: unknown; is_error?: boolean };
+/** The answers one person got to the tool calls of its nth step. */
+const answers = (seen: ReturnType<typeof script>["seen"], who: string, n = 1) =>
+  seen.filter((x) => x.who === who)[n]!.messages.at(-1)!.content as Block[];
 
-describe("agent run", () => {
-  it("drafts plan, rooms and quantities, is audited, and waits for its question", async () => {
+describe("the team", () => {
+  it("divides the work, builds each task on the ones before it, and reports", async () => {
     const f = fakeDb();
-    const { call, seen } = script(
-      use(["read_project", {}], ["view_drawing", { drawing_id: DRAWING }]),
-      use(["save_plan", plan()]),
-      use(["update_quantities", {}], ["ask_owner", { questions: ["ما ارتفاع السقف؟"] }]),
-      say("تقرير"),
-      say('{"findings":[]}'),
-    );
-    expect(await play(f, call)).toBe("waiting");
+    const { engine, seen } = script({
+      lead: [
+        calls(["read_project", {}]),
+        // Given in the wrong order on purpose: the system sorts the dependencies out.
+        assign("quantities", "structural", "electrical", "architect"),
+        calls(["ask_owner", { questions: ["ما ارتفاع السقف؟"] }]),
+        say("تقرير"),
+      ],
+      architect: [
+        calls(["view_drawing", { drawing_id: DRAWING }]),
+        calls(["save_plan", plan()]),
+        result({ outputs: [output("living_width", "4.00")] }),
+      ],
+      structural: [
+        calls(["read_project", {}]),
+        result({ status: "partial", missing: ["المخطط الإنشائي"], needs_engineer: ["الجدار"] }),
+      ],
+      electrical: [
+        calls(["read_project", {}], ["propose_services", services()]),
+        result({ status: "partial", missing: ["الدارات"] }),
+      ],
+      quantities: [calls(["update_quantities", {}]), result()],
+      quality: [calls(["read_project", {}]), review()],
+    });
+    expect(await play(f, engine)).toBe("waiting");
+    expect(f.tasks.map((t) => [t.agent, t.status])).toEqual([
+      ["quantities", "done"],
+      ["structural", "done"],
+      ["electrical", "done"],
+      ["architect", "done"],
+      ["quality", "done"],
+    ]);
+    expect(f.tasks[0]!.depends_on.sort()).toEqual(["architect", "electrical"]);
     expect(f.tables["fs_rooms"]).toMatchObject([
       { name_ar: "صالون", floor_area_m2: 20, wall_area_m2: null, measure_source: "from_drawing" },
     ]);
@@ -196,154 +387,331 @@ describe("agent run", () => {
       ["electrical", 1, "needs_confirmation"],
     ]);
     expect(f.tables["fs_boq_items"]!.every((b) => !("selling_unit_price" in b))).toBe(true);
-    expect(f.charges).toHaveLength(5);
-    // The auditor starts without the engineer's conversation, but with the drawing.
-    expect(seen[4]!.messages).toHaveLength(1);
-    expect(seen[4]!.tools).toBeUndefined();
-    expect(JSON.stringify(seen[4]!.messages)).toContain('"type":"image"');
-    // Client details never leave, and files are not stored in the conversation.
+    const first = (who: string) => JSON.stringify(seen.find((x) => x.who === who)!.messages);
+    // The quantity surveyor receives the architect's structured result, not its conversation.
+    expect(first("quantities")).toContain("living_width");
+    expect(first("quantities")).not.toContain("view_drawing");
+    // The auditor sees the drawing itself and what was entered.
+    expect(first("quality")).toContain('"type":"image"');
+    expect(first("quality")).toContain("صالون");
+    // The lead gets every result.
+    const back = JSON.stringify(seen.filter((x) => x.who === "lead")[2]!.messages.at(-1));
+    for (const word of ["المخطط الإنشائي", "الدارات", "living_width"]) expect(back).toContain(word);
+    // Client details never leave, and files are not stored in a conversation.
     expect(JSON.stringify(seen)).not.toContain("SECRET");
-    expect(f.run.messages.join()).not.toContain("base64");
+    expect(JSON.stringify([f.run.messages, f.tasks])).not.toContain("base64");
+    // Every call is recorded with who made it, and settled.
+    expect(f.charges).toHaveLength(seen.length);
+    expect(f.charges.every((c) => c["state"] === "settled" && c["_class"] === "confidential")).toBe(
+      true,
+    );
+    expect(new Set(f.charges.map((c) => c["_agent"]))).toEqual(
+      new Set(["lead", "architect", "structural", "electrical", "quantities", "quality"]),
+    );
     // What was sent before is sent again unchanged.
-    for (const n of [1, 2, 3])
-      expect(seen[n]!.messages.slice(0, seen[n - 1]!.messages.length)).toEqual(
-        seen[n - 1]!.messages,
-      );
+    for (const who of ["lead", "architect", "electrical"]) {
+      const own = seen.filter((x) => x.who === who);
+      for (let n = 1; n < own.length; n++)
+        expect(own[n]!.messages.slice(0, own[n - 1]!.messages.length)).toEqual(
+          own[n - 1]!.messages,
+        );
+    }
   });
 
-  it("hands the auditor's findings back once and then finishes", async () => {
+  it("corrects what the audit found in a second round, by the affected specialists only", async () => {
     const f = fakeDb();
-    const { call, seen } = script(
-      use(["save_plan", plan()]),
-      say("تقرير"),
-      say('{"findings":[{"severity":"error","text":"العرض 3","evidence":"3.00"}]}'),
-      use([
-        "save_plan",
-        plan(
-          { base_version: 1 },
-          {
-            corners: [
-              [0, 0],
-              [5, 0],
-              [5, 3],
-              [0, 3],
-            ],
-            id: "r2",
-          },
-        ),
-      ]),
-      use(["update_quantities", {}]),
-      say("تقرير مصحح"),
-    );
-    expect(await play(f, call)).toBe("done");
-    expect(JSON.stringify(seen[3]!.messages.at(-1))).toContain("العرض 3");
-    // The agent's own earlier room is replaced, not counted twice.
-    expect(f.tables["fs_rooms"]).toMatchObject([{ floor_area_m2: 15 }]);
-  });
-
-  it("returns mistakes to the model and saves nothing from them", async () => {
-    const f = fakeDb();
-    const crossed = plan(
-      {},
-      {
-        corners: [
-          [0, 0],
-          [5, 4],
-          [5, 0],
-          [0, 4],
-        ],
-      },
-    );
-    const { call, seen } = script(
-      use(
-        ["save_plan", { rooms: [] }],
-        ["save_plan", crossed],
-        ["save_plan", plan({ base_version: 7 })],
-        ["approve_everything", {}],
-        ["view_drawing", { drawing_id: "d0000000-0000-4000-8000-000000000009" }],
-      ),
-      say("لم أستطع"),
-    );
-    expect(await play(f, call)).toBe("done");
-    expect(lastResults(seen[1]!).map((r) => r.is_error)).toEqual([true, true, true, true, true]);
-    expect(f.tables["me_plans"]).toEqual([]);
-  });
-
-  it("keeps measurements and rooms that a person entered", async () => {
-    const mine = "a0000000-0000-4000-8000-000000000001";
-    const f = fakeDb({
-      fs_rooms: [
-        { id: mine, fs_project_id: FS, name_ar: "غرفتي", floor_area_m2: 33, measure_note: null },
+    const smaller = {
+      corners: [
+        [0, 0],
+        [5, 0],
+        [5, 3],
+        [0, 3],
       ],
-      me_plans: [
-        {
-          fs_project_id: FS,
-          version: 1,
-          note: null,
-          plan: {
-            v: 1,
-            rooms: [
-              {
-                id: mine,
-                name: "غرفتي",
-                kind: "living",
-                pts: [
-                  [0, 0],
-                  [5, 0],
-                  [5, 4],
-                ],
-                height: null,
-              },
-            ],
-            openings: [],
-            points: [],
-          },
-        },
+      id: "r2",
+    };
+    const { engine, seen } = script({
+      lead: [
+        assign("architect", "quantities"),
+        assign(
+          { agent: "architect", key: "architect-2", revises: "architect" },
+          { agent: "quantities", key: "quantities-2", revises: "quantities" },
+        ),
+        say("تقرير مصحح"),
+      ],
+      architect: [
+        calls(["save_plan", plan()]),
+        result(),
+        calls(["save_plan", plan({ base_version: 1 }, smaller)]),
+        result(),
+      ],
+      quantities: [
+        calls(["update_quantities", {}]),
+        result(),
+        calls(["update_quantities", {}]),
+        result(),
+      ],
+      quality: [
+        review({ severity: "error", agent: "architect", text: "العرض 3", evidence: "3.00" }),
+        review(),
       ],
     });
-    const { call, seen } = script(
-      use(["save_plan", plan({ base_version: 1 })]),
-      use(["save_plan", plan({ base_version: 1 }, { id: mine })]),
-      say("تم"),
-      say('{"findings":[]}'),
+    expect(await play(f, engine)).toBe("done");
+    expect(JSON.stringify(seen.filter((x) => x.who === "lead")[1]!.messages.at(-1))).toContain(
+      "العرض 3",
     );
-    expect(await play(f, call)).toBe("done");
-    expect(lastResults(seen[1]!)[0]!.content).toContain("غرفتي");
+    // The team's own earlier room is replaced, not counted twice.
+    expect(f.tables["fs_rooms"]).toMatchObject([{ floor_area_m2: 15 }]);
+    expect(f.tables["fs_boq_items"]!.map((b) => b["quantity"])).toEqual([15, 15]);
+  });
+
+  it("allows three rounds after each message of the owner", async () => {
+    const f = fakeDb();
+    const round = (n: number) => assign({ agent: "products", key: `p${n}` });
+    const { engine, seen } = script({
+      lead: [round(1), round(2), round(3), round(4), say("تقرير")],
+      products: [1, 2, 3].flatMap(() => [calls(["search_materials", { words: "x" }]), result()]),
+      quality: [review(), review(), review()],
+    });
+    expect(await play(f, engine)).toBe("done");
+    expect(f.tasks.filter((t) => t.agent === "products")).toHaveLength(3);
+    expect(answers(seen, "lead", 4)[0]!.is_error).toBe(true);
+  });
+
+  it("does not take a claim for the work", async () => {
+    const f = fakeDb();
+    const { engine, seen } = script({
+      lead: [assign("architect"), say("تقرير")],
+      architect: [
+        result(),
+        say("انتهيت"),
+        result({ missing: ["المقياس"] }),
+        result({ status: "partial", missing: ["المقياس"] }),
+      ],
+      quality: [
+        calls([
+          "submit_review",
+          { verdict: "fail", summary_ar: "خطأ", findings: [], confidence: "low" },
+        ]),
+        review(),
+      ],
+    });
+    expect(await play(f, engine)).toBe("done");
+    // Complete without a saved plan is refused, and so is complete with something missing.
+    expect(answers(seen, "architect", 1)[0]!.content).toContain("save_plan");
+    expect(answers(seen, "architect", 3)[0]!.is_error).toBe(true);
+    expect(answers(seen, "quality", 1)[0]!.is_error).toBe(true);
+    expect(f.tasks[0]!.result!.status).toBe("partial");
+  });
+
+  it("blocks work without its basis before any model is called, and what rests on it", async () => {
+    const f = fakeDb();
+    const { engine, seen } = script({
+      lead: [assign("interior", "cad", "quantities", "cost"), say("ينقص المخطط")],
+      quality: [review()],
+    });
+    expect(await play(f, engine)).toBe("done");
+    expect(f.tasks.map((t) => [t.agent, t.status, t.result?.reason])).toEqual([
+      ["interior", "blocked", "PRECONDITION"],
+      ["cad", "blocked", "DEPENDENCY"],
+      ["quantities", "blocked", "DEPENDENCY"],
+      ["cost", "blocked", "DEPENDENCY"],
+      ["quality", "done", undefined],
+    ]);
+    expect(new Set(seen.map((x) => x.who))).toEqual(new Set(["lead", "quality"]));
+  });
+
+  it("returns mistakes to the specialist and saves nothing from them", async () => {
+    const f = fakeDb();
+    const crossed = {
+      corners: [
+        [0, 0],
+        [5, 4],
+        [5, 0],
+        [0, 4],
+      ],
+    };
+    const { engine, seen } = script({
+      lead: [assign("architect"), say("لم نستطع")],
+      architect: [
+        calls(
+          ["save_plan", { rooms: [] }],
+          ["save_plan", plan({}, crossed)],
+          ["save_plan", plan({ base_version: 7 })],
+          ["approve_everything", {}],
+          // A tool of another specialist is as unknown as one that does not exist.
+          ["update_quantities", {}],
+          ["view_drawing", { drawing_id: "d0000000-0000-4000-8000-000000000009" }],
+        ),
+        result({ status: "blocked", missing: ["القياسات"] }),
+      ],
+      quality: [review()],
+    });
+    expect(await play(f, engine)).toBe("done");
+    expect(answers(seen, "architect").map((r) => r.is_error)).toEqual(Array(6).fill(true));
+    expect(f.tables["me_plans"]).toEqual([]);
+    expect(f.tasks[0]!.status).toBe("blocked");
+  });
+
+  it("ends a specialist's answer that was cut off or declined, and records its cost", async () => {
+    for (const stop of ["max_tokens", "refusal", "schema_enforcement_failed"]) {
+      const f = fakeDb();
+      const { engine } = script({
+        lead: [assign("architect"), say("توقف المعماري")],
+        architect: [{ ...calls(["save_plan", plan()]), stop }],
+        quality: [review()],
+      });
+      expect(await play(f, engine)).toBe("done");
+      expect(f.tables["me_plans"] ?? []).toEqual([]);
+      expect(f.tasks[0]!.result!.reason).toBe(stop.toUpperCase());
+      expect(f.charges.some((c) => c["_agent"] === "architect")).toBe(true);
+    }
+  });
+
+  it("ends a specialist that never finishes", async () => {
+    const f = fakeDb();
+    const { engine } = script({
+      lead: [assign("products"), say("تقرير")],
+      products: Array.from({ length: 40 }, () => calls(["read_project", {}])),
+      quality: [review()],
+    });
+    expect(await play(f, engine)).toBe("done");
+    expect(f.tasks[0]!.result!.reason).toBe("TURN_LIMIT");
+  });
+
+  it("stops before the call when a limit is reached", async () => {
+    const f = fakeDb({}, "LIMIT_day");
+    const { engine, seen } = script({ lead: [say("x")] });
+    expect(await play(f, engine)).toBe("waiting");
+    expect(seen).toHaveLength(0);
+    expect(f.run.log.at(-1)).toMatchObject({ k: "limit", which: "day" });
+  });
+
+  it("waits, without stopping, while other calls hold the budget", async () => {
+    const f = fakeDb({}, "BUSY");
+    const { engine, seen } = script({ lead: [say("x")] });
+    await expect(play(f, engine)).rejects.toThrow("BUSY");
+    expect(f.run.status).toBe("running");
+    expect(seen).toHaveLength(0);
+  });
+});
+
+describe("the engines", () => {
+  const fails =
+    (problem: "rate" | "provider", billed = false): CallModel =>
+    async () => {
+      throw new EngineError(problem, true, problem, billed);
+    };
+
+  it("uses the next allowed engine, then stays with it", async () => {
+    const f = fakeDb();
+    const broken = { ...script({}).engine, call: fails("provider", true) };
+    const { engine, seen } = script(
+      { lead: [calls(["read_project", {}]), say("تقرير")] },
+      { id: "openai", model: "other" },
+    );
+    expect(await play(f, broken, engine)).toBe("done");
+    expect(seen).toHaveLength(2);
+    expect(f.run.engine).toBe("openai:other");
+    // The broken one is not asked again, and what it may have charged is counted.
+    expect(f.charges.map((c) => c["_provider"])).toEqual(["anthropic", "openai", "openai"]);
+    expect(Number(f.charges[0]!["_cost"])).toBeGreaterThan(0);
+  });
+
+  it("never sends a confidential file to an engine that may not have it", async () => {
+    const f = fakeDb();
+    const broken = { ...script({}).engine, call: fails("rate") };
+    const { engine, seen } = script({ lead: [say("x")] }, { id: "openrouter", data: "internal" });
+    expect(await play(f, broken, engine)).toBe("failed");
+    expect(seen).toHaveLength(0);
+    expect(f.run.log.at(-1)).toMatchObject({ k: "failed", why: "rate" });
+    const only = fakeDb();
+    expect(await play(only, engine)).toBe("failed");
+    expect(only.run.log.at(-1)).toMatchObject({ why: "policy" });
+    expect(seen).toHaveLength(0);
+  });
+
+  it("has the audit done by another engine when there is one", async () => {
+    const f = fakeDb();
+    const a = script({
+      lead: [assign("products"), say("تقرير")],
+      products: [calls(["search_materials", { words: "" }]), result()],
+    });
+    const b = script(
+      { quality: [review()] },
+      { id: "openai", model: "other", approved: ["review"] },
+    );
+    expect(await play(f, a.engine, b.engine)).toBe("done");
+    expect(b.seen.map((x) => x.who)).toEqual(["quality"]);
+  });
+});
+
+describe("tools on the file", () => {
+  /** Runs calls of one specialist, step by step, and returns what it was answered. */
+  async function as(
+    agent: Specialist,
+    f: ReturnType<typeof fakeDb>,
+    ...steps: [string, unknown][][]
+  ) {
+    const { engine, seen } = script({
+      lead: [assign(agent), say("تقرير")],
+      [agent]: [...steps.map((s) => calls(...s)), result({ status: "partial" })],
+      quality: [review()],
+    });
+    await play(f, engine);
+    return steps.map((_, n) => answers(seen, agent, n + 1));
+  }
+  const room = "a0000000-0000-4000-8000-000000000001";
+  const saved = (over: Row = {}, extra: Row = {}, note: string | null = "MAD ENGINEER agent") => [
+    {
+      fs_project_id: FS,
+      version: 1,
+      note,
+      plan: {
+        v: 1,
+        rooms: [
+          {
+            id: room,
+            name: "صالون",
+            kind: "living",
+            height: 3,
+            pts: [
+              [0, 0],
+              [5, 0],
+              [5, 4],
+              [0, 4],
+            ],
+            ...over,
+          },
+        ],
+        openings: [],
+        points: [],
+        ...extra,
+      },
+    },
+  ];
+
+  it("keeps measurements and rooms that a person entered", async () => {
+    const f = fakeDb({
+      fs_rooms: [
+        { id: room, fs_project_id: FS, name_ar: "غرفتي", floor_area_m2: 33, measure_note: null },
+      ],
+      me_plans: saved({ name: "غرفتي" }, {}, null),
+    });
+    const [first] = await as(
+      "architect",
+      f,
+      [["save_plan", plan({ base_version: 1 })]],
+      [["save_plan", plan({ base_version: 1 }, { id: room })]],
+    );
+    expect(first![0]!.content).toContain("غرفتي");
     expect(f.tables["fs_rooms"]).toMatchObject([{ name_ar: "غرفتي", floor_area_m2: 33 }]);
   });
 
-  it("proposes layers, furniture and routes, and keeps those a person entered", async () => {
-    const mine = "a0000000-0000-4000-8000-000000000001";
+  it("proposes layers and furniture, and keeps those a person entered", async () => {
     const own = { id: "person01", name: "دهان", existing: false, product: null, color: null };
     const f = fakeDb({
-      me_plans: [
-        {
-          fs_project_id: FS,
-          version: 1,
-          note: "MAD ENGINEER agent",
-          plan: {
-            v: 1,
-            rooms: [
-              {
-                id: mine,
-                name: "صالون",
-                kind: "living",
-                height: 3,
-                pts: [
-                  [0, 0],
-                  [5, 0],
-                  [5, 4],
-                  [0, 4],
-                ],
-                finish: { wall: [{ ...own, mm: 1, source: "معاينة" }] },
-              },
-            ],
-            openings: [],
-            points: [],
-          },
-        },
-      ],
-      fs_rooms: [{ id: mine, fs_project_id: FS, name_ar: "صالون", floor_area_m2: 20 }],
+      me_plans: saved({ finish: { wall: [{ ...own, mm: 1, source: "معاينة" }] } }),
+      fs_rooms: [{ id: room, fs_project_id: FS, name_ar: "صالون", floor_area_m2: 20 }],
     });
     const layer = (name_ar: string, over: Row = {}) => ({
       name_ar,
@@ -357,8 +725,8 @@ describe("agent run", () => {
     const fitout = (over: Row = {}, floor = [layer("تسوية"), layer("بلاط")]) => ({
       base_version: 1,
       surfaces: [
-        { room_id: mine, surface: "floor", layers: floor },
-        { room_id: mine, surface: "wall", layers: [layer("ورق جدران")] },
+        { room_id: room, surface: "floor", layers: floor },
+        { room_id: room, surface: "wall", layers: [layer("ورق جدران")] },
       ],
       furniture: [
         {
@@ -375,39 +743,69 @@ describe("agent run", () => {
           screen_color: null,
         },
       ],
-      routes: [],
       ...over,
     });
-    const { call, seen } = script(
-      use(
-        ["propose_fitout", fitout({}, [layer("تسوية", { thickness_mm: 50 })])],
-        ["propose_fitout", fitout({}, [layer("بلاط", { product_id: mine })])],
-        ["propose_fitout", fitout()],
-      ),
-      use(["update_quantities", {}]),
-      // A later plan does not lose the fit-out, and a second proposal replaces the first.
-      use(["save_plan", plan({ base_version: 2 }, { id: mine, height_m: 3 })]),
-      use(["propose_fitout", fitout({ base_version: 3, furniture: [] })]),
-      say("تم"),
-      say('{"findings":[]}'),
-    );
-    expect(await play(f, call)).toBe("done");
-    expect(lastResults(seen[1]!).map((r) => Boolean(r.is_error))).toEqual([true, true, false]);
-    expect(lastResults(seen[1]!)[2]!.content).toContain("صالون: wall");
-    const saved = f.tables["me_plans"]!.map((x) => x["plan"] as Plan);
-    expect(saved[2]!.items).toHaveLength(1);
-    expect(saved[2]!.rooms[0]!.finish!.floor!.map((l) => l.name)).toEqual(["تسوية", "بلاط"]);
-    expect(saved[3]!.items).toEqual([]);
-    expect(saved[3]!.rooms[0]!.finish!.wall).toEqual([{ ...own, mm: 1, source: "معاينة" }]);
-    const rows = f.tables["fs_boq_items"]!;
+    const [first] = await as("interior", f, [
+      ["propose_fitout", fitout({}, [layer("تسوية", { thickness_mm: 50 })])],
+      ["propose_fitout", fitout({}, [layer("بلاط", { product_id: room })])],
+      ["propose_fitout", fitout()],
+    ]);
+    expect(first!.map((r) => Boolean(r.is_error))).toEqual([true, true, false]);
+    expect(first![2]!.content).toContain("صالون: wall");
+    const g = fakeDb(f.tables);
+    await as("quantities", g, [["update_quantities", {}]]);
+    const rows = g.tables["fs_boq_items"]!;
     expect(rows.map((b) => [b["trade"], b["quantity"]])).toContainEqual(["floor_layer", 20]);
     expect(rows.map((b) => [b["trade"], b["quantity"]])).toContainEqual(["furniture", 1]);
     expect(rows.every((b) => !("selling_unit_price" in b) && !("product_id" in b))).toBe(true);
+    // A later plan does not lose the fit-out, and a second proposal replaces the first.
+    const h = fakeDb(g.tables);
+    await as("architect", h, [["save_plan", plan({ base_version: 2 }, { id: room, height_m: 3 })]]);
+    const k = fakeDb(h.tables);
+    await as("interior", k, [["propose_fitout", fitout({ base_version: 3, furniture: [] })]]);
+    const plans = k.tables["me_plans"]!.map((x) => x["plan"] as Plan);
+    expect(plans[2]!.items).toHaveLength(1);
+    expect(plans[2]!.rooms[0]!.finish!.floor!.map((l) => l.name)).toEqual(["تسوية", "بلاط"]);
+    expect(plans[3]!.items).toEqual([]);
+    expect(plans[3]!.rooms[0]!.finish!.wall).toEqual([{ ...own, mm: 1, source: "معاينة" }]);
+  });
+
+  it("lets a discipline change its own points only, on the newest plan", async () => {
+    const point = (kind: string, by?: string) => ({
+      id: `${kind}${by}`,
+      kind,
+      x: 2,
+      y: 2,
+      z: null,
+      note: "",
+      ...(by ? { by } : {}),
+    });
+    const points = [point("socket"), point("light", "agent"), point("drain", "agent")];
+    const plans = saved({}, { points });
+    // Somebody saved another version meanwhile, with the same rooms.
+    const f = fakeDb({ me_plans: [...plans, { ...plans[0]!, version: 2 }] });
+    const [r] = await as("electrical", f, [
+      ["propose_services", services({ points: [{ ...services().points[0], kind: "drain" }] })],
+      ["propose_services", services({ points: [{ ...services().points[0], drawing_id: null }] })],
+      ["propose_services", services()],
+    ]);
+    expect(r!.map((x) => Boolean(x.is_error))).toEqual([true, true, false]);
+    const last = f.tables["me_plans"]!.at(-1)!;
+    expect(last["version"]).toBe(3);
+    // The person's socket and the other discipline's drain stay; the own earlier light is replaced.
+    expect((last["plan"] as Plan).points.map((p) => p.kind)).toEqual(["socket", "drain", "socket"]);
+    // Once the rooms are different, positions read from the old ones are refused.
+    const moved = saved({ height: 2.8 })[0]!;
+    const g = fakeDb({ me_plans: [plans[0]!, { ...moved, version: 2 }] });
+    expect((await as("electrical", g, [["propose_services", services()]]))[0]![0]!.is_error).toBe(
+      true,
+    );
   });
 
   it("does not touch a priced or hand-corrected quantity", async () => {
     const base = { fs_project_id: FS, spec_status: "needs_confirmation", unit: "pcs" };
     const f = fakeDb({
+      me_plans: saved({}, { points: [{ id: "p", kind: "socket", x: 1, y: 1, z: null, note: "" }] }),
       fs_boq_items: [
         {
           ...base,
@@ -420,60 +818,22 @@ describe("agent run", () => {
         { ...base, id: "3", item_code: "ME-CEI-old", quantity: 7 },
       ],
     });
-    const { call } = script(
-      use(["save_plan", plan()]),
-      use(["update_quantities", {}]),
-      say("تم"),
-      say('{"findings":[]}'),
-    );
-    await play(f, call);
+    await as("quantities", f, [["update_quantities", {}]]);
     const codes = f.tables["fs_boq_items"]!.map((b) => `${b["item_code"]}=${b["quantity"]}`);
     expect(codes).toEqual(expect.arrayContaining(["ME-PT-SOCKET=9", "ME-FLR-old=7"]));
     expect(codes).not.toContain("ME-CEI-old=7");
     expect(codes.filter((c) => c.startsWith("ME-PT-SOCKET"))).toHaveLength(1);
   });
 
-  it("stops before the call when a limit is reached", async () => {
-    for (const spent of [
-      { month: 50, run: 0 },
-      { month: 6, run: 5 },
-    ]) {
-      const f = fakeDb({}, spent);
-      const { call, seen } = script(say("x"));
-      expect(await play(f, call)).toBe("waiting");
-      expect(seen).toHaveLength(0);
-    }
-  });
-
-  it("runs no tool from a cut-off or declined answer, and still records its cost", async () => {
-    for (const stop of ["max_tokens", "refusal", "schema_enforcement_failed"]) {
-      const f = fakeDb();
-      const { call } = script({ ...use(["save_plan", plan()]), stop });
-      expect(await play(f, call)).toBe("failed");
-      expect(f.tables["me_plans"]).toBeUndefined();
-      expect(f.run.messages).toHaveLength(1);
-      expect(f.charges).toHaveLength(1);
-    }
-  });
-
   it("does nothing on an approved project", async () => {
-    const f = fakeDb();
+    const f = fakeDb({ me_plans: saved() });
     f.tables["fs_projects"]![0]!["status"] = "approved";
-    const { call, seen } = script(use(["save_plan", plan()], ["update_quantities", {}]), say("x"));
-    await play(f, call);
-    expect(lastResults(seen[1]!).every((r) => r.is_error)).toBe(true);
+    const [a] = await as("architect", f, [["save_plan", plan({ base_version: 1 })]]);
+    expect(a![0]!.is_error).toBe(true);
+    expect(f.tables["me_plans"]).toHaveLength(1);
   });
-});
 
-describe("agent tools", () => {
-  it("offers nothing that approves or prices", () => {
-    expect(Object.keys(AGENT_TOOLS).filter((n) => /approve|price|delete|decide/.test(n))).toEqual(
-      [],
-    );
-    for (const t of toolDefinitions()) expect(t.input_schema.type).toBe("object");
-  });
-  it("records a technical value only from a drawing or the owner", async () => {
-    const f = fakeDb();
+  it("records a technical value only from a drawing or the owner, and no second value silently", async () => {
     const fact = {
       section: "mep",
       key: "breaker",
@@ -483,9 +843,97 @@ describe("agent tools", () => {
       source_kind: "design_proposal",
       drawing_id: null,
       evidence: "typical",
+      replaces_existing: false,
     };
-    const { call, seen } = script(use(["record_fact", fact]), say("x"));
-    await play(f, call);
-    expect(lastResults(seen[1]!)[0]!.is_error).toBe(true);
+    const f = fakeDb({
+      me_plans: saved(),
+      me_facts: [
+        { fs_project_id: FS, section: "mep", key: "agent:breaker", version: 1, value: "25 A" },
+      ],
+    });
+    const [r] = await as("electrical", f, [
+      ["record_fact", { ...fact, key: "other" }],
+      ["record_fact", { ...fact, source_kind: "owner" }],
+    ]);
+    expect(r!.map((x) => x.is_error)).toEqual([true, true]);
+    expect(r![1]!.content).toContain("25 A");
+    expect(f.run.log.some((x) => x["k"] === "conflict")).toBe(true);
+  });
+
+  it("offers nothing that approves or prices, and gives each specialist only its tools", () => {
+    expect(Object.keys(AGENT_TOOLS).filter((n) => /approve|price|delete|decide/.test(n))).toEqual(
+      [],
+    );
+    for (const a of SPECIALISTS)
+      for (const t of toolDefinitions(toolsOf(a))) expect(t.input_schema.type).toBe("object");
+    const holders = (t: string) => SPECIALISTS.filter((a) => t in toolsOf(a));
+    expect(holders("save_plan")).toEqual(["architect"]);
+    expect(holders("update_quantities")).toEqual(["quantities"]);
+    expect(holders("propose_services")).toEqual(["electrical", "mechanical"]);
+    // The auditor can change nothing.
+    expect(Object.keys(toolsOf("quality")).sort()).toEqual(
+      [...TEAM.quality.tools, "submit_review"].sort(),
+    );
+    expect(Object.keys(toolsOf("quality")).join()).not.toMatch(/save|propose|update|record|add/);
+  });
+
+  it("adds up prices per currency and says why a total is not final", () => {
+    const row = (over: Row) =>
+      ({ item_code: "x", spec_status: "approved", tier: null, currency: "USD", ...over }) as never;
+    const r = costSummary(
+      [
+        row({ item_code: "a", selling_unit_price: 2, total_price: 20 }),
+        row({ item_code: "b", selling_unit_price: 5, total_price: 5, currency: "SYP" }),
+        row({ item_code: "c", selling_unit_price: 0, total_price: 0 }),
+      ],
+      [],
+    );
+    expect(r).toMatchObject({
+      final: false,
+      total_of_priced_items: { USD: 20, SYP: 5 },
+      items_without_price: ["c"],
+    });
+    expect(
+      costSummary([row({ item_code: "a", selling_unit_price: 2, total_price: 20 })], []).final,
+    ).toBe(true);
+  });
+});
+
+describe("task graph and conflicts", () => {
+  const t = (key: string, agent: Specialist, depends_on: string[] = [], revises = null) => ({
+    key,
+    agent,
+    title: key,
+    brief: { instructions: "", revises },
+    depends_on,
+  });
+  it("refuses circles, unknown keys and two tasks for one specialist", () => {
+    expect(() => planTasks([t("a", "architect", ["q"]), t("q", "quantities")], [])).toThrow("wait");
+    expect(() => planTasks([t("a", "architect", ["zz"])], [])).toThrow("unknown");
+    expect(() => planTasks([t("a", "cad"), t("b", "cad")], [])).toThrow("at most one");
+    expect(() => planTasks([t("a", "cad")], [{ key: "a", agent: "cad" }])).toThrow("already");
+  });
+  it("sees old work and different values by itself", () => {
+    const task = (agent: Specialist, plan_version: number, value?: string): TeamTask => ({
+      id: agent,
+      key: agent,
+      agent,
+      status: "done",
+      reported: false,
+      plan_version,
+      result: value ? { outputs: [{ ...output("ceiling_height", value), basis: "drawing" }] } : {},
+    });
+    const found = findConflicts(
+      [task("architect", 1, "3.00"), task("electrical", 1, "2.80"), task("quantities", 2)],
+      { version: 3, geometry: 1 },
+    );
+    expect(found).toHaveLength(2);
+    expect(found.join()).toContain("2.80");
+    expect(
+      findConflicts([task("architect", 3, "3.00"), task("electrical", 3, "3")], {
+        version: 3,
+        geometry: 3,
+      }),
+    ).toEqual([]);
   });
 });

@@ -1,5 +1,6 @@
 import type { Text } from "./engine";
 import { ENGINE_VERSION, draftQuantities, review } from "./engine";
+import { clashes } from "./clash";
 import { readDxf } from "./dxf";
 import { fitoutLines } from "./fitout";
 import { checkPlan, figures, planToDxf, type Plan } from "./plan";
@@ -255,14 +256,14 @@ export const TOOLS: Tool[] = [
   },
   {
     id: "assistant",
-    name: ["الأجينت", "The agent"],
+    name: ["فريق الأجينت", "The agent team"],
     purpose: [
-      "يقرأ المخططات ويجهز مسودة الغرف والمخطط والطبقات والأثاث والكميات ويسأل عن الناقص، ثم يدققها مدقق مستقل. لا يعتمد شيئاً",
-      "Reads drawings, drafts rooms, plan, layers, furniture and quantities, asks for what is missing, and is checked by an independent auditor. Approves nothing",
+      "مهندس رئيسي يوزع العمل على عشرة مختصين حسب الحاجة، ويجمع نتائجهم ويكشف التعارض، ثم مدقق مستقل. لا يعتمدون شيئاً. لم يُجرّب بعد مع نموذج حقيقي",
+      "A lead engineer assigns ten specialists as needed, combines their results and finds conflicts, followed by an independent audit. They approve nothing. Not yet tried with a real model",
     ],
     category: "ai",
     status: "needs_account",
-    version: "1.1.0",
+    version: "2.0.0",
     dependencies: "@anthropic-ai/sdk",
     license: "Apache-2.0",
     permissions: WRITE,
@@ -270,6 +271,44 @@ export const TOOLS: Tool[] = [
     cost: "API usage",
     documentation: DOC,
     fallback: ["محرك المراجعة والإدخال اليدوي", "The review engine and manual entry"],
+  },
+  {
+    id: "model_check",
+    name: ["فحص تعارض المخطط", "Plan clash check"],
+    purpose: [
+      "يكشف عنصراً أمام باب أو يغطي نافذة أو مأخذاً. هندسة فقط، لا يحكم على الكودات",
+      "Finds a unit in front of a door, or covering a window or a socket. Geometry only, it does not judge codes",
+    ],
+    category: "cad_bim",
+    status: "working",
+    version: "1.0.0",
+    dependencies: "-",
+    license: "-",
+    permissions: READ,
+    credentials: "-",
+    cost: "0",
+    documentation: DOC,
+    fallback: ["مراجعة بالعين على النموذج", "Checking the model by eye"],
+    selfTest: () =>
+      clashes({
+        ...SAMPLE,
+        items: [
+          {
+            id: "i",
+            kind: "wardrobe",
+            name: "x",
+            x: 1.5,
+            y: 0.3,
+            w: 1,
+            d: 0.6,
+            h: 2,
+            z: 0,
+            rot: 0,
+            product: null,
+            color: null,
+          },
+        ],
+      }).some((c) => c.code === "door_blocked"),
   },
   {
     id: "cad_editor",

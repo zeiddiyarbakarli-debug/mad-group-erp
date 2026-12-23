@@ -20,10 +20,11 @@ import {
   type Route,
   type RouteKind,
 } from "@/lib/engineer/plan";
+import { modelReport } from "@/lib/engineer/clash";
 import { fitoutLines, isPlanCode } from "@/lib/engineer/fitout";
 
 /**
- * Everything the agent can do. Each tool runs with the signed-in user's rights and is checked by the database.
+ * Everything the agents can do to a file; team.ts says which of them each agent has. Each tool runs with the signed-in user's rights and is checked by the database.
  * There is deliberately no tool that approves, prices, sizes a cable, breaker, pipe or load, or removes
  * anything a person entered.
  */
@@ -35,6 +36,10 @@ export type Ctx = {
   db: Db;
   fsId: string;
   log: (k: string, data?: Record<string, unknown>) => void;
+  /** Whose tools these are. */
+  agent?: string;
+  /** False when the engine of this conversation cannot open PDF files. */
+  canPdf?: boolean;
 };
 type Result = { content: unknown; wrote?: boolean };
 
@@ -42,6 +47,11 @@ export const AGENT_MARK = "MAD ENGINEER agent";
 /** The model has to receive the whole file in every step, so large files are refused. */
 export const VIEW_MAX_BYTES = 8_000_000;
 export const VIEWABLE = ["application/pdf", "image/png", "image/jpeg", "image/webp"];
+/** Which service points and routes belong to whom. */
+export const SYSTEMS_OF: Record<string, readonly string[]> = {
+  electrical: ["electrical", "smart_home"],
+  mechanical: ["plumbing", "hvac"],
+};
 const LOCKED = new Set(["approved", "converted"]);
 
 const must = async <T>(q: PromiseLike<{ data: unknown; error: { message?: string } | null }>) => {
@@ -259,16 +269,6 @@ const planInput = z.object({
       }),
     )
     .max(300),
-  points: z
-    .array(
-      z.object({
-        kind: z.enum(Object.keys(POINT_KINDS) as [PointKind, ...PointKind[]]),
-        x: m,
-        y: m,
-        mounting_height_m: m.min(0).max(20).nullable(),
-      }),
-    )
-    .max(1000),
 });
 
 const fitoutInput = z.object({
@@ -317,6 +317,23 @@ const fitoutInput = z.object({
       }),
     )
     .max(300),
+});
+
+const servicesInput = z.object({
+  base_version: z.number().int().min(1),
+  points: z
+    .array(
+      z.object({
+        kind: z.enum(Object.keys(POINT_KINDS) as [PointKind, ...PointKind[]]),
+        x: m,
+        y: m,
+        mounting_height_m: m.min(0).max(20).nullable(),
+        source_kind: z.enum(["drawing", "owner"]),
+        drawing_id: uuid.nullable(),
+        evidence,
+      }),
+    )
+    .max(1000),
   routes: z
     .array(
       z.object({
@@ -333,7 +350,7 @@ const fitoutInput = z.object({
     .max(200),
 });
 
-const tool = <S extends z.ZodType>(
+export const tool = <S extends z.ZodType>(
   description: string,
   schema: S,
   run: (ctx: Ctx, input: z.infer<S>) => Promise<Result>,
@@ -344,6 +361,50 @@ const open = async (ctx: Ctx) => {
   if (LOCKED.has(input.project.status)) throw new Error("PROJECT_LOCKED");
   return input;
 };
+
+const geometry = (p: Plan) =>
+  JSON.stringify([p.rooms.map((r) => [r.id, r.pts, r.height]), p.openings]);
+
+/**
+ * Changes one discipline's part of the plan. Others may have saved their own part meanwhile, so the change is
+ * made on the newest version, unless the rooms themselves are no longer the ones it was made for.
+ */
+async function changePlan(ctx: Ctx, base: number, change: (last: Plan) => Plan) {
+  for (let left = 3; ; left--) {
+    const { plan: last, planNote } = await open(ctx);
+    if (!last) throw new Error("There is no saved plan yet");
+    if (last.version !== base) {
+      const rows = await list<{ plan: Plan }>(
+        ctx.db
+          .from("me_plans")
+          .select("plan")
+          .eq("fs_project_id", ctx.fsId)
+          .eq("version", base)
+          .limit(1),
+      );
+      if (!rows[0] || geometry(rows[0].plan) !== geometry(last.plan))
+        throw new Error(
+          `The rooms changed: the plan is now version ${last.version}. Read the project again.`,
+        );
+    }
+    const plan = change(last.plan);
+    try {
+      const version = await must<number>(
+        ctx.db.rpc("me_save_plan", {
+          _fs: ctx.fsId,
+          _plan: plan,
+          _base: last.version,
+          // The note says who drew the rooms, so it stays as it was.
+          _note: planNote || null,
+        }),
+      );
+      return { version, plan };
+    } catch (e) {
+      if (left <= 1 || !(e instanceof Error) || !e.message.includes("NEWER_VERSION_EXISTS"))
+        throw e;
+    }
+  }
+}
 
 export const AGENT_TOOLS = {
   read_project: tool(
@@ -362,6 +423,10 @@ export const AGENT_TOOLS = {
       if (!VIEWABLE.includes(d.mime_type ?? "")) throw new Error("This file type cannot be viewed");
       if ((d.file_size ?? 0) > VIEW_MAX_BYTES)
         throw new Error("The file is larger than 8 MB; ask the owner for a smaller one");
+      if (ctx.canPdf === false && d.mime_type === "application/pdf")
+        throw new Error(
+          "The engine used for this task cannot open PDF files; report it as missing",
+        );
       ctx.log("view", { drawing: d.drawing_number });
       // The file itself is added only when the model is called, so it is never stored in the conversation.
       return { content: [{ type: "mad_drawing", id: d.id } satisfies Placeholder] };
@@ -404,7 +469,7 @@ export const AGENT_TOOLS = {
     },
   ),
   save_plan: tool(
-    "Save the complete 2D plan as a new version, and update the room schedule from it. The 3D model is built from this plan. Coordinates are metres, x right, y down; corners are the inside faces of the walls, in order around the room, and neighbouring rooms are separated by the wall thickness when the drawing shows it. Keep the id of an existing room; for a new room use a short id such as r1. wall is the index of the corner where the wall starts, from_start_m is measured from that corner. A door between two rooms is entered once. dimension_basis says where the room's size comes from; use estimated whenever it is scaled or judged by eye. Leave heights null when nobody stated them. base_version is the version you last read, or 0. The plan replaces the previous version, so include everything that should stay.",
+    "Save the rooms, doors and windows of the 2D plan as a new version, and update the room schedule from it. The 3D model is built from this plan. Coordinates are metres, x right, y down; corners are the inside faces of the walls, in order around the room, and neighbouring rooms are separated by the wall thickness when the drawing shows it. Keep the id of an existing room; for a new room use a short id such as r1. wall is the index of the corner where the wall starts, from_start_m is measured from that corner. A door between two rooms is entered once. dimension_basis says where the room's size comes from; use estimated whenever it is scaled or judged by eye. Leave heights null when nobody stated them. base_version is the version you last read, or 0. It replaces all rooms and openings, so include everything that should stay. Service points, layers, furniture and routes stay as they are: other specialists save them.",
     planInput,
     async (ctx, i) => {
       const input = await open(ctx);
@@ -432,7 +497,7 @@ export const AGENT_TOOLS = {
           kind: r.kind,
           pts: r.corners,
           height: r.height_m,
-          // Layers, furniture and routes are kept: propose_fitout is the tool that changes them.
+          // Layers, furniture, points and routes are kept: other tools change them.
           ...(last?.plan.rooms.find((x) => x.id === ids.get(r.id))?.finish
             ? { finish: last.plan.rooms.find((x) => x.id === ids.get(r.id))!.finish! }
             : {}),
@@ -454,14 +519,7 @@ export const AGENT_TOOLS = {
             sill: o.sill_m,
           };
         }),
-        points: i.points.map((p) => ({
-          id: crypto.randomUUID(),
-          kind: p.kind,
-          x: p.x,
-          y: p.y,
-          z: p.mounting_height_m,
-          note: "",
-        })),
+        points: last?.plan.points ?? [],
       };
       const issues = checkPlan(plan);
       const errors = issues.filter((x) => x.blocking);
@@ -538,7 +596,6 @@ export const AGENT_TOOLS = {
         version,
         rooms: plan.rooms.length,
         openings: plan.openings.length,
-        points: plan.points.length,
         estimated: i.rooms.filter((r) => r.dimension_basis === "estimated").map((r) => r.name_ar),
       });
       return {
@@ -555,13 +612,9 @@ export const AGENT_TOOLS = {
     },
   ),
   propose_fitout: tool(
-    "Propose the construction layers of floors, walls and ceilings, the furniture layout and the service routes on the saved plan, as a new version. Call it after save_plan. Layers go from the structure to the visible face; the last one gives the surface its colour in 3D. Leave thickness_mm null unless a drawing, the owner or a verified reference states it, and then name that source. product_id only from search_materials. Furniture sizes are your layout proposal, unless a product is chosen: then use the product's own dimensions. Keep doors, windows and passages free and place units against walls where that is usual. Routes only when a drawing shows them. Your earlier proposals of the same kind are replaced; what a person entered stays. An empty list removes your earlier proposals of that kind.",
+    "Propose the construction layers of floors, walls and ceilings and the furniture layout on the saved plan, as a new version. Layers go from the structure to the visible face; the last one gives the surface its colour in 3D. Leave thickness_mm null unless a drawing, the owner or a verified reference states it, and then name that source. product_id only from search_materials. Furniture sizes are your layout proposal, unless a product is chosen: then use the product's own dimensions. Keep doors, windows and passages free and place units against walls where that is usual. Your earlier proposals of the same kind are replaced; what a person entered stays. An empty list removes your earlier proposals of that kind.",
     fitoutInput,
     async (ctx, i) => {
-      const { plan: last, planNote } = await open(ctx);
-      if (!last) throw new Error("Save the plan first");
-      if (last.version !== i.base_version)
-        throw new Error(`The plan is now version ${last.version}. Read the project again.`);
       const wanted = [
         ...new Set(
           [...i.surfaces.flatMap((x) => x.layers), ...i.furniture]
@@ -575,60 +628,113 @@ export const AGENT_TOOLS = {
         );
         if (found.length !== wanted.length) throw new Error("A product_id is not in the library");
       }
-      for (const id of new Set(i.routes.map((r) => r.drawing_id))) await loadDrawing(ctx, id);
       for (const l of i.surfaces.flatMap((x) => x.layers))
         if (l.thickness_mm !== null && (l.thickness_source?.length ?? 0) < 3)
           throw new Error(`State the source of the thickness of ${l.name_ar}, or leave it null`);
-      const kept: string[] = [];
-      const rooms = last.plan.rooms.map((room) => {
-        const finish = { ...room.finish };
-        for (const s of SURFACES) {
-          const now = finish[s] ?? [];
-          const next = i.surfaces.find((x) => x.room_id === room.id && x.surface === s);
-          if (now.some((l) => l.by !== "agent")) {
-            if (next) kept.push(`${room.name}: ${s}`);
-            continue;
+      let kept: string[] = [];
+      const { version, plan } = await changePlan(ctx, i.base_version, (last) => {
+        kept = [];
+        const rooms = last.rooms.map((room) => {
+          const finish = { ...room.finish };
+          for (const s of SURFACES) {
+            const now = finish[s] ?? [];
+            const next = i.surfaces.find((x) => x.room_id === room.id && x.surface === s);
+            if (now.some((l) => l.by !== "agent")) {
+              if (next) kept.push(`${room.name}: ${s}`);
+              continue;
+            }
+            if (next)
+              finish[s] = next.layers.map((l): Layer => ({
+                id: crypto.randomUUID(),
+                name: l.name_ar,
+                existing: l.already_on_site,
+                product: l.product_id,
+                mm: l.thickness_mm,
+                source: l.thickness_mm === null ? "" : l.thickness_source!,
+                color: l.screen_color,
+                by: "agent",
+              }));
+            else delete finish[s];
           }
-          if (next)
-            finish[s] = next.layers.map((l): Layer => ({
+          return { ...room, finish };
+        });
+        const unknown = i.surfaces.filter((x) => !rooms.some((r) => r.id === x.room_id));
+        if (unknown.length) throw new Error("A room_id is not in the plan");
+        return {
+          ...last,
+          rooms,
+          items: [
+            ...(last.items ?? []).filter((x) => x.by !== "agent"),
+            ...i.furniture.map((t): Item => ({
               id: crypto.randomUUID(),
-              name: l.name_ar,
-              existing: l.already_on_site,
-              product: l.product_id,
-              mm: l.thickness_mm,
-              source: l.thickness_mm === null ? "" : l.thickness_source!,
-              color: l.screen_color,
+              kind: t.kind,
+              name: t.name_ar,
+              x: t.center_x,
+              y: t.center_y,
+              w: t.width_m,
+              d: t.depth_m,
+              h: t.height_m,
+              z: t.above_floor_m,
+              rot: t.rotation_deg,
+              product: t.product_id,
+              color: t.screen_color,
               by: "agent",
-            }));
-          else delete finish[s];
-        }
-        return { ...room, finish };
+            })),
+          ],
+        };
       });
-      const unknown = i.surfaces.filter((x) => !rooms.some((r) => r.id === x.room_id));
-      if (unknown.length) throw new Error("A room_id is not in the plan");
-      const plan: Plan = {
-        ...last.plan,
-        rooms,
-        items: [
-          ...(last.plan.items ?? []).filter((x) => x.by !== "agent"),
-          ...i.furniture.map((t): Item => ({
+      const problems = modelReport(plan);
+      ctx.log("fitout", {
+        version,
+        surfaces: i.surfaces.length - kept.length,
+        items: i.furniture.length,
+      });
+      return {
+        wrote: true,
+        content: {
+          version,
+          layout_problems: problems.issues.filter((x) => x.code.startsWith("item_")),
+          clashes: problems.clashes,
+          kept_layers_entered_by_a_person: kept,
+        },
+      };
+    },
+  ),
+  propose_services: tool(
+    "Save the service points and routes of your own discipline on the plan, as a new version. Coordinates as in the plan: metres, x right, y down. Every point needs the drawing and symbol it was read from, or the owner's words; every route needs a drawing. Never add a point because it would be usual: list those as missing instead. Your earlier points and routes are replaced; what a person entered and the other disciplines' points stay.",
+    servicesInput,
+    async (ctx, i) => {
+      const mine = SYSTEMS_OF[ctx.agent ?? ""] ?? [];
+      const strange = [
+        ...i.points.filter((p) => !mine.includes(POINT_KINDS[p.kind].system)),
+        ...i.routes.filter((r) => !mine.includes(ROUTE_KINDS[r.kind])),
+      ].map((x) => x.kind);
+      if (strange.length) throw new Error(`Not your discipline: ${strange.join(", ")}`);
+      for (const p of i.points)
+        if (p.source_kind === "drawing" && !p.drawing_id)
+          throw new Error("A point from a drawing needs drawing_id");
+      const from = new Set([...i.points, ...i.routes].map((x) => x.drawing_id));
+      for (const id of from) if (id) await loadDrawing(ctx, id);
+      const { version, plan } = await changePlan(ctx, i.base_version, (last) => ({
+        ...last,
+        points: [
+          ...last.points.filter(
+            (p) => p.by !== "agent" || !mine.includes(POINT_KINDS[p.kind].system),
+          ),
+          ...i.points.map((p) => ({
             id: crypto.randomUUID(),
-            kind: t.kind,
-            name: t.name_ar,
-            x: t.center_x,
-            y: t.center_y,
-            w: t.width_m,
-            d: t.depth_m,
-            h: t.height_m,
-            z: t.above_floor_m,
-            rot: t.rotation_deg,
-            product: t.product_id,
-            color: t.screen_color,
-            by: "agent",
+            kind: p.kind,
+            x: p.x,
+            y: p.y,
+            z: p.mounting_height_m,
+            note: p.evidence,
+            by: "agent" as const,
           })),
         ],
         routes: [
-          ...(last.plan.routes ?? []).filter((x) => x.by !== "agent"),
+          ...(last.routes ?? []).filter(
+            (r) => r.by !== "agent" || !mine.includes(ROUTE_KINDS[r.kind]),
+          ),
           ...i.routes.map((r): Route => ({
             id: crypto.randomUUID(),
             kind: r.kind,
@@ -638,31 +744,38 @@ export const AGENT_TOOLS = {
             by: "agent",
           })),
         ],
-      };
-      const problems = checkPlan(plan).filter((x) => x.code.startsWith("item_"));
-      const version = await must<number>(
-        ctx.db.rpc("me_save_plan", {
-          _fs: ctx.fsId,
-          _plan: plan,
-          _base: i.base_version,
-          // The note says who drew the rooms, so it stays as it was.
-          _note: planNote || null,
-        }),
-      );
-      ctx.log("fitout", {
-        version,
-        surfaces: i.surfaces.length - kept.length,
-        items: i.furniture.length,
-        routes: i.routes.length,
-      });
+      }));
+      ctx.log("services", { version, points: i.points.length, routes: i.routes.length });
+      const report = modelReport(plan);
       return {
         wrote: true,
         content: {
           version,
-          layout_problems: problems.map((x) => ({ code: x.code, names: x.names })),
-          kept_layers_entered_by_a_person: kept,
+          points_outside_rooms: report.issues.filter((x) => x.code === "point_outside").length,
+          clashes: report.clashes,
         },
       };
+    },
+  ),
+  check_model: tool(
+    "Check the saved plan by geometry: outlines, overlaps, openings, heights, furniture, and clashes between disciplines such as a unit in front of a door. The 2D plan and the 3D model come from the same data, so this covers both.",
+    z.object({}),
+    async (ctx) => {
+      const { plan } = await loadInput(ctx.db, ctx.fsId);
+      if (!plan) throw new Error("There is no saved plan yet");
+      const report = modelReport(plan.plan);
+      ctx.log("model", { issues: report.issues.length, clashes: report.clashes.length });
+      return { content: { plan_version: plan.version, ...report } };
+    },
+  ),
+  cost_summary: tool(
+    "Add up the bill of quantities per currency from the prices people entered, and list what keeps the total from being final. The system calculates; there is no exchange rate and no estimate.",
+    z.object({}),
+    async (ctx) => {
+      const { boq, products } = await loadInput(ctx.db, ctx.fsId);
+      const report = costSummary(boq, products);
+      ctx.log("cost", { priced: report.priced_items, unpriced: report.items_without_price.length });
+      return { content: report };
     },
   ),
   update_quantities: tool(
@@ -850,7 +963,7 @@ export const AGENT_TOOLS = {
     },
   ),
   record_fact: tool(
-    "Add one piece of information to the project's master file as a proposal for a person to approve. source_kind drawing needs the drawing's id and the words or symbol you read; owner needs the owner's own words; design_proposal is only for your interior-design suggestions. Never record a load, cable size, breaker, pipe diameter, material thickness, price or test result unless a drawing states it.",
+    "Add one piece of information to the project's master file as a proposal for a person to approve. source_kind drawing needs the drawing's id and the words or symbol you read; owner needs the owner's own words; design_proposal is only for your interior-design suggestions. Never record a load, cable size, breaker, pipe diameter, material thickness, price or test result unless a drawing states it. replaces_existing is normally false.",
     z.object({
       section: z.enum([
         "identity",
@@ -868,9 +981,26 @@ export const AGENT_TOOLS = {
       source_kind: z.enum(["drawing", "owner", "design_proposal"]),
       drawing_id: uuid.nullable(),
       evidence,
+      replaces_existing: z.boolean(),
     }),
     async (ctx, i) => {
       await open(ctx);
+      const [now] = await list<{ value: string; unit: string | null; source: string }>(
+        ctx.db
+          .from("me_facts")
+          .select("value,unit,source")
+          .eq("fs_project_id", ctx.fsId)
+          .eq("section", i.section)
+          .eq("key", `agent:${i.key}`)
+          .order("version", { ascending: false })
+          .limit(1),
+      );
+      if (now && now.value !== i.value && !i.replaces_existing) {
+        ctx.log("conflict", { text: `${i.label_ar}: ${now.value} / ${i.value}` });
+        throw new Error(
+          `Another value is recorded: ${now.value} ${now.unit ?? ""} (${now.source}). Report the conflict in your result. Set replaces_existing only when yours corrects your own earlier entry or comes from a newer revision.`,
+        );
+      }
       let source = `Owner: ${i.evidence}`;
       if (i.source_kind === "drawing") {
         if (!i.drawing_id) throw new Error("A fact from a drawing needs drawing_id");
@@ -965,15 +1095,53 @@ const POINT_NAMES: Record<PointKind, string> = {
   thermostat: "منظم حرارة",
 };
 
-export const toolDefinitions = () =>
-  Object.entries(AGENT_TOOLS).map(([name, t]) => {
+/** Prices are per currency and never mixed. Purchase costs and margins stay in the system. */
+export function costSummary(boq: FsBoq[], products: FsProduct[]) {
+  const today = new Date().toISOString().slice(0, 10);
+  const totals: Record<string, number> = {};
+  const without: string[] = [];
+  const open: string[] = [];
+  const oldPrice: string[] = [];
+  for (const b of boq) {
+    if (b.spec_status !== "approved") open.push(b.item_code);
+    if (!(Number(b.selling_unit_price) > 0)) {
+      without.push(b.item_code);
+      continue;
+    }
+    const p = products.find((x) => x.id === b.product_id);
+    if (p && (!p.price_source || !p.price_valid_until || p.price_valid_until < today))
+      oldPrice.push(b.item_code);
+    // Alternatives of a tiered offer are not added together.
+    const k = b.tier ? `${b.currency} ${b.tier}` : b.currency;
+    totals[k] = Math.round(((totals[k] ?? 0) + Number(b.total_price)) * 100) / 100;
+  }
+  return {
+    final: boq.length > 0 && !without.length && !open.length && !oldPrice.length,
+    items: boq.length,
+    priced_items: boq.length - without.length,
+    total_of_priced_items: totals,
+    items_without_price: without,
+    items_not_approved: open,
+    items_with_unconfirmed_or_expired_price: oldPrice,
+  };
+}
+
+type AnyTool = {
+  description: string;
+  schema: z.ZodType;
+  run: (ctx: Ctx, input: unknown) => Promise<Result>;
+};
+export type ToolSet = Record<string, AnyTool>;
+
+export const toolDefinitions = (tools: ToolSet = AGENT_TOOLS) =>
+  Object.entries(tools).map(([name, t]) => {
     const { $schema: _, ...schema } = z.toJSONSchema(t.schema) as Record<string, unknown>;
     return { name, description: t.description, input_schema: schema as { type: "object" } };
   });
 
 /** Runs one call. A mistake by the model comes back to it as an error message, not as a failed run. */
-export async function runTool(ctx: Ctx, name: string, input: unknown) {
-  const t = Object.hasOwn(AGENT_TOOLS, name) ? AGENT_TOOLS[name as ToolName] : undefined;
+export async function runTool(ctx: Ctx, tools: ToolSet, name: string, input: unknown) {
+  const t = Object.hasOwn(tools, name) ? tools[name] : undefined;
   if (!t) return { content: `Unknown tool ${name}`, isError: true, wrote: false };
   const parsed = t.schema.safeParse(input);
   if (!parsed.success)

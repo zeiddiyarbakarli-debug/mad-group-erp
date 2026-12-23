@@ -14,11 +14,23 @@ import { cn } from "@/lib/utils";
 type Entry = {
   k: string;
   at: string;
+  agent?: string;
+  task?: string;
+  status?: string;
+  engine?: string;
+  agents?: string[];
+  texts?: string[];
+  points?: number;
+  issues?: number;
+  clashes?: number;
+  priced?: number;
+  unpriced?: number;
   text?: string;
   drawing?: string;
   label?: string;
   words?: string;
   why?: string;
+  which?: string;
   rooms?: number;
   surfaces?: number;
   items?: number;
@@ -32,8 +44,47 @@ type Run = {
   log: Entry[];
   created_at: string;
 };
+type Task = {
+  id: string;
+  key: string;
+  agent: string;
+  title: string;
+  status: "planned" | "running" | "done" | "blocked";
+  depends_on: string[];
+  result: {
+    status?: "complete" | "partial" | "blocked";
+    reason?: string;
+    verdict?: "pass" | "fail";
+    confidence?: "low" | "medium" | "high";
+    summary_ar?: string;
+    outputs?: {
+      key: string;
+      label_ar: string;
+      value: string;
+      unit: string | null;
+      basis: string;
+      source: string;
+    }[];
+    assumptions?: string[];
+    missing?: string[];
+    needs_engineer?: string[];
+    conflicts?: string[];
+    findings?: { severity: string; agent: string; text: string; evidence: string }[];
+  } | null;
+};
 const VIEW_LIMIT = 8_000_000;
-const PROMINENT = new Set(["owner", "report", "question", "audit", "limit", "failed"]);
+const PROMINENT = new Set([
+  "owner",
+  "report",
+  "question",
+  "audit",
+  "conflicts",
+  "blocked",
+  "limit",
+  "failed",
+]);
+/** Steps that may run side by side. The database allows three. */
+const HANDS = 3;
 
 function useAgentRun(fsId: string) {
   return useQuery({
@@ -47,9 +98,23 @@ function useAgentRun(fsId: string) {
         .limit(1);
       if (error) throw error;
       const run = ((data ?? []) as Run[])[0] ?? null;
-      const spent = await fs.rpc("me_agent_spent", { _run: run?.id ?? null });
+      const [spent, tasks] = await Promise.all([
+        fs.rpc("me_agent_spent", { _run: run?.id ?? null }),
+        run
+          ? fs
+              .from("me_agent_tasks")
+              .select("id,key,agent,title,status,depends_on,result")
+              .eq("run_id", run.id)
+              .order("seq")
+          : { data: [], error: null },
+      ]);
       if (spent.error) throw spent.error;
-      return { run, spent: spent.data as { month: number; run: number } };
+      if (tasks.error) throw tasks.error;
+      return {
+        run,
+        tasks: (tasks.data ?? []) as Task[],
+        spent: spent.data as { month: number; run: number },
+      };
     },
   });
 }
@@ -69,25 +134,36 @@ export function AgentDriver({ fsId, canWrite }: { fsId: string; canWrite: boolea
     if (!runId) return;
     let live = true;
     const refresh = () => qc.invalidateQueries({ queryKey: ["studio"] });
-    void (async () => {
-      let failures = 0;
+    let failures = 0;
+    const work = async (hand: number) => {
+      // The first step belongs to the lead, so the others start a little later.
+      await wait(hand * 1500);
       while (live && failures < 3) {
         try {
           const { status } = await latest.current.advance({ data: { run: runId } });
           failures = 0;
           await refresh();
-          if (status !== "running") return;
+          if (status !== "running") live = false;
         } catch (e) {
           const code = e instanceof Error ? e.message : "";
-          await refresh();
-          if (code.includes("NOT_RUNNING")) return;
-          // Another page is working on this run: follow its progress.
-          if (!code.includes("BUSY")) failures++;
-          await wait(10_000);
+          if (code.includes("NOT_RUNNING")) {
+            live = false;
+            await refresh();
+          } else if (code.includes("BUSY")) {
+            // Nothing is ready for this hand, or another page works on the run: follow the progress.
+            await wait(6000);
+            if (live) await refresh();
+          } else {
+            failures++;
+            await refresh();
+            await wait(10_000);
+          }
         }
       }
+    };
+    void Promise.all(Array.from({ length: HANDS }, (_, n) => work(n))).then(() => {
       if (live) toast.error(latest.current.s("agF_other"));
-    })();
+    });
     return () => {
       live = false;
     };
@@ -195,6 +271,7 @@ export function AgentPanel({
       if (await call("me_agent_say", { _run: run!.id, _text: text })) setText("");
     });
 
+  const reason = (why?: string) => s(REASONS[why ?? ""] ?? "agR_other");
   const detail = (e: Entry) => {
     if (e.k === "failed") return s(FAILURES[e.why ?? ""] ?? "agF_other");
     if (e.k === "plan")
@@ -204,11 +281,47 @@ export function AgentPanel({
       ]
         .filter(Boolean)
         .join(" · ");
-    if (e.k === "fitout")
-      return `${s("fitLayers")}: ${e.surfaces} · ${s("pl3_items")}: ${e.items} · ${s("pl3_routes")}: ${e.routes}`;
+    if (e.k === "fitout") return `${s("fitLayers")}: ${e.surfaces} · ${s("pl3_items")}: ${e.items}`;
+    if (e.k === "services")
+      return `${s("agPoints")}: ${e.points} · ${s("pl3_routes")}: ${e.routes}`;
+    if (e.k === "model") return `${s("agIssues")}: ${e.issues} · ${s("agClashes")}: ${e.clashes}`;
+    if (e.k === "cost") return `${s("agPriced")}: ${e.priced} · ${s("agUnpriced")}: ${e.unpriced}`;
+    if (e.k === "assign") return (e.agents ?? []).map((a) => s(`agA_${a}` as StudioKey)).join("، ");
+    if (e.k === "conflicts") return (e.texts ?? []).join("\n");
+    if (e.k === "engine") return e.engine ?? "";
+    if (e.k === "blocked") return [e.task, reason(e.why)].filter(Boolean).join(": ");
+    if (e.k === "limit") return e.which ? s(`agW_${e.which}` as StudioKey) : "";
     if (e.k === "audit" && !e.findings?.length) return s("agClean");
-    return e.text ?? e.label ?? e.drawing ?? e.words ?? "";
+    return e.text ?? e.task ?? e.label ?? e.drawing ?? e.words ?? "";
   };
+  const steps = run?.log.filter((e) => !PROMINENT.has(e.k)) ?? [];
+  const entry = (e: Entry, i: number) => (
+    <li
+      key={`${e.at}-${i}`}
+      className={cn(PROMINENT.has(e.k) ? "rounded-md border p-3" : "text-muted-foreground")}
+    >
+      <span className={cn(PROMINENT.has(e.k) && "block text-xs font-semibold")}>
+        {e.agent && e.agent !== "lead" && `${s(`agA_${e.agent}` as StudioKey)}: `}
+        {s(`agL_${e.k}` as StudioKey)}
+      </span>{" "}
+      <span dir="auto" className="whitespace-pre-wrap break-words">
+        {detail(e)}
+      </span>
+      {!!e.findings?.length && (
+        <ul className="mt-2 grid gap-2">
+          {e.findings.map((f) => (
+            <li key={f.text}>
+              <strong>{s(f.severity === "error" ? "agError" : "agUnclear")}</strong>{" "}
+              <span dir="auto">{f.text}</span>
+              <span dir="auto" className="block text-xs text-muted-foreground">
+                {f.evidence}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </li>
+  );
   const fileField = (
     <Field label={s("agFiles")} className="sm:col-span-2">
       <Input ref={files} type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.dxf" />
@@ -237,36 +350,24 @@ export function AgentPanel({
       </div>
 
       {!ready && <p className="mt-4 rounded-md border bg-muted p-3 text-sm">{s("agOff")}</p>}
+      {ready && !settings.data.sees && (
+        <p className="mt-4 rounded-md border bg-muted p-3 text-sm">{s("agBlind")}</p>
+      )}
+
+      {run && state.data.tasks.length > 0 && <TaskList tasks={state.data.tasks} reason={reason} />}
 
       {run && (
         <ol className="mt-4 grid gap-2 text-sm" aria-live="polite">
-          {run.log.map((e, i) => (
-            <li
-              key={`${e.at}-${i}`}
-              className={cn(PROMINENT.has(e.k) ? "rounded-md border p-3" : "text-muted-foreground")}
-            >
-              <span className={cn(PROMINENT.has(e.k) && "block text-xs font-semibold")}>
-                {s(`agL_${e.k}` as StudioKey)}
-              </span>{" "}
-              <span dir="auto" className="whitespace-pre-wrap break-words">
-                {detail(e)}
-              </span>
-              {!!e.findings?.length && (
-                <ul className="mt-2 grid gap-2">
-                  {e.findings.map((f) => (
-                    <li key={f.text}>
-                      <strong>{s(f.severity === "error" ? "agError" : "agUnclear")}</strong>{" "}
-                      <span dir="auto">{f.text}</span>
-                      <span dir="auto" className="block text-xs text-muted-foreground">
-                        {f.evidence}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </li>
-          ))}
+          {run.log.filter((e) => PROMINENT.has(e.k)).map(entry)}
         </ol>
+      )}
+      {run && steps.length > 0 && (
+        <details className="mt-4 text-sm" open={run.status === "running" || undefined}>
+          <summary className="cursor-pointer text-xs text-muted-foreground">
+            {s("agSteps")} <span dir="ltr">({steps.length})</span>
+          </summary>
+          <ol className="mt-2 grid gap-2">{steps.map(entry)}</ol>
+        </details>
       )}
 
       {run?.status === "running" && (
@@ -298,7 +399,19 @@ export function AgentPanel({
               <span dir="ltr">{readable.map((d) => d.drawing_number).join(", ")}</span>
             </p>
           )}
-          <p className="text-xs text-muted-foreground sm:col-span-2">{s("agPrivacy")}</p>
+          <p className="text-xs text-muted-foreground sm:col-span-2">
+            {settings.data.receivers.length ? (
+              <>
+                {s("agSentTo")}{" "}
+                <span dir="ltr">
+                  {settings.data.receivers.map((r) => PROVIDERS[r] ?? r).join(", ")}
+                </span>
+                . {s("agPrivacy")}
+              </>
+            ) : (
+              s("agLocal")
+            )}
+          </p>
           <div className="flex flex-wrap gap-2 sm:col-span-2">
             <Button disabled={busy || !text.trim()} onClick={() => void (run ? say() : start())}>
               {s(run ? "agSend" : "agStart")}
@@ -344,4 +457,101 @@ const FAILURES: Record<string, StudioKey> = {
   credit: "agF_credit",
   rate: "agF_rate",
   files: "agF_files",
+  policy: "agF_policy",
+  turns: "agF_turns",
 };
+const REASONS: Record<string, StudioKey> = {
+  PRECONDITION: "agR_need",
+  DEPENDENCY: "agR_wait",
+  TURN_LIMIT: "agF_turns",
+};
+const PROVIDERS: Record<string, string> = {
+  anthropic: "Anthropic",
+  openrouter: "OpenRouter",
+  openai: "OpenAI",
+};
+
+/** Who does what, and what each specialist handed in with its sources. */
+function TaskList({ tasks, reason }: { tasks: Task[]; reason: (why?: string) => string }) {
+  const { s } = useStudio();
+  const name = (a: string) => s(`agA_${a}` as StudioKey);
+  return (
+    <div className="mt-4">
+      <h3 className="text-sm font-semibold">{s("agTeam")}</h3>
+      <ul className="mt-2 grid gap-2 text-sm">
+        {tasks.map((t) => {
+          const r = t.result;
+          const state = r?.verdict ? `agV_${r.verdict}` : `agT_${r?.status ?? t.status}`;
+          const lists = (
+            [
+              ["agMissing", r?.missing],
+              ["agNeedsEngineer", r?.needs_engineer],
+              ["agConflicts", r?.conflicts],
+              ["agAssumed", r?.assumptions],
+            ] as [StudioKey, string[] | undefined][]
+          ).filter(([, x]) => x?.length);
+          return (
+            <li key={t.id} className="rounded-md border p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="min-w-0">
+                  <strong>{name(t.agent)}</strong> <span dir="auto">{t.title}</span>
+                </span>
+                <span
+                  className={cn(
+                    "whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-semibold",
+                    t.status === "running" && "border-primary text-primary",
+                    (t.status === "blocked" || r?.verdict === "fail") &&
+                      "border-destructive text-destructive",
+                  )}
+                >
+                  {s(state as StudioKey)}
+                  {r?.confidence && ` · ${s("agConfidence")}: ${s(`agC_${r.confidence}`)}`}
+                </span>
+              </div>
+              {r?.reason && <p className="mt-1 text-xs">{reason(r.reason)}</p>}
+              {r && (r.summary_ar || lists.length > 0) && (
+                <details className="mt-2">
+                  <summary className="cursor-pointer text-xs text-muted-foreground">
+                    {s("agDetails")}
+                  </summary>
+                  {r.summary_ar && (
+                    <p dir="auto" className="mt-2 whitespace-pre-wrap break-words">
+                      {r.summary_ar}
+                    </p>
+                  )}
+                  {!!r.outputs?.length && (
+                    <ul className="mt-2 grid gap-1">
+                      {r.outputs.map((o) => (
+                        <li key={o.key}>
+                          <span dir="auto">{o.label_ar}</span>:{" "}
+                          <bdi>
+                            {o.value} {o.unit}
+                          </bdi>{" "}
+                          <span dir="auto" className="block text-xs text-muted-foreground">
+                            {s(`agB_${o.basis}` as StudioKey)} · {o.source}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {lists.map(([k, x]) => (
+                    <div key={k} className="mt-2">
+                      <strong className="text-xs">{s(k)}</strong>
+                      <ul className="list-disc ps-5">
+                        {x!.map((v) => (
+                          <li key={v} dir="auto">
+                            {v}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                </details>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}

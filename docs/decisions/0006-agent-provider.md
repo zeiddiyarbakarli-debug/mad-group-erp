@@ -18,12 +18,12 @@ Option C, with the official SDK and Claude Opus 5.6. This is an exception to the
 
 - Without `ANTHROPIC_API_KEY` and `MAD_AGENT_MONTHLY_USD` the agent is off. `MAD_AGENT_RUN_USD` (default 5) limits one task.
 - The trial runs on a Cloudflare preview with the development database. Its limit is in `scripts/dev/database-guard.ts`; only the key is entered by hand.
-- The limit is checked before each call, so one call can pass it by its own cost.
+- The highest possible cost is reserved before each call ([0007](0007-ai-gateway.md)).
 - The model receives drawings, the owner's text, measurements, budget and style. It does not receive the client's name, address, tower, file title or notes. A drawing is sent as it is, including its title block.
 - This model requires the provider to keep requests for 30 days. If its safety filter declines a request, the provider answers with another Claude model.
 
 ## Consequences
 
 - Adds `@anthropic-ai/sdk` (Apache-2.0), tables `me_agent_runs` and `me_agent_calls`, and running costs.
-- Prices are written in `model.server.ts` and must be updated when the provider changes them.
+- Prices are written in `engines/anthropic.server.ts` and must be updated when the provider changes them.
 - Rollback: remove the key to switch it off; revert the commit and run `database/rollback/mad_engineer_p3.sql` to remove it.

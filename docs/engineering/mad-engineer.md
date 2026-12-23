@@ -1,6 +1,6 @@
 # MAD ENGINEER
 
-Four slices built on 2026-12-22 on branch `feature/mad-engineer`. It is not in production: neither the code nor the tables. Decisions: [0005](../decisions/0005-engineer-rules-first.md), [0006](../decisions/0006-agent-provider.md).
+Five slices built on 2026-12-22 on branch `feature/mad-engineer`. It is not in production: neither the code nor the tables. Decisions: [0005](../decisions/0005-engineer-rules-first.md), [0006](../decisions/0006-agent-provider.md), [0007](../decisions/0007-ai-gateway.md).
 
 ## What works
 
@@ -23,19 +23,52 @@ Four slices built on 2026-12-22 on branch `feature/mad-engineer`. It is not in p
 
 The reviewers in this table are rules in `src/lib/engineer/engine.ts`, not AI.
 
-## The agent
+## The agent team
 
-Studio file, tab MAD ENGINEER, code in `src/lib/agent/`. The user describes the apartment and adds drawings; the agent does the rest and stops to ask. **It has only been run with a scripted stand-in for the model. How well a real model reads our drawings is not known.**
+Studio file, tab MAD ENGINEER, code in `src/lib/agent/`. The user describes the apartment and adds drawings; the team does the rest and stops to ask. **It has only been run with a scripted stand-in for the model. How well a real model reads our drawings is not known.** Decision: [0007](../decisions/0007-ai-gateway.md).
 
-- **Loop**: `step.server.ts` makes one model call and runs the tools it asks for. The page repeats it, so work pauses when the file's page is closed and continues when it opens. A lease in the database stops two pages from working on one run.
-- **Tools** (`tools.ts`): read the project, view PDF or image, measure DXF, save the plan and room schedule, propose layers, furniture and routes, calculate quantities, search the library and verified references, propose a material or fact, add inspection points, ask the owner. None approves, prices or sizes anything.
-- **Audit**: after work was saved, a second call with its own instructions sees the drawings and the entered data, but not the first conversation. Its findings go back once for correction. It is the same model, so it can share the same blind spots.
-- **What people entered wins**: measured rooms, hand-drawn plan rooms, layers and furniture a person entered or edited, priced or corrected quantities stay. The agent replaces or removes only its own drafts.
-- **Estimates**: a dimension not written on the drawing is saved as unverified and named in the log.
-- **Cost**: every call is recorded in `me_agent_calls` and checked against the task and monthly limits.
-- **Settings** (hosting secrets): `ANTHROPIC_API_KEY`, `MAD_AGENT_MONTHLY_USD`, optional `MAD_AGENT_RUN_USD`.
-- **Limits**: 8 MB per viewed file, 12 MB together. A room drawn wrong but plausibly can pass both the checks and the audit, so an engineer must compare the plan with the drawing.
-- **Not tried**: processing time of large files on Cloudflare.
+| Member     | Changes in the file                               | Must have worked before "complete" | Needs before it starts |
+| ---------- | ------------------------------------------------- | ---------------------------------- | ---------------------- |
+| Lead       | Nothing. Assigns, reconciles, asks, reports       | -                                  | -                      |
+| Architect  | Rooms, openings, room schedule                    | `save_plan`                        | -                      |
+| Structural | Facts and inspection points                       | `read_project`                     | -                      |
+| Electrical | Its own points and routes, with low current       | `read_project`                     | a saved plan           |
+| Mechanical | Its own points and routes: water, drainage, air   | `read_project`                     | a saved plan           |
+| Interior   | Layers, furniture, proposed products              | `propose_fitout`                   | a saved plan           |
+| Products   | Proposed library products                         | `search_materials`                 | -                      |
+| Quantities | Quantity drafts, calculated by the system         | `update_quantities`                | plan or room schedule  |
+| Cost       | Nothing. Totals per currency, always with gaps    | `cost_summary`                     | BOQ items              |
+| CAD        | Nothing. Geometry and clash check                 | `check_model`                      | a saved plan           |
+| Quality    | Nothing. Independent review, added to every round | -                                  | -                      |
+
+- **Order** (`roles.ts`): the lead names tasks; the system adds the dependencies that always hold (quantities after the plan, cost after quantities) and refuses circles. Tasks that do not depend on each other run side by side.
+- **Handover** (`team.ts`): a result is structured data: status, outputs with source and basis, assumptions, missing, points for a licensed engineer, conflicts, confidence. Code refuses "complete" when the required tool did not work or something is missing. A specialist sees the results of the tasks before it, not their conversations.
+- **Conflicts**: the system itself reports work that rests on an older plan and one value stated differently by two specialists. The lead can order up to three rounds per message from the owner, for the affected specialists only.
+- **Blocked work**: a missing basis stops a task without a model call, and everything that rests on it. A specialist stops after 25 steps, the lead after 20.
+- **Parallel saving**: disciplines save only their own part, on the newest plan. If the rooms changed meanwhile, the save is refused.
+- **What people entered wins**: measured rooms, hand-drawn plan rooms, points, layers and furniture a person entered or edited, priced or corrected quantities stay. The team replaces or removes only its own drafts.
+- **The page drives it**: `step.server.ts` makes one model call per request; the page repeats it, so work pauses when the file's page is closed.
+- **Products**: only the company library. There is no internet search yet.
+- **Limits**: 8 MB per viewed file, 12 MB together. A room drawn wrong but plausibly can pass all checks, so an engineer must compare the plan with the drawing.
+- **Not tried**: processing time of large files on Cloudflare, and the cost of a full run.
+
+## AI gateway
+
+`src/lib/agent/gateway.server.ts` and `engines/`. State of each engine on `/engineer`, tab Tools. "Ready" there means the settings are complete, not that it was tried.
+
+| Engine     | Settings that switch it on                                                                                      | May receive drawings                 | Tested                       |
+| ---------- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------ | ---------------------------- |
+| Anthropic  | `ANTHROPIC_API_KEY`, `MAD_AGENT_MONTHLY_USD`                                                                    | Yes, approved by the owner           | Stand-in only                |
+| Ollama     | `MAD_OLLAMA_URL` (private address), `MAD_OLLAMA_MODEL`, `MAD_OLLAMA_TASKS`                                      | Yes, it stays on our machine         | Format only, with a stand-in |
+| OpenRouter | `OPENROUTER_API_KEY`, `MAD_OPENROUTER_MODEL`, `MAD_OPENROUTER_PRICE`, `MAD_OPENROUTER_TASKS`, the monthly limit | No, until named in the setting below | Format only, with a stand-in |
+| OpenAI     | `OPENAI_API_KEY`, `MAD_OPENAI_MODEL`, `MAD_OPENAI_PRICE`, `MAD_OPENAI_TASKS`, the monthly limit                 | No, until named in the setting below | Format only, with a stand-in |
+
+- `MAD_CONFIDENTIAL_ENGINES` lists the external engines that may receive drawings; without it only `anthropic`. Changing it is the owner's decision.
+- Kinds of work: `extract`, `reasoning`, `vision`, `review`. `MAD_<ENGINE>_TASKS` approves an engine for some of them; do that after a benchmark. `MAD_ROUTE_<KIND>` changes the order.
+- Price is `input/output` in USD per million tokens. `MAD_OPENAI_VISION=yes` or `MAD_OPENROUTER_VISION=yes` states that the model sees pictures. PDF is read only by Anthropic.
+- Limits in USD: `MAD_AGENT_MONTHLY_USD`, optional `MAD_AGENT_DAILY_USD`, `MAD_AGENT_PROJECT_USD`, `MAD_AGENT_RUN_USD` (default 5), `MAD_<ENGINE>_MONTHLY_USD`.
+- A Cloudflare Worker cannot reach a private address. A local engine therefore works only when the server runs on the company's network, or through a protected tunnel that still has to be designed.
+- Every call is recorded in `me_agent_calls`: who, engine, actual model, data class, tokens, cost, time and state.
 
 ## Rules in the code
 
@@ -67,7 +100,7 @@ Studio file, tab MAD ENGINEER, code in `src/lib/agent/`. The user describes the 
 | Quality plan                                 | Existing                | Criteria come from an engineer; none are built in                                                                                                            |
 | IFC viewer                                   | Missing                 | Requires custom development                                                                                                                                  |
 | Learning from finished projects              | Missing                 | The type "lesson" exists in the knowledge base; nothing fills it                                                                                             |
-| Agent                                        | Requires external API   | Built and tested with a scripted model; needs the key, a limit and a real trial                                                                              |
+| Agent team and AI gateway                    | Requires external API   | Built and tested with a scripted model; needs the key, a limit and a real trial                                                                              |
 | Scheduled research                           | Requires external API   | Also needs a scheduler                                                                                                                                       |
 | DWG and RVT                                  | Requires license        | Autodesk account or export to DXF or IFC                                                                                                                     |
 | Loads, cables, breakers, pipes               | Requires human approval | From an engineer's drawing or calculation                                                                                                                    |
@@ -100,9 +133,10 @@ The trial project has not been run yet. A test with an empty file gives 0 of 16 
 
 ## Development log
 
-| Date       | Version            | Change                                                                                       | Checked with                                                                                                                                                |
-| ---------- | ------------------ | -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2026-12-22 | 1.0.0              | Review, drafts, QA, master file, DXF rooms, knowledge base, registry                         | Unit tests, 203 access probes, rollback test, browser run against a local copy with invented data                                                           |
-| 2026-12-22 | 1.1.0              | 2D plan editor, 3D from the plan, points to BOQ, quality plan, as-built values               | Unit tests, 266 access probes, rollback test, browser runs in Arabic and English with invented data, exported DXF checked with ezdxf                        |
-| 2026-12-22 | agent 1.0.0        | The agent: loop, 11 tools, audit, limits, screen                                             | Unit tests with a scripted model, 336 access probes, browser run through the real SDK against a local stand-in for the provider                             |
-| 2026-12-22 | 1.2.0, agent 1.1.0 | Layers, materials, furniture, routes, their quantities, 3D modes, agent tool for the fit-out | 91 unit tests (the agent with a scripted model), 336 access probes, browser run with invented data: drawing to BOQ to 3D, phone width, read-only accountant |
+| Date       | Version            | Change                                                                                                                             | Checked with                                                                                                                                                |
+| ---------- | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-22 | 1.0.0              | Review, drafts, QA, master file, DXF rooms, knowledge base, registry                                                               | Unit tests, 203 access probes, rollback test, browser run against a local copy with invented data                                                           |
+| 2026-12-22 | 1.1.0              | 2D plan editor, 3D from the plan, points to BOQ, quality plan, as-built values                                                     | Unit tests, 266 access probes, rollback test, browser runs in Arabic and English with invented data, exported DXF checked with ezdxf                        |
+| 2026-12-22 | agent 1.0.0        | The agent: loop, 11 tools, audit, limits, screen                                                                                   | Unit tests with a scripted model, 336 access probes, browser run through the real SDK against a local stand-in for the provider                             |
+| 2026-12-22 | 1.2.0, agent 1.1.0 | Layers, materials, furniture, routes, their quantities, 3D modes, agent tool for the fit-out                                       | 91 unit tests (the agent with a scripted model), 336 access probes, browser run with invented data: drawing to BOQ to 3D, phone width, read-only accountant |
+| 2026-12-22 | team 2.0.0         | Lead and ten specialists, task graph, structured results, conflict and clash check, AI gateway with four engines, reserved budgets | 115 unit tests (scripted model, stand-in services), 360 access probes, browser run of 15 tasks and 52 calls against a local stand-in, up to 2 at once       |

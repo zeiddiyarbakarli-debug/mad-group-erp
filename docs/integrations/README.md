@@ -29,14 +29,14 @@ State on 2026-12-22, from a Claude Code cloud session. "Tested" means a real cal
 
 ## Needs configuration
 
-| Service                    | Why                                            | What to do                                                                                         |
-| -------------------------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| Cloudflare                 | Read deploys, build variables, DNS and logs    | Add the Cloudflare connector in Claude's connector settings and sign in                            |
-| Library documentation      | Current docs for TanStack, Supabase and others | Optional: add the Context7 connector                                                               |
-| Autodesk Product Help      | Help articles only, no file access             | Optional                                                                                           |
-| Autodesk Platform Services | View or convert DWG and RVT                    | Needs an account, credentials and a decision. No connector for it was found in the registry search |
-| Rendering or image service | Photoreal visuals                              | None chosen                                                                                        |
-| AI provider in the app     | The MAD ENGINEER agent (Anthropic API)         | Not connected: no key. Code tested against a local stand-in only                                   |
-| Intercom                   | -                                              | Setup incomplete. Not needed by this project                                                       |
+| Service                    | Why                                                         | What to do                                                                                         |
+| -------------------------- | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Cloudflare                 | Read deploys, build variables, DNS and logs                 | Add the Cloudflare connector in Claude's connector settings and sign in                            |
+| Library documentation      | Current docs for TanStack, Supabase and others              | Optional: add the Context7 connector                                                               |
+| Autodesk Product Help      | Help articles only, no file access                          | Optional                                                                                           |
+| Autodesk Platform Services | View or convert DWG and RVT                                 | Needs an account, credentials and a decision. No connector for it was found in the registry search |
+| Rendering or image service | Photoreal visuals                                           | None chosen                                                                                        |
+| AI providers in the app    | MAD ENGINEER gateway: Anthropic, Ollama, OpenRouter, OpenAI | None connected: no key and no local model. Code tested against local stand-ins only                |
+| Intercom                   | -                                                           | Setup incomplete. Not needed by this project                                                       |
 
 No `.mcp.json` is committed: connectors are set per user in Claude, and an untested server entry would only look like a working one.

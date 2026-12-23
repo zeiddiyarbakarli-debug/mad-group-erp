@@ -1,7 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { useMemo, useState } from "react";
 import { Plus } from "lucide-react";
+import { agentSettings } from "@/lib/agent.functions";
 import { useAuth } from "@/lib/auth";
 import { fs, txt, useStudio } from "@/lib/studio";
 import type { Text } from "@/lib/engineer/engine";
@@ -348,6 +350,46 @@ function Knowledge() {
   );
 }
 
+/** Which AI engines are set up, what each may receive, and the reason when one is off. */
+function Engines() {
+  const { s } = useStudio();
+  const read = useServerFn(agentSettings);
+  const q = useQuery({
+    queryKey: ["studio-agent-settings"],
+    queryFn: () => read(),
+    staleTime: 300_000,
+  });
+  if (!q.data) return null;
+  return (
+    <section className="card-surface p-5 md:col-span-2">
+      <h2 className="font-semibold">{s("enTitle")}</h2>
+      <p className="mt-1 text-sm text-muted-foreground">{s("enHint")}</p>
+      <ul className="mt-3 divide-y">
+        {q.data.engines.map((e) => (
+          <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
+            <div className="min-w-0">
+              <strong dir="ltr">{e.id}</strong>{" "}
+              <span className="text-muted-foreground">
+                {e.model && <bdi>{e.model}</bdi>} {s(`enP_${e.place}`)}
+              </span>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {s(`enD_${e.data}`)}
+                {" · "}
+                {e.approved.length
+                  ? e.approved.map((k) => s(`enK_${k}`)).join("، ")
+                  : s("enNotApproved")}
+              </p>
+            </div>
+            <Chip className={e.ready ? "border-success/40 text-success" : "text-muted-foreground"}>
+              {s(e.why ? `enW_${e.why}` : "enReady")}
+            </Chip>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function Tools() {
   const { s, language } = useStudio();
   const say = (t: Text) => t[language === "ar" ? 0 : 1];
@@ -366,6 +408,7 @@ function Tools() {
   );
   return (
     <div className="grid gap-4 md:grid-cols-2">
+      <Engines />
       {TOOLS.map((t) => (
         <article key={t.id} className="card-surface p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
