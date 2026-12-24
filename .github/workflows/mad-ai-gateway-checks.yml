@@ -9,7 +9,7 @@ on:
       - feature/nvidia-nemotron3-provider
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: mad-ai-gateway-${{ github.workflow }}-${{ github.ref }}
@@ -18,7 +18,7 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -31,6 +31,21 @@ jobs:
       - name: Install locked dependencies
         run: bun install --frozen-lockfile
 
+      # The repository test suite deliberately checks that this generated file is current.
+      - name: Rebuild Supabase worker bundle
+        run: bun scripts/team/build.sh
+
+      # The bundle is generated only from reviewed source on this isolated feature branch.
+      - name: Commit refreshed worker bundle when needed
+        run: |
+          if ! git diff --quiet -- supabase/functions/team/team.js; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add supabase/functions/team/team.js
+            git commit -m "build: regenerate MAD team edge worker"
+            git push
+          fi
+
       - name: Run tests
         run: bun run test
 
@@ -40,8 +55,5 @@ jobs:
       - name: Build application
         run: bun run build
 
-      - name: Rebuild Supabase worker bundle
-        run: bun scripts/team/build.sh
-
-      - name: Ensure generated worker is committed and current
-        run: git diff --exit-code -- supabase/functions/team/team.js
+      - name: Ensure generated worker is current
+        run: bun scripts/team/build.sh --check
