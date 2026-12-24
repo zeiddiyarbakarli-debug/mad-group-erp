@@ -134,9 +134,6 @@ export function ollama(o: {
   timeoutMs: number;
 }): CallModel {
   return async (req, abort) => {
-    // NVIDIA lists structured output as unsupported; fail closed rather than send an ignored schema.
-    if (o.dialect === "nvidia" && req.schema)
-      throw new EngineError("request", false, "structured output is not supported");
     const messages = [
       { role: "system", content: req.system },
       ...toTurns(req.messages).map((t) => {
@@ -239,6 +236,9 @@ export function openAiCompatible(o: {
   dialect: "openrouter" | "openai" | "gemini" | "groq" | "nvidia";
 }): CallModel {
   return async (req, abort) => {
+    // NVIDIA's hosted Ultra endpoint does not support structured response schemas.
+    if (o.dialect === "nvidia" && req.schema)
+      throw new EngineError("request", false, "structured output is not supported");
     const messages = [
       { role: "system", content: req.system },
       ...toTurns(req.messages).map((t) => {
