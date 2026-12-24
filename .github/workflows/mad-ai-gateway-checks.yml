@@ -35,6 +35,18 @@ jobs:
       - name: Rebuild Supabase worker bundle
         run: bun scripts/team/build.sh
 
+      - name: Diagnose generated bundle state
+        run: |
+          echo "Generated bundle:"
+          wc -c supabase/functions/team/team.js
+          sha256sum supabase/functions/team/team.js
+          echo "Git status:"
+          git status --short
+          echo "Tracked diff:"
+          git diff --stat -- supabase/functions/team/team.js
+          echo "Immediate freshness check:"
+          bun scripts/team/build.sh --check
+
       # The bundle is generated only from reviewed source on this isolated feature branch.
       - name: Commit refreshed worker bundle when needed
         run: |
