@@ -287,7 +287,7 @@ export function openAiCompatible(o: {
             : { max_completion_tokens: o.maxOutput }),
         ...(o.dialect === "openai" ? { store: false } : {}),
         ...(o.dialect === "nvidia"
-          ? { chat_template_kwargs: { enable_thinking: true, force_nonempty_content: true } }
+          ? { chat_template_kwargs: { enable_thinking: true, medium_effort: true, force_nonempty_content: true } }
           : {}),
         ...(req.schema
           ? {
