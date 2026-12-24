@@ -148,10 +148,11 @@ export function engines(env: Env): { ready: Engine[]; states: EngineState[] } {
     { id: "openai", url: "https://api.openai.com/v1" },
     { id: "gemini", url: "https://generativelanguage.googleapis.com/v1beta/openai" },
     { id: "groq", url: "https://api.groq.com/openai/v1" },
+    { id: "nvidia", url: "https://integrate.api.nvidia.com/v1" },
   ] as const) {
     const up = x.id.toUpperCase();
     const key = env[`${up}_API_KEY`];
-    const model = env[`MAD_${up}_MODEL`] || null;
+    const model = env[`MAD_${up}_MODEL`] || (x.id === "nvidia" ? "nvidia/nemotron-3-ultra-550b-a55b" : null);
     const cost = price(env[`MAD_${up}_PRICE`]);
     const off: Off = {
       id: x.id,
@@ -179,10 +180,10 @@ export function engines(env: Env): { ready: Engine[]; states: EngineState[] } {
       () => ({
         ...off,
         model: model!,
-        can: { vision: env[`MAD_${up}_VISION`] === "yes", pdf: false, tools: true },
+        can: { vision: x.id !== "nvidia" && env[`MAD_${up}_VISION`] === "yes", pdf: false, tools: true },
         price: cost!,
         maxOutput,
-        contextTokens: whole(env[`MAD_${up}_CONTEXT`], 128_000),
+        contextTokens: whole(env[`MAD_${up}_CONTEXT`], x.id === "nvidia" ? 1_000_000 : 128_000),
         monthUsd: usd(env[`MAD_${up}_MONTHLY_USD`]),
         call: openAiCompatible({
           url: x.url,
@@ -205,8 +206,8 @@ export const DEFAULT_ROUTES: Record<RouteKind, EngineId[]> = {
   extract: ["ollama", "groq", "gemini", "openrouter", "openai", "anthropic"],
   // Drawings stay on our own machine as soon as a local model has been approved for them.
   vision: ["ollama", "anthropic", "gemini", "openai", "openrouter", "groq"],
-  reasoning: ["anthropic", "gemini", "openai", "openrouter", "groq", "ollama"],
-  review: ["anthropic", "gemini", "openai", "openrouter", "groq", "ollama"],
+  reasoning: ["anthropic", "gemini", "openai", "openrouter", "groq", "ollama", "nvidia"],
+  review: ["anthropic", "gemini", "openai", "openrouter", "groq", "ollama", "nvidia"],
 };
 export function routes(env: Env): Record<RouteKind, EngineId[]> {
   const out = { ...DEFAULT_ROUTES };
