@@ -23,15 +23,15 @@ Paid use is blocked: [0010](../decisions/0010-free-first.md).
 
 ## Free models tried
 
-OpenRouter lists 14 free models (read from its model list on 2026-12-23), all with tools. The account has no credit; a free account has 50 requests a day and 20 a minute.
+OpenRouter lists 14 free models (read from its model list on 2026-12-23), all with tools. The account has no credit. OpenRouter's key page states 50 free requests a day; 20 a minute was not measured.
 
-| Model                                | Context / output    | Pictures | Fixed JSON | Tried on 2026-12-23                                                                                                                                                       |
-| ------------------------------------ | ------------------- | -------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `nvidia/nemotron-3.5-super-vl:free`  | 1,000,000 / 131,072 | stated   | stated     | Tools work, whole team run. IMAGE_RESULT                                                                                                                                  |
-| `particle-ai/particle-1:free`        | 1,048,576 / 943,718 | stated   | stated     | Refused both tries: busy (429)                                                                                                                                            |
-| `google/gemma-4-31b-it:free`         | 262,144 / 32,768    | stated   | no (404)   | Tools: busy (429). Fixed JSON: no company offers it                                                                                                                       |
-| `granite4:7b-a1b-h`, our own machine | 32,768 set by us    | no       | not tried  | Tools work, 16 tokens a second on 4 processor cores. Not fit: after 6 calls no plan saved, 11 points instead of 24 and a made-up height of 5 m, both refused by the rules |
-| `lfm2.5:8b`, our own machine         | 16,384 set by us    | no       | not tried  | No tool call: used 1,500 tokens thinking                                                                                                                                  |
+| Model                                | Context / output    | Pictures | Fixed JSON | Tried on 2026-12-23                                                                                                                                                                        |
+| ------------------------------------ | ------------------- | -------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `nvidia/nemotron-3.5-super-vl:free`  | 1,000,000 / 131,072 | stated   | stated     | Tools work, two team runs ([results](../testing/team-evaluation.md)). Picture with fixed JSON: refused three times (503, the safety check of the service was unavailable), so not verified |
+| `particle-ai/particle-1:free`        | 1,048,576 / 943,718 | stated   | stated     | Refused both tries: busy (429)                                                                                                                                                             |
+| `google/gemma-4-31b-it:free`         | 262,144 / 32,768    | stated   | no (404)   | Tools: busy (429). Fixed JSON: no company offers it                                                                                                                                        |
+| `granite4:7b-a1b-h`, our own machine | 32,768 set by us    | no       | not tried  | Tools work, 16 tokens a second on 4 processor cores. Not fit: after 6 calls no plan saved, 11 points instead of 24 and a made-up height of 5 m, both refused by the rules                  |
+| `lfm2.5:8b`, our own machine         | 16,384 set by us    | no       | not tried  | No tool call: used 1,500 tokens thinking                                                                                                                                                   |
 
 ## Data and limits
 

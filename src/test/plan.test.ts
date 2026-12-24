@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { roomFigures } from "@/lib/agent/tools";
 import { readDxf } from "@/lib/engineer/dxf";
 import {
   checkPlan,
@@ -60,6 +61,11 @@ describe("plan figures", () => {
       wall: 52.11,
     });
     expect(figures(p, p.rooms[1]!)).toMatchObject({ area: 12, openingsArea: 1.89, wall: 40.11 });
+  });
+  it("tells the agents that a shared door is one door, not two", () => {
+    const p = two();
+    expect(roomFigures(p, p.rooms[0]!).openings[0]).not.toHaveProperty("same_opening_as_in");
+    expect(roomFigures(p, p.rooms[1]!).openings[0]).toMatchObject({ same_opening_as_in: "A" });
   });
   it("does so whichever way the outlines were drawn", () => {
     for (const flip of [[0], [1], [0, 1]]) {

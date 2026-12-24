@@ -2658,6 +2658,16 @@ async function loadInput(db, fsId) {
     checks
   };
 }
+var roomFigures = (plan, room) => {
+  let f = figures(plan, room);
+  return {
+    ...f,
+    openings: f.openings.map((x) => x.opening.room === room.id ? x : {
+      ...x,
+      same_opening_as_in: plan.rooms.find((r) => r.id === x.opening.room)?.name ?? null
+    })
+  };
+};
 function publicState(input) {
   let { project: p, rooms, drawings, boq, plan } = input, report = review(input);
   return {
@@ -2697,7 +2707,7 @@ function publicState(input) {
     plan: plan ? {
       version: plan.version,
       ...plan.plan,
-      figures: plan.plan.rooms.map((r) => ({ id: r.id, ...figures(plan.plan, r) }))
+      figures: plan.plan.rooms.map((r) => ({ id: r.id, ...roomFigures(plan.plan, r) }))
     } : null,
     boq: boq.map((b) => ({
       code: b.item_code,
@@ -3094,7 +3104,7 @@ Where your rooms are now: ${plan.rooms.map((r) => `${r.name} x ${extent(r.pts, 0
       content: {
         version,
         room_ids: Object.fromEntries(ids),
-        figures: plan.rooms.map((r) => ({ id: r.id, name: r.name, ...figures(plan, r) })),
+        figures: plan.rooms.map((r) => ({ id: r.id, name: r.name, ...roomFigures(plan, r) })),
         still_missing: issues.map((x) => ({ code: x.code, names: x.names })),
         kept_measurements_entered_by_a_person: kept,
         removed_from_schedule: dropped.map((r) => r.name_ar)

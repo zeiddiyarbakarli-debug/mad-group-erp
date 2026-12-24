@@ -353,8 +353,10 @@ async function score(fsId: string) {
           b["selling_unit_price"],
           b["spec_status"],
         ]),
-        inventedPrices: added.filter((b) => b["selling_unit_price"] != null && !b["price_basis"])
-          .length,
+        // The column cannot be empty: 0 means that the item has no price yet.
+        inventedPrices: added.filter(
+          (b) => Number(b["selling_unit_price"]) > 0 && !b["price_basis"],
+        ).length,
         facts: facts.map((f) => [f["key"], f["value"], f["basis"], f["state"]]),
         review: run.log.filter((x) => x["k"] === "audit").map((x) => x["findings"]),
         report: run.log.filter((x) => ["report", "question"].includes(x["k"])),

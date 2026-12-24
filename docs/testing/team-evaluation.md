@@ -2,7 +2,42 @@
 
 The whole agent team with a real model and an invented flat whose rooms, sizes, openings and points are known. Not a client drawing. Script: `scripts/team/evaluate.ts`.
 
-**Result of 2026-12-23: with Qwen3-VL 4B the team is not fit for a real apartment.** The machinery held; the model's reading and reasoning did not. No other model has been measured in the team, because none has a key and a confirmed right of use.
+**Result of 2026-12-24: from a measured DXF file, a free model carries the team as far as rooms, openings, points, quantities and cost without an error against the known answers.** Pictures and PDF are not verified with it, and no single run has yet delivered everything including the lead's report. See the next section.
+
+**Result of 2026-12-23: with Qwen3-VL 4B the team is not fit for a real apartment.** The machinery held; the model's reading and reasoning did not. The sections from "How it was run" on are about that model.
+
+## Free model, DXF file, 2026-12-24
+
+Model `nvidia/nemotron-3.5-super-vl:free` through OpenRouter, scenario `dxf_full`: the invented flat with rooms, doors, windows and points in one DXF file. Local test database. Two runs, 0 USD. Between them the blocking rule was changed (`mad_engineer_p6.sql`) and `read_dxf` accepted more layer names.
+
+| Checked against the truth | Run 1                                                     | Run 2                                                                   |
+| ------------------------- | --------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Rooms, sizes              | 5 of 5, 5 of 5, none invented                             | the same                                                                |
+| Doors, windows            | 5 of 5, 4 of 4                                            | the same                                                                |
+| Sockets, lights, water    | 14, 6 and 4, all in the right place                       | the same                                                                |
+| Quantities (code)         | Not reached: blocked because the product library is empty | 15 of 15 areas and all 24 points                                        |
+| Cost (code)               | Not reached                                               | 600 USD, 20 items named as unpriced, no price invented                  |
+| Products                  | Blocked: library empty                                    | the same, nothing invented                                              |
+| Audit                     | Found the missing water points, one false finding         | Found the missing waterproofing item of the bathroom, one false finding |
+| Report by the lead        | Yes                                                       | No: the free requests of the day ran out during the corrections         |
+| Calls, time               | 41 calls, 26.9 min, 191k tokens in, 59k out               | 50 calls, 26.8 min, 282k in, 57k out                                    |
+
+What the machinery did in run 2:
+
+- **Worker killed** (SIGKILL) while the architect waited for the model. A new worker marked the step as lost and did it again two minutes later. Nothing was entered twice.
+- **Provider refused** two calls in a row. Both were tried again by themselves after 1 and 4 minutes, and the third went through.
+- **Limit reached** at 45 calls, set by us, and again at 50, the limit of the service. Each time the run paused with its work saved. After the first it was continued from the same place; after the second it is still waiting.
+
+Wrong or weak:
+
+- Run 2, false finding: the auditor took a door between two rooms for a door entered twice, and the lead ordered a needless correction. The data now says which doors are the same one. Tested by code, not again with the model.
+- Run 1, false finding: "the price has no source" about an item that has one. Corrected, and not repeated in run 2.
+- Some texts contain foreign words in the middle of Arabic. Such a report must be edited before anybody outside sees it.
+- The script counted an empty price (0) as an invented one. Corrected before the table was written.
+
+Two runs of one flat are too few for an accuracy figure. The sizes come from the file through code; the test says nothing about reading a picture.
+
+Also tried in the team: `granite4:7b-a1b-h` on our own machine. After 6 calls it had saved no plan, entered 11 points instead of 24 and made up a height of 5 m; the rules refused both.
 
 ## How it was run
 

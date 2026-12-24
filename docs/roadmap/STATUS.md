@@ -30,7 +30,7 @@ TanStack Start on one Cloudflare Worker, Supabase behind it with access rules in
 - CRM board, timeline and lead-to-client conversion.
 - CAD/BIM viewing or editing in the app. It stores the files; the MAD ENGINEER branch draws room plans and reads and writes DXF, but opens no IFC or DWG.
 - Photoreal rendering, supplier APIs with keys, designer and pricer roles.
-- A real trial of the agent: it is built on the MAD ENGINEER branch. With a small local model and an invented flat it failed the [evaluation](../testing/team-evaluation.md); quantities, cost, recovery and backup held. It needs an engine that passes and that MAD Group may use, then the [pilot](../engineering/pilot.md). Any outgoing email.
+- A real trial of the agent: it is built on the MAD ENGINEER branch. With a small local model and an invented flat it failed the [evaluation](../testing/team-evaluation.md); quantities, cost, recovery and backup held. With a free model and a measured DXF file, rooms, openings, points, quantities and cost were right; pictures are not verified and free use is not private, so no client drawings. It needs an engine with private handling that passes, then the [pilot](../engineering/pilot.md). Any outgoing email.
 - CI and browser tests.
 
 ## Technical risks
