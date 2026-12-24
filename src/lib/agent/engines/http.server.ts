@@ -233,9 +233,12 @@ export function openAiCompatible(o: {
   maxOutput: number;
   timeoutMs: number;
   /** Where the services differ. OpenRouter: only providers that neither store nor train on the request. */
-  dialect: "openrouter" | "openai" | "gemini" | "groq";
+  dialect: "openrouter" | "openai" | "gemini" | "groq" | "nvidia";
 }): CallModel {
   return async (req, abort) => {
+    // NVIDIA's hosted Ultra endpoint does not support structured response schemas.
+    if (o.dialect === "nvidia" && req.schema)
+      throw new EngineError("request", false, "structured output is not supported");
     const messages = [
       { role: "system", content: req.system },
       ...toTurns(req.messages).map((t) => {
@@ -279,10 +282,13 @@ export function openAiCompatible(o: {
               provider: { data_collection: "deny", zdr: true, require_parameters: true },
               usage: { include: true },
             }
-          : o.dialect === "gemini"
+          : o.dialect === "gemini" || o.dialect === "nvidia"
             ? { max_tokens: o.maxOutput }
             : { max_completion_tokens: o.maxOutput }),
         ...(o.dialect === "openai" ? { store: false } : {}),
+        ...(o.dialect === "nvidia"
+          ? { chat_template_kwargs: { enable_thinking: true, medium_effort: true, force_nonempty_content: true } }
+          : {}),
         ...(req.schema
           ? {
               response_format: {

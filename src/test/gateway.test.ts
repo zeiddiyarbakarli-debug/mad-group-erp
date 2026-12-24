@@ -194,6 +194,26 @@ describe("engine formats", () => {
     expect(got[2]!.body).not.toHaveProperty("store");
   });
 
+  it("speaks to NVIDIA Nemotron with its token field and reasoning template", async () => {
+    answers = [answer({ content: "reasoned answer" })];
+    const r = await compatible({ dialect: "nvidia", model: "nvidia/nemotron-3-ultra-550b-a55b", price: price("0/0")! })(conversation);
+    expect(got[0]!.path).toBe("/chat/completions");
+    expect(got[0]!.auth).toBe("Bearer k");
+    expect(got[0]!.body).toMatchObject({
+      model: "nvidia/nemotron-3-ultra-550b-a55b",
+      max_tokens: 100,
+      chat_template_kwargs: { enable_thinking: true, force_nonempty_content: true },
+    });
+    expect(got[0]!.body).not.toHaveProperty("max_completion_tokens");
+    expect(got[0]!.body).not.toHaveProperty("response_format");
+    expect(got[0]!.body).toHaveProperty("tools");
+    expect(r.content).toEqual([{ type: "text", text: "reasoned answer" }]);
+    expect(r.cost).toBe(0);
+    await expect(
+      compatible({ dialect: "nvidia" })({ ...conversation, schema: { type: "object" } }),
+    ).rejects.toMatchObject({ problem: "request" });
+  });
+
   it("ends a call when the owner stops the run", async () => {
     const stop = new AbortController();
     stop.abort();
@@ -252,13 +272,16 @@ describe("engine formats", () => {
 
 describe("gateway", () => {
   const FULL = {
-    MAD_ELIGIBLE_ENGINES: "anthropic openrouter openai gemini groq",
+    MAD_ELIGIBLE_ENGINES: "anthropic openrouter openai gemini groq nvidia",
     GEMINI_API_KEY: "d",
     MAD_GEMINI_MODEL: "gemini-some-model",
     MAD_GEMINI_PRICE: "1/4",
     GROQ_API_KEY: "e",
     MAD_GROQ_MODEL: "vendor/some-model",
     MAD_GROQ_PRICE: "1/4",
+    NVIDIA_API_KEY: "n",
+    MAD_NVIDIA_PRICE: "0/0",
+    MAD_NVIDIA_TASKS: "reasoning review",
     ANTHROPIC_API_KEY: "a",
     MAD_AGENT_MONTHLY_USD: "20",
     MAD_OLLAMA_URL: "http://10.0.0.5:11434",
@@ -278,7 +301,7 @@ describe("gateway", () => {
     Object.fromEntries(engines(env).states.map((s) => [s.id, s.why]));
 
   it("keeps an engine off until everything about it is stated", () => {
-    const external = ["anthropic", "openrouter", "openai", "gemini", "groq"];
+    const external = ["anthropic", "openrouter", "openai", "gemini", "groq", "nvidia"];
     const all = (v: string | null) => Object.fromEntries(external.map((x) => [x, v]));
     expect(why({})).toEqual({ ...all("not_eligible"), ollama: "no_model" });
     expect(why({ MAD_ELIGIBLE_ENGINES: external.join() })).toEqual({

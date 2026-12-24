@@ -1,0 +1,71 @@
+name: MAD AI Gateway checks
+
+on:
+  pull_request:
+    branches:
+      - feature/mad-engineer
+  push:
+    branches:
+      - feature/nvidia-nemotron3-provider
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mad-ai-gateway-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install locked dependencies
+        run: bun install --frozen-lockfile
+
+      # The repository test suite deliberately checks that this generated file is current.
+      - name: Rebuild Supabase worker bundle
+        run: bash scripts/team/build.sh
+
+      - name: Diagnose generated bundle state
+        run: |
+          echo "Generated bundle:"
+          wc -c supabase/functions/team/team.js
+          sha256sum supabase/functions/team/team.js
+          echo "Git status:"
+          git status --short
+          echo "Tracked diff:"
+          git diff --stat -- supabase/functions/team/team.js
+          echo "Immediate freshness check:"
+          bash scripts/team/build.sh --check
+
+      # The bundle is generated only from reviewed source on this isolated feature branch.
+      - name: Commit refreshed worker bundle when needed
+        run: |
+          if ! git diff --quiet -- supabase/functions/team/team.js; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add supabase/functions/team/team.js
+            git commit -m "build: regenerate MAD team edge worker"
+            git push
+          fi
+
+      - name: Run tests
+        run: bun run test
+
+      - name: Check TypeScript
+        run: bun run typecheck
+
+      - name: Build application
+        run: bun run build
+
+      - name: Ensure generated worker is current
+        run: bun scripts/team/build.sh --check

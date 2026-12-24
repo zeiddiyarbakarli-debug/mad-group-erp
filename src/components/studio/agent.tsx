@@ -546,6 +546,7 @@ const PROVIDERS: Record<string, string> = {
   openai: "OpenAI",
   gemini: "Google Gemini",
   groq: "Groq",
+  nvidia: "NVIDIA Nemotron",
 };
 
 /** Who does what, and what each specialist handed in with its sources. */
