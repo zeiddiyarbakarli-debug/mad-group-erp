@@ -27,7 +27,7 @@ export type DataClass = "public" | "internal" | "confidential";
 /** The kind of work, which decides the order of engines. */
 export type RouteKind = "extract" | "reasoning" | "vision" | "review";
 export const ROUTE_KINDS: RouteKind[] = ["extract", "reasoning", "vision", "review"];
-export type EngineId = "anthropic" | "ollama" | "openrouter" | "openai" | "gemini" | "groq";
+export type EngineId = "anthropic" | "ollama" | "openrouter" | "openai" | "gemini" | "groq" | "nvidia";
 export type Price = { input: number; cacheWrite: number; cacheRead: number; output: number };
 
 export type Engine = {
