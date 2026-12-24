@@ -33,7 +33,7 @@ jobs:
 
       # The repository test suite deliberately checks that this generated file is current.
       - name: Rebuild Supabase worker bundle
-        run: bun scripts/team/build.sh
+        run: bash scripts/team/build.sh
 
       - name: Diagnose generated bundle state
         run: |
@@ -45,7 +45,7 @@ jobs:
           echo "Tracked diff:"
           git diff --stat -- supabase/functions/team/team.js
           echo "Immediate freshness check:"
-          bun scripts/team/build.sh --check
+          bash scripts/team/build.sh --check
 
       # The bundle is generated only from reviewed source on this isolated feature branch.
       - name: Commit refreshed worker bundle when needed
