@@ -196,7 +196,7 @@ describe("engine formats", () => {
 
   it("speaks to NVIDIA Nemotron with its token field and reasoning template", async () => {
     answers = [answer({ content: "reasoned answer" })];
-    const r = await compatible({ dialect: "nvidia", model: "nvidia/nemotron-3-ultra-550b-a55b" })(conversation);
+    const r = await compatible({ dialect: "nvidia", model: "nvidia/nemotron-3-ultra-550b-a55b", price: price("0/0")! })(conversation);
     expect(got[0]!.path).toBe("/chat/completions");
     expect(got[0]!.auth).toBe("Bearer k");
     expect(got[0]!.body).toMatchObject({
