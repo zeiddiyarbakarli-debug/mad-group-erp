@@ -230,6 +230,8 @@ function ollama(o) {
 }
 function openAiCompatible(o) {
   return async (req, abort) => {
+    if (o.dialect === "nvidia" && req.schema)
+      throw new EngineError("request", !1, "structured output is not supported");
     let messages = [
       { role: "system", content: req.system },
       ...toTurns(req.messages).map((t) => {
@@ -263,8 +265,9 @@ function openAiCompatible(o) {
         max_tokens: o.maxOutput,
         provider: { data_collection: "deny", zdr: !0, require_parameters: !0 },
         usage: { include: !0 }
-      } : o.dialect === "gemini" ? { max_tokens: o.maxOutput } : { max_completion_tokens: o.maxOutput },
+      } : o.dialect === "gemini" || o.dialect === "nvidia" ? { max_tokens: o.maxOutput } : { max_completion_tokens: o.maxOutput },
       ...o.dialect === "openai" ? { store: !1 } : {},
+      ...o.dialect === "nvidia" ? { chat_template_kwargs: { enable_thinking: !0, medium_effort: !0, force_nonempty_content: !0 } } : {},
       ...req.schema ? {
         response_format: {
           type: "json_schema",
@@ -383,9 +386,10 @@ function engines(env) {
     { id: "openrouter", url: "https://openrouter.ai/api/v1" },
     { id: "openai", url: "https://api.openai.com/v1" },
     { id: "gemini", url: "https://generativelanguage.googleapis.com/v1beta/openai" },
-    { id: "groq", url: "https://api.groq.com/openai/v1" }
+    { id: "groq", url: "https://api.groq.com/openai/v1" },
+    { id: "nvidia", url: "https://integrate.api.nvidia.com/v1" }
   ]) {
-    let up = x.id.toUpperCase(), key = env[`${up}_API_KEY`], model = env[`MAD_${up}_MODEL`] || null, cost = price(env[`MAD_${up}_PRICE`]), off = {
+    let up = x.id.toUpperCase(), key = env[`${up}_API_KEY`], model = env[`MAD_${up}_MODEL`] || (x.id === "nvidia" ? "nvidia/nemotron-3-ultra-550b-a55b" : null), cost = price(env[`MAD_${up}_PRICE`]), off = {
       id: x.id,
       place: "external",
       approved: kinds(`MAD_${up}_TASKS`),
@@ -394,10 +398,10 @@ function engines(env) {
     add(!eligible.has(x.id) ? "not_eligible" : !key ? "no_key" : !model ? "no_model" : /^openrouter\/|(^|[-/])latest$/.test(model) ? "bad_model" : !cost ? "no_price" : !hasLimit ? "no_limit" : null, model, () => ({
       ...off,
       model,
-      can: { vision: env[`MAD_${up}_VISION`] === "yes", pdf: !1, tools: !0 },
+      can: { vision: x.id !== "nvidia" && env[`MAD_${up}_VISION`] === "yes", pdf: !1, tools: !0 },
       price: cost,
       maxOutput,
-      contextTokens: whole(env[`MAD_${up}_CONTEXT`], 128000),
+      contextTokens: whole(env[`MAD_${up}_CONTEXT`], x.id === "nvidia" ? 1e6 : 128000),
       monthUsd: usd(env[`MAD_${up}_MONTHLY_USD`]),
       call: openAiCompatible({
         url: x.url,
@@ -415,8 +419,8 @@ function engines(env) {
 var DEFAULT_ROUTES = {
   extract: ["ollama", "groq", "gemini", "openrouter", "openai", "anthropic"],
   vision: ["ollama", "anthropic", "gemini", "openai", "openrouter", "groq"],
-  reasoning: ["anthropic", "gemini", "openai", "openrouter", "groq", "ollama"],
-  review: ["anthropic", "gemini", "openai", "openrouter", "groq", "ollama"]
+  reasoning: ["anthropic", "gemini", "openai", "openrouter", "groq", "ollama", "nvidia"],
+  review: ["anthropic", "gemini", "openai", "openrouter", "groq", "ollama", "nvidia"]
 };
 function routes(env) {
   let out = { ...DEFAULT_ROUTES };
